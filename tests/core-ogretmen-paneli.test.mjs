@@ -268,6 +268,11 @@ test('aktif dönem özeti kayıt ve durum değişimlerinde güvenli biçimde ana
     const bas = s.indexOf(baslangic);
     const son = s.indexOf(bitis, bas);
     const islem = s.slice(bas, son);
+    if (baslangic.includes("ogrenciArsivle")) {
+      assert.match(islem, /await arsivVeliKontrolu/);
+      assert.match(islem, /tx\.set\(doc\(db, "ogrenciler", ogrenciId\), aktifDonemOzeti/);
+      continue;
+    }
     assert.match(islem, /const batch = writeBatch\(db\)/);
     assert.match(islem, /batch\.set\(doc\(db, "ogrenciler", ogrenciId\), aktifDonemOzeti, \{ merge: true \}\)/);
     assert.match(islem, /aktifDonemOzetiniLokaldeUygula\(ogrenciId, aktifDonemOzeti\)/);

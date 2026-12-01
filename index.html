@@ -14282,6 +14282,7 @@ import {
 import { educationPrograms, canObserveProgram, EDUCATION_TEACHERS } from "./js/egitim-program-yetki.mjs?v=1";
 import { educationReadScope, createEducationReader, watchEducationRecords } from "./js/egitim-gelisim-okuma.mjs?v=1";
 import { maliKayitImzasi, maliKayitYamasi } from "./js/aidat-mali-kayit.js?v=1";
+import { arsivErisiminiUygula } from "./js/veli-arsiv-erisim.mjs";
 import { createGooglePopupFlow } from "./js/portal-google-login.js?v=178";
 import { classifyGalleryFile, validateStreamVideo } from "./js/bunny-stream-upload.js?v=192";
 
@@ -17560,9 +17561,12 @@ window.signOut = async function() {
   }, 500);
 };
 
+let veliOnayDinleyicisi = null;
 let portalOturumSurumu = 0;
 onAuthStateChanged(auth, async (user) => {
   void import("./js/kayit-duyurulari.js?v=222").then(m => m.clearKayitDuyurulari());
+  veliOnayDinleyicisi?.();
+  veliOnayDinleyicisi = null;
   window.veliKatilim?.durdur?.();
   if (!user && currentUser) googleGiris.invalidate();
   galeriVeliUid = "";
@@ -17717,6 +17721,20 @@ onAuthStateChanged(auth, async (user) => {
       try { if (typeof mesajBildirimBaslat === "function") setTimeout(() => mesajBildirimBaslat(), 1200); } catch(e) { console.warn(e); }
     } else {
       // ===== VELİ Panel =====
+      const veliRef = doc(db, "veliler", email);
+      const yetkiyiKapat = async () => {
+        if (oturumSurumu !== portalOturumSurumu || auth.currentUser?.uid !== user.uid) return;
+        document.getElementById("veliPanel").classList.remove("active");
+        await fbSignOut(auth);
+      };
+      let izin;
+      try { izin = (await getDocFromServer(veliRef)).data()?.onaylandi === true; }
+      catch { izin = false; }
+      if (oturumSurumu !== portalOturumSurumu || auth.currentUser?.uid !== user.uid) return;
+      if (!izin) { await yetkiyiKapat(); return; }
+      veliOnayDinleyicisi = onSnapshot(veliRef, snap => {
+        if (!snap.metadata.fromCache && snap.data()?.onaylandi !== true) void yetkiyiKapat();
+      }, yetkiyiKapat);
       document.getElementById("landing").style.display = "none";
       document.getElementById("loginModal").classList.remove("active");
       document.getElementById("dashboard").classList.remove("active");
@@ -25662,6 +25680,25 @@ function finansYenilemeYetkisi() {
   return isAdmin || ["kurucu_mudur", "mudur", "muhasebe"].includes(aktifKullaniciRol);
 }
 
+function arsivVeliKontrolu(ogrenciId, arsivYaz) {
+  return arsivErisiminiUygula({ db, fb: { doc, collection, getDocsFromServer, runTransaction, query, where },
+    ogrenciId, seciliDonem: AKTIF_DONEM, veliKayitlariCikar, arsivYaz });
+}
+
+// Aynı kuralı önceden arşivlenen bir öğrenci için de uygula.
+window.arsivVeliErisiminiGuncelle = async function(ogrenciId) {
+  if (!arsivYetkisiVar()) return;
+  try {
+    const sonuc = await arsivVeliKontrolu(ogrenciId);
+    for (const v of sonuc) {
+      const saved = await getDocFromServer(doc(db, "veliler", v.email));
+      v.allowed = saved.data()?.onaylandi === true;
+    }
+    alert(sonuc.length ? sonuc.map(v => v.role + " — " + (v.allowed ? "Erişim açık" : "Erişim kapalı")).join("\n")
+      : "Bu öğrenciye bağlı veli hesabı bulunamadı.");
+  } catch (e) { showToast("Veli erişimi doğrulanamadı: " + e.message, "error"); }
+};
+
 // Öğrenciyi arşivle (mevcut ogrenciDurumuDegistir paterniyle uyumlu)
 // Dönem dokümanına yazar, ek olarak arsivBilgi metadata'sı tutar
 window.ogrenciArsivle = async function(ogrenciId, sebep, aciklama) {
@@ -25677,32 +25714,16 @@ window.ogrenciArsivle = async function(ogrenciId, sebep, aciklama) {
       arsivlemeTarihi: new Date().toISOString()
     };
     // Dönem durumu ile ana kayıttaki güvenli özeti atomik olarak güncelle.
-    const ref = doc(db, "ogrenciler", ogrenciId, "donemler", AKTIF_DONEM);
-    const snap = await getDoc(ref);
     const simdi = new Date().toISOString();
     const aktifDonemOzeti = aktifDonemOzetAlanlari("arsiv", simdi);
-    const batch = writeBatch(db);
-    if (snap.exists()) {
-      batch.update(ref, {
-        durum: "arsiv",
-        arsivBilgi: arsivBilgi,
-        durumGuncellendi: simdi,
-        durumGuncelleyen: currentUser.email
+    await arsivVeliKontrolu(ogrenciId, (tx, ref, snap, okulDonemi) => {
+      const alanlar = { durum: "arsiv", arsivBilgi, durumGuncellendi: simdi, durumGuncelleyen: currentUser.email };
+      if (!snap.exists()) Object.assign(alanlar, {
+        donemYili: AKTIF_DONEM, aktif: true, olusturuldu: simdi, olusturan: currentUser.email
       });
-    } else {
-      batch.set(ref, {
-        donemYili: AKTIF_DONEM,
-        aktif: true,
-        durum: "arsiv",
-        arsivBilgi: arsivBilgi,
-        durumGuncellendi: simdi,
-        durumGuncelleyen: currentUser.email,
-        olusturuldu: simdi,
-        olusturan: currentUser.email
-      });
-    }
-    batch.set(doc(db, "ogrenciler", ogrenciId), aktifDonemOzeti, { merge: true });
-    await batch.commit();
+      tx.set(ref, alanlar, { merge: true });
+      if (okulDonemi) tx.set(doc(db, "ogrenciler", ogrenciId), aktifDonemOzeti, { merge: true });
+    });
     // Lokal state güncelle
     if (!ayarListesi[ogrenciId]) ayarListesi[ogrenciId] = {};
     ayarListesi[ogrenciId].durum = "arsiv";
@@ -31118,6 +31139,7 @@ function renderTable() {
           ${durum !== "basvuru" && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="ogrenciDurumuDegistir('${o.id}', 'basvuru')"><i data-lucide="file-text" style="width:13px;height:13px;vertical-align:-2px;"></i> Başvuru Bekliyor</button>` : ""}
           ${durum !== "yenileme" && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="ogrenciDurumuDegistir('${o.id}', 'yenileme')">🔄 Yenileme Bekliyor</button>` : ""}
           ${durum !== "arsiv" && arsivYetkisiVar() ? `<button class="durum-menu-item danger" onclick="ogrenciArsivModalAc('${o.id}')">🗄️ Arşive Taşı...</button>` : ""}
+          ${durum === "arsiv" && arsivYetkisiVar() ? `<button class="durum-menu-item" onclick="arsivVeliErisiminiGuncelle('${o.id}')">Veli erişimini güncelle</button>` : ""}
           ${durum === "arsiv" && arsivYetkisiVar() ? `<button class="durum-menu-item" onclick="ogrenciGeriDon('${o.id}')">↩️ Arşivden Geri Al</button>` : ""}
         </div>
       </div>
@@ -49599,13 +49621,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=245");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=251");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v249";
+          const anahtar = "portalSwReload_v251";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

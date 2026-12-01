@@ -10,10 +10,11 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v250-kitap-oylama-sonuclari";
+const CACHE_VERSION = "v251-veli-arsiv-erisim";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
+  "./js/veli-arsiv-erisim.mjs",
   "./js/kitap-kulubu/notices.mjs",
   "./js/kitap-kulubu/polls-store.mjs",
   "./js/kitap-kulubu/polls-ui.mjs",
@@ -75,7 +76,7 @@ const PRECACHE = [
   "./js/sabah-giris-kaydi.js?v=2",
   "./js/personel-qr-devam.js?v=2",
   "./js/personel-devam-callable.js",
-  "./js/personel-izin-core.js?v=1",
+  "./js/personel-izin-core.js?v=2",
   "./js/okul-qr-core.js?v=1",
   "./js/finans/core.js",
   "./js/finans/receipts.js",
