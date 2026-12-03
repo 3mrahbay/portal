@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v252-galeri-onay-penceresi";
+const CACHE_VERSION = "v253-randevu-kayit-esitleme";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -102,6 +102,7 @@ const PRECACHE = [
   "./randevu-talepleri.html",
   "./randevu-talepleri-callable.html",
   "./randevu-ayarlar.html",
+  "./moduller/randevu-kayit-esitleme.js?v=1",
   "./js/zeky-randevu-cutover-config.js",
   "./js/zeky-randevu-cutover-runtime.js",
   "./js/zeky-randevu-callable-adapter.js",

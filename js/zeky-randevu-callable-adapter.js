@@ -84,6 +84,11 @@ export function randevuCallableAdapter(functions) {
       ogrenciId, baslangicMillis, not
     }),
 
+    // Yönetim: tüm öğrencilerin randevu kayıtlarını öğrenci/dönem kayıtlarıyla eşitler.
+    randevuKayitlariniEsitle: requestId => command({
+      action: 'sync_children', requestId
+    }),
+
     musaitlikTopluOlustur: ({ requestId, hedefKodlari, baslangicMillisListesi }) => command({
       action: 'availability_bulk_create', requestId, hedefKodlari, baslangicMillisListesi
     }),
