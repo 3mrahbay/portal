@@ -115,7 +115,7 @@ function loaderContext({ collectionReads = false } = {}) {
   const requests = [], collectionRequests = [];
   const ctx = {
     isAdmin: false, aktifKullaniciRol: 'mudur', currentUser: { uid: 'synthetic-management' }, AKTIF_DONEM: '2026-2027',
-    ogrenciList: Array.from({ length: 5 }, (_, i) => ({ id: `synthetic-${i}` })), ayarListesi: {},
+    ogrenciList: Array.from({ length: 12 }, (_, i) => ({ id: `synthetic-${i}` })), ayarListesi: {},
     ogrenciVerileriHazirMi: true, ogrenciDonemYuklemeSurumu: 0, ogrenciVeriYuklemeSurumu: 0,
     ogrenciDisAktarDurumu: {}, anaKayitDonemOzetiKullaniliyor: false, gelecekDonemKayitlari: {},
     gelecekDonemKayitlariHazirMi: false, gelecekDonemKayitlariYuklemeSozu: null, db: {},
@@ -154,11 +154,12 @@ test('review: overlapping term reads atomically publish only the latest selected
   const currentLoad = ctx.loadAyarlar();
   await drain(requests);
   await Promise.all([oldLoad, currentLoad]);
-  assert.equal(Object.keys(ctx.ayarListesi).length, 5);
+  assert.equal(Object.keys(ctx.ayarListesi).length, 12);
   assert.deepEqual([...new Set(Object.values(ctx.ayarListesi).map(row => row.donemYili))], ['2026-2027']);
   assert.equal(ctx.ogrenciDisAktarDurumu.hazir, true);
   assert.equal(ctx.ogrenciDisAktarDurumu.hataSayisi, 0);
-  assert.equal(requests.filter(request => request.path.endsWith('/2025-2026')).length, 3);
+  // Eski yıl yüklemesi yalnız ilk 8'li işçi okumasını yapar, sonra durur.
+  assert.equal(requests.filter(request => request.path.endsWith('/2025-2026')).length, 8);
 });
 
 test('review: denied period read is observable and blocks partial exports', async () => {

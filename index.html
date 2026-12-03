@@ -14662,6 +14662,58 @@ async function danismaGunlukKopyaPlani(kaynakKoleksiyon, kopyaKoleksiyon, bugun,
   return plan;
 }
 
+// Firestore Timestamp, dizi ve nesneleri karşılaştırılabilir düz değere çevirir.
+function danismaKarsilastirmaDegeri(d) {
+  if (d && typeof d.toMillis === "function") return { _ts: d.toMillis() };
+  if (Array.isArray(d)) return d.map(danismaKarsilastirmaDegeri);
+  if (d && typeof d === "object") {
+    return Object.fromEntries(Object.keys(d).sort().map(k => [k, danismaKarsilastirmaDegeri(d[k])]));
+  }
+  return d ?? null;
+}
+
+// Kopya zaten aynıysa yazılmaz ("guncellendi" sunucu saati karşılaştırılmaz).
+function danismaKopyaDegisti(mevcut, yeni) {
+  if (!mevcut) return true;
+  return Object.keys(yeni).some(k => k !== "guncellendi" &&
+    JSON.stringify(danismaKarsilastirmaDegeri(mevcut[k])) !== JSON.stringify(danismaKarsilastirmaDegeri(yeni[k])));
+}
+
+// Var olan kopyalar tek sorguyla okunur. Okunamazsa null: hepsi yazılır (eski davranış).
+async function danismaMevcutKopyalar(koleksiyon) {
+  try {
+    const snap = await getDocs(collection(db, koleksiyon));
+    const kopyalar = new Map();
+    snap.forEach(d => kopyalar.set(d.id, d.data() || {}));
+    return kopyalar;
+  } catch (_) {
+    return null;
+  }
+}
+
+// Girişten sonra arka planda tek seferde çalışır; çalışırken yeni istek gelirse
+// bittiğinde bir kez daha çalışır. Hesap değiştiyse hiç yazmaz.
+let danismaProjeksiyonSozu = null;
+let danismaProjeksiyonTekrar = false;
+function danismaProjeksiyonunuArkaPlandaPlanla(gecikmeMs = 1500) {
+  if (danismaProjeksiyonSozu) { danismaProjeksiyonTekrar = true; return danismaProjeksiyonSozu; }
+  const uid = currentUser?.uid || "";
+  danismaProjeksiyonSozu = new Promise(resolve => setTimeout(resolve, gecikmeMs))
+    .then(() => {
+      if (!uid || (currentUser?.uid || "") !== uid || !danismaProjeksiyonYonetebilirMi()) return;
+      return danismaOperasyonProjeksiyonlariniSenkronla();
+    })
+    .catch(e => console.warn("Danışma operasyon projeksiyonu:", e?.code || e?.message))
+    .finally(() => {
+      danismaProjeksiyonSozu = null;
+      if (danismaProjeksiyonTekrar) {
+        danismaProjeksiyonTekrar = false;
+        danismaProjeksiyonunuArkaPlandaPlanla(gecikmeMs);
+      }
+    });
+  return danismaProjeksiyonSozu;
+}
+
 // Yönetim oturumunda tam kaynaklardan yalnız operasyon alanlarını ayırır.
 // Danışma bu fonksiyonu çalıştıramaz ve kaynak koleksiyonları okuyamaz.
 // Her koleksiyon ayrı yazılır: birinin kuralı yoksa (ör. öğrenci özeti)
@@ -14718,6 +14770,15 @@ async function danismaOperasyonProjeksiyonlariniSenkronla() {
        "sinifaGirisOnayi", "onaylayanAd", "onaylayanRol", "tahminiVaris", "tahminiSureDk"],
       ["ogrenciId", "ogrenciAd", "sinif"]);
   } catch (e) { console.warn("Danışma sabah girişi projeksiyonu:", e.code || e.message); }
+
+  // Her girişte tüm öğrenci/teslim yetkilisi kopyalarını yeniden yazmak yerine
+  // yalnız değişenler yazılır (daha hızlı ve çok daha az Firestore yazımı).
+  const [ozetKopyalari, yetkiliKopyalari] = await Promise.all([
+    gruplar.ogrenciOzeti.length ? danismaMevcutKopyalar(DANISMA_GUVENLI_KOLEKSIYONLAR.ogrenciler) : null,
+    gruplar.teslimYetkilisi.length ? danismaMevcutKopyalar(DANISMA_GUVENLI_KOLEKSIYONLAR.pickupYetkilileri) : null
+  ]);
+  if (ozetKopyalari) gruplar.ogrenciOzeti = gruplar.ogrenciOzeti.filter(k => danismaKopyaDegisti(ozetKopyalari.get(k.ref.id), k.data));
+  if (yetkiliKopyalari) gruplar.teslimYetkilisi = gruplar.teslimYetkilisi.filter(k => danismaKopyaDegisti(yetkiliKopyalari.get(k.ref.id), k.data));
 
   for (const [ad, liste] of Object.entries(gruplar)) {
     if (!liste.length) continue;
@@ -17596,6 +17657,8 @@ onAuthStateChanged(auth, async (user) => {
     currentUser = user;
     const email = (user.email || "").toLowerCase();
 
+    // Personel kaydı dönemle paralel istenir (biri diğerini beklemesin).
+    const personelSozu = personelGetir(email);
     // Aktif dönemi ayarlar/donem'den yükle (app ile ortak kaynak)
     await aktifDonemYukle();
     if (oturumSurumu !== portalOturumSurumu || currentUser?.uid !== user.uid) return;
@@ -17613,7 +17676,7 @@ onAuthStateChanged(auth, async (user) => {
     aktifKullaniciSiniflari = [];
 
     // Personel kaydını getir (admin de personeller'de kayıtlı olabilir)
-    const personel = await personelGetir(email);
+    const personel = await personelSozu;
     if (oturumSurumu !== portalOturumSurumu || currentUser?.uid !== user.uid) return;
 
     // Admin ise: personel kaydı varsa onu kullan, yoksa kurucu_mudur say (güvenlik ağı)
@@ -25478,21 +25541,16 @@ async function loadOgrenciler() {
     // Dönem ayarlarını ayrı sorgu
     await loadAyarlar();
     if (!halaGuncel()) return;
-
-    // Yönetim, tam kaynaktan güvenli danışma özetlerini eşitler. Hata ana
-    // ekranı durdurmaz; danışma hesabına kaynak belgeler açılmaz.
-    if (danismaProjeksiyonYonetebilirMi()) {
-      try { await danismaOperasyonProjeksiyonlariniSenkronla(); }
-      catch (e) { console.warn("Danışma operasyon projeksiyonu:", e.code || e.message); }
-    }
-
-    if (!halaGuncel()) return;
     // ===== FAZ 2a: ÖĞRETMEN SINIF FİLTRESİ =====
     // Öğretmen sadece atandığı sınıfların öğrencilerini görür
     ogrenciList = ogrenciListeyiRoleGoreFiltrele(ogrenciList);
 
     ogrenciVerileriHazirMi = true;
     ogrenciArayuzunuGuncelle();
+    // Yönetim, tam kaynaktan güvenli danışma özetlerini eşitler. Bu iş girişi
+    // BEKLETMEZ: ana sayfa çizildikten sonra arka planda ve yalnız değişen
+    // belgeleri yazarak çalışır (önceden her girişte tüm öğrenciler yazılıyordu).
+    if (danismaProjeksiyonYonetebilirMi()) danismaProjeksiyonunuArkaPlandaPlanla();
   } catch (e) {
     if (!halaGuncel()) return;
     ogrenciDisAktarDurumu = { donem: AKTIF_DONEM, uid, hazir: false, hataSayisi: 1 };
@@ -25544,8 +25602,12 @@ async function loadAyarlar() {
     return;
   }
 
+  // Yönetim girişinin en uzun adımı: her öğrencinin dönem belgesi. 3 işçi
+  // yönetim girişini saniyelerce uzatıyordu; 8 işçi bekleme süresini belirgin
+  // kısaltır. Her okumadan sonra event-loop'a dönüş korunur (Eylül 2026'daki
+  // donma düzeltmesi: sonuçlar aynı anda gelince tarayıcı kilitlenmesin).
   let sonrakiOgrenciIdx = 0;
-  const isciler = Array.from({ length: Math.min(3, ogrenciler.length) }, async () => {
+  const isciler = Array.from({ length: Math.min(8, ogrenciler.length) }, async () => {
     while (sonrakiOgrenciIdx < ogrenciler.length && halaGuncel()) {
       const o = ogrenciler[sonrakiOgrenciIdx++];
       try {
@@ -25595,7 +25657,7 @@ async function gelecekDonemKayitlariniYukle() {
   gelecekDonemKayitlariYuklemeSozu = (async () => {
     const bulunan = {};
     let siradaki = 0;
-    const isciler = Array.from({ length: Math.min(3, ogrenciList.length) }, async () => {
+    const isciler = Array.from({ length: Math.min(8, ogrenciList.length) }, async () => {
       while (siradaki < ogrenciList.length) {
         const o = ogrenciList[siradaki++];
         try {
