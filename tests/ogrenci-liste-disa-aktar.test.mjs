@@ -84,17 +84,18 @@ test('XLSX is actual OOXML with safe strings, freeze panes, print headers and fu
 
 function loaderFixture(){
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');const source=html.slice(html.indexOf('async function loadAyarlar() {'),html.indexOf('\nfunction ogrenciSekmesiAktifMi()'));
-  const reads=[];const context=vm.createContext({AKTIF_DONEM:'2025-2026',currentUser:{uid:'synthetic-admin'},ogrenciDonemYuklemeSurumu:0,ogrenciDisAktarDurumu:{},ogrenciList:Array.from({length:6},(_,i)=>({id:`fixture-${i}`})),isAdmin:true,aktifKullaniciRol:'mudur',db:{},ogrenciListeDisaAktarmaGuncelle(){},setTimeout,
+  const reads=[];const context=vm.createContext({AKTIF_DONEM:'2025-2026',currentUser:{uid:'synthetic-admin'},ogrenciDonemYuklemeSurumu:0,ogrenciDisAktarDurumu:{},ogrenciList:Array.from({length:12},(_,i)=>({id:`fixture-${i}`})),isAdmin:true,aktifKullaniciRol:'mudur',db:{},ogrenciListeDisaAktarmaGuncelle(){},setTimeout,
     doc:(_db,...parts)=>parts.join('/'),getDoc(path){return new Promise((resolve,reject)=>reads.push({path,resolve,reject}));}});
   vm.runInContext(source,context);return {context,reads,load:()=>vm.runInContext('loadAyarlar()',context)};
 }
 const tick=()=>new Promise(resolve=>setTimeout(resolve,10));
 test('year change during period reads never mixes old/new years and publishes only latest load',async()=>{
-  const f=loaderFixture(),old=f.load();assert.equal(f.reads.length,3);f.context.AKTIF_DONEM='2026-2027';const current=f.load();assert.equal(f.reads.length,6);
-  for(const read of f.reads.slice(0,3))read.resolve({exists:()=>true,data:()=>({donemYili:'2025-2026'})});await old;
-  for(const read of f.reads.slice(3,6))read.resolve({exists:()=>true,data:()=>({donemYili:'2026-2027'})});await tick();
-  for(const read of f.reads.slice(6))read.resolve({exists:()=>true,data:()=>({donemYili:'2026-2027'})});await current;
-  assert.equal(f.reads.length,9);assert.equal(Object.keys(f.context.ayarListesi).length,6);assert.ok(Object.values(f.context.ayarListesi).every(v=>v.donemYili==='2026-2027'));assert.equal(f.context.ogrenciDisAktarDurumu.donem,'2026-2027');
+  // 12 öğrenci, 8 eşzamanlı okuma: eski yıl yüklemesi 8 okumadan sonra durur.
+  const f=loaderFixture(),old=f.load();assert.equal(f.reads.length,8);f.context.AKTIF_DONEM='2026-2027';const current=f.load();assert.equal(f.reads.length,16);
+  for(const read of f.reads.slice(0,8))read.resolve({exists:()=>true,data:()=>({donemYili:'2025-2026'})});await old;
+  for(const read of f.reads.slice(8,16))read.resolve({exists:()=>true,data:()=>({donemYili:'2026-2027'})});await tick();
+  for(const read of f.reads.slice(16))read.resolve({exists:()=>true,data:()=>({donemYili:'2026-2027'})});await current;
+  assert.equal(f.reads.length,20);assert.equal(Object.keys(f.context.ayarListesi).length,12);assert.ok(Object.values(f.context.ayarListesi).every(v=>v.donemYili==='2026-2027'));assert.equal(f.context.ogrenciDisAktarDurumu.donem,'2026-2027');
 });
 test('period read errors block export completeness; explicit retry can restore it',async()=>{
   const f=loaderFixture();f.context.ogrenciList=f.context.ogrenciList.slice(0,2);let done=f.load();f.reads[0].reject(Error('fixture-permission-denied'));f.reads[1].resolve({exists:()=>false});await done;

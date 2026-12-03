@@ -190,7 +190,7 @@ test('danışma listesi: isimsiz satır "—" gösterir (yedek öğrenci listesi
 
 // ─────────────── Yönetim eşitlemesi ───────────────
 
-function esitleme({ reddedilen = [] } = {}) {
+function esitleme({ reddedilen = [], ekKoleksiyonlar = {} } = {}) {
   const s = firestoreSahte();
   const koleksiyonlar = {
     pickupBildirimleri: [
@@ -204,7 +204,8 @@ function esitleme({ reddedilen = [] } = {}) {
     ],
     sabahGirisleri: [{ id: 'a__T', ogrenciId: 'a', ogrenciAd: 'Ada', sinif: 'P', tarih: 'T', veliBildirdi: true, veliBildirimSaati: 's', tahminiSureDk: 10, veliBildirenEmail: 'gizli@ornek.test' }],
     danismaSabahGirisleri: [],
-    pickupYetkilileri: []
+    pickupYetkilileri: [],
+    ...ekKoleksiyonlar
   };
   const commitler = [];
   const ctx = {
@@ -245,4 +246,33 @@ test('eşitleme: var olan kopyada yalnız boş kimlik tamamlanır, durum ve dan�
   assert.equal('c__T' in zil, false);
   const sabah = x.commitler.find(c => c.koleksiyon === 'danismaSabahGirisleri');
   assert.equal(sabah.veri.ogrenciAd, 'Ada'); assert.equal(sabah.veri.tahminiSureDk, 10); assert.equal('veliBildirenEmail' in sabah.veri, false);
+});
+
+test('eşitleme: aynı kalan öğrenci özeti ve teslim yetkilisi yeniden yazılmaz, değişen yazılır', async () => {
+  const ayniOzet = { id: 'a', ogrenciAdSoyad: 'Ada', sinif: '', aktifDonem: '2026-2027', aktifDonemDurum: 'aktif',
+    durum: 'aktif', kayitDurumu: '', guncellendi: 'eski-saat' };
+  const zaman = { toMillis: () => 1000 };
+  const x = esitleme({ ekKoleksiyonlar: {
+    danismaOgrenciOzetleri: [ayniOzet],
+    pickupYetkilileri: [{ id: 'a', kisiler: [{ ad: 'Anne', yakinlik: 'anne', telefon: 'gizli' }], guncellendi: zaman },
+      { id: 'b', kisiler: [{ ad: 'Baba', yakinlik: 'baba' }], guncellendi: { toMillis: () => 2000 } }],
+    danismaPickupYetkilileri: [{ id: 'a', kisiler: [{ ad: 'Anne', yakinlik: 'anne' }], kaynakGuncellendi: { toMillis: () => 1000 } },
+      { id: 'b', kisiler: [{ ad: 'Baba', yakinlik: 'baba' }], kaynakGuncellendi: { toMillis: () => 1500 } }]
+  } });
+  await x.ctx.danismaOperasyonProjeksiyonlariniSenkronla();
+  assert.equal(x.commitler.some(c => c.koleksiyon === 'danismaOgrenciOzetleri'), false, 'değişmeyen özet yazılmaz');
+  const yetkili = x.commitler.filter(c => c.koleksiyon === 'danismaPickupYetkilileri').map(c => c.id);
+  assert.deepEqual(yetkili, ['b'], 'yalnız ana listesi değişen yetkili kopyası yazılır');
+
+  const y = esitleme({ ekKoleksiyonlar: { danismaOgrenciOzetleri: [{ ...ayniOzet, sinif: 'Eski sınıf' }] } });
+  await y.ctx.danismaOperasyonProjeksiyonlariniSenkronla();
+  assert.ok(y.commitler.some(c => c.koleksiyon === 'danismaOgrenciOzetleri' && c.id === 'a'), 'değişen özet yazılır');
+});
+
+test('giriş: danışma eşitlemesi öğrenci yüklemesini bekletmez, arka planda planlanır', () => {
+  const bas = index.indexOf('async function loadOgrenciler()');
+  const govde = index.slice(bas, index.indexOf('\nasync function loadAyarlar()', bas));
+  assert.doesNotMatch(govde, /await danismaOperasyonProjeksiyonlariniSenkronla\(\)/);
+  assert.match(govde, /ogrenciArayuzunuGuncelle\(\);\n[\s\S]*danismaProjeksiyonunuArkaPlandaPlanla\(\)/);
+  assert.match(index, /const personelSozu = personelGetir\(email\);\n[\s\S]{0,120}await aktifDonemYukle\(\);/);
 });
