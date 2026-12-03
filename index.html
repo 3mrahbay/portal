@@ -9731,6 +9731,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
       <button class="tab" data-tab="onay" id="tab-onay-btn"><i data-lucide="inbox"></i> Başvuru Havuzu <span class="onay-sayac-rozet" id="onaySayacRozet" style="display:none;">0</span></button>
       <button class="tab" data-tab="finans"><i data-lucide="wallet"></i> Finansal Yönetim</button>
       <button class="tab" data-tab="egitim"><i data-lucide="book-open"></i> Eğitim</button>
+      <button class="tab" data-tab="eksikDers" id="tab-eksikDers-btn" style="display:none;"><i data-lucide="list-x"></i> Eksik Ders Görünümü</button>
       <button class="tab" data-tab="personel" id="tab-personel-btn" style="display:none;"><i data-lucide="briefcase"></i> Personel Yönetimi</button>
       <button class="tab" data-tab="gelisim" id="tab-gelisim-btn" style="display:none;"><i data-lucide="sparkles"></i> Gelişim &amp; Kalite</button>
       <button class="tab" data-tab="denetim" id="tab-denetim-btn" style="display:none;"><i data-lucide="shield-check"></i> MEB Denetim</button>
@@ -11563,6 +11564,12 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
           ℹ️ İleride her öğrencinin profilinde "8 alan gelişim görünümü" bu modele göre oluşacak. Şu an veri modeli hazırlanıyor; program gözlemleri (S/T/U) bu alanlarla eşleştirilecek.
         </div>
       </div>
+    </div>
+
+    <!-- ============ EKSİK DERS GÖRÜNÜMÜ (Eğitim modülü, yalnız yönetim) ============ -->
+    <div class="tab-panel" id="tab-eksikDers">
+      <!-- moduller/eksik-dersler.js çizer; hesap js/eksik-dersler.mjs (ZEKY ile ortak) -->
+      <div id="eksikDersKok"></div>
     </div>
 
     <!-- ============ MEB DENETİM HAZIRLIĞI MODÜLÜ ============ -->
@@ -14328,7 +14335,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v252";
+window.PORTAL_SURUM = "v253";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -14951,6 +14958,8 @@ const SEKME_YETKILERI = {
   finans:      ["kurucu_mudur", "mudur", "muhasebe"],
   raporlar:    ["kurucu_mudur", "mudur", "muhasebe"],
   denetim:     ["kurucu_mudur", "mudur"],
+  // Eksik ders görünümü: yalnız yönetim + eğitim koordinatörü; veli ve öğretmene kapalı (4 Ara 2026)
+  eksikDers:   ["kurucu_mudur", "mudur", "mudur_yardimcisi", "egitim_koordinator", "egitim_koordinatoru"],
   danismaRandevu: ["kurucu_mudur", "mudur", "egitim_koordinator", "danisma"],
   // PDR: KVKK md.6 — yalnızca PDR uzmanı ve yönetim (Rules ile birebir)
   pdr:         ["kurucu_mudur", "mudur", "pdr"],
@@ -44210,7 +44219,7 @@ const MODUL_HARITASI = {
   basvuru:     { tablar: ["onay"],       varsayilan: "onay", ad: "Başvuru Havuzu" },
   ogrenci:     { tablar: ["ogrenciler"], varsayilan: "ogrenciler", ad: "Öğrenciler" },
   personel:    { tablar: ["personel"],   varsayilan: "personel", ad: "Personel" },
-  egitim:      { tablar: ["egitim"],     varsayilan: "egitim", ad: "Eğitim" },
+  egitim:      { tablar: ["egitim", "eksikDers"], varsayilan: "egitim", ad: "Eğitim" },
   muhasebe:    { tablar: ["finans"],     varsayilan: "finans", ad: "Muhasebe" },
   devamsizlik: { tablar: ["devamsizlik"], varsayilan: "devamsizlik", ad: "Devamsızlık" },
   haftalikPlan:{ tablar: ["haftalikPlan"], varsayilan: "haftalikPlan", ad: "Haftalık Plan" },
@@ -44502,6 +44511,11 @@ document.querySelectorAll(".tab").forEach(tab => {
             </div>`).join("");
         }
       }, 50);
+    }
+
+    // Eksik ders görünümü sekmesi açıldı (yalnız yönetim + eğitim koordinatörü)
+    if (tab.dataset.tab === "eksikDers") {
+      setTimeout(() => { modulYukle("eksik-dersler").then(m => m && m.panelKur("eksikDersKok")); }, 50);
     }
 
     // MEB Denetim sekmesi açıldı
