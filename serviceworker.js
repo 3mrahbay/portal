@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v252-randevu-kayit-esitleme";
+const CACHE_VERSION = "v253-randevu-kayit-esitleme";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -24,6 +24,7 @@ const PRECACHE = [
   "./js/mufredat-gecmisi.js?v=1",
   "./js/mufredat-servis.js",
   "./js/galeri-silme.js?v=227",
+  "./js/galeri-onay-lightbox.js?v=1",
   "./js/egitim-gruplari-core.mjs",
   "./js/egitim-gruplari-data.mjs",
   "./js/egitim-gruplari-ui.mjs",
