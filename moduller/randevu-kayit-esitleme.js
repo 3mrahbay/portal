@@ -47,10 +47,25 @@ function kartOlustur() {
   return kart;
 }
 
-async function baslat() {
-  if (!callableCutoverAcikMi() || document.getElementById(KART_ID)) return;
+// Sayfa önce randevu servisine bağlanır, sonra yönetim alanını (#uygulama)
+// görünür yapar. Kart ancak o anda eklenir; erken kontrol "kapalı" sanıp
+// vazgeçiyordu (zamanlama hatası, 3 Aralık 2026).
+function hazirOlunca(yer, fn) {
+  if (!yer.hidden && callableCutoverAcikMi()) { fn(); return; }
+  const gozlem = new MutationObserver(() => {
+    if (!yer.hidden && callableCutoverAcikMi()) { gozlem.disconnect(); fn(); }
+  });
+  gozlem.observe(yer, { attributes: true, attributeFilter: ['hidden'] });
+}
+
+function baslat() {
   const yer = document.getElementById('uygulama');
   if (!yer) return;
+  hazirOlunca(yer, () => kartiKur(yer));
+}
+
+function kartiKur(yer) {
+  if (document.getElementById(KART_ID)) return;
   const kart = kartOlustur();
   yer.appendChild(kart);
   try { globalThis.lucide?.createIcons(); } catch (_) { /* simge isteğe bağlı */ }
