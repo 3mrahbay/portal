@@ -14145,13 +14145,31 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
 <div id="toast" class="toast"></div>
 
 <!-- GALERİ LIGHTBOX - body seviyesinde, her yerden erişilir -->
+<!-- Üst çubuk: önceki/sonraki + sayaç + X · Orta: medya/detay · Alt çubuk: Reddet/Onayla + Düzenle/İndir
+     (davranış: js/galeri-onay-lightbox.js). Düğmeler artık içeriğin üstüne binmez. -->
 <div class="modal-overlay" id="galeriLightbox" onclick="if(event.target.id==='galeriLightbox') closeGaleriLightbox()">
-  <div style="position:relative; max-width:95vw; max-height:95vh;">
-    <button onclick="closeGaleriLightbox()" style="position:absolute; top:-40px; right:0; background:white; border:none; width:36px; height:36px; border-radius:50%; font-size:20px; cursor:pointer; z-index:10;">×</button>
-    <div id="galeriLightboxIcerik" style="background:white; border-radius:14px; overflow:hidden; max-height:95vh; display:flex; align-items:center; justify-content:center;"></div>
-    <div style="position:absolute; bottom:10px; left:0; right:0; text-align:center;">
-      <button onclick="aktifLightboxOge && galeriGonderiDuzenle(aktifLightboxOge.id)" id="galeriLightboxDuzenleBtn" style="display:none;padding:10px 20px; margin-right:8px; background:white; border:1px solid #d1d5db; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.15);"><i data-lucide="pencil" style="width:13px;height:13px;vertical-align:-2px;"></i> Gönderiyi Düzenle</button>
-      <button onclick="galeriLightboxIndir()" id="galeriLightboxIndirBtn" style="padding:10px 20px; background:white; border:1px solid #d1d5db; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.15);"><i data-lucide="download" style="width:13px;height:13px;vertical-align:-2px;"></i> İndir</button>
+  <div class="glb-kutu" id="galeriLightboxKutu" role="dialog" aria-modal="true" aria-label="Galeri önizleme">
+    <div class="glb-ust">
+      <div class="glb-gezinme" id="galeriLightboxGezinme" hidden>
+        <button type="button" class="glb-ikon" id="galeriLightboxOncekiBtn" aria-label="Önceki içerik" title="Önceki (←)" onclick="galeriLightboxGez && galeriLightboxGez(-1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="glb-sayac" id="galeriLightboxSayac" aria-live="polite"></span>
+        <button type="button" class="glb-ikon" id="galeriLightboxSonrakiBtn" aria-label="Sonraki içerik" title="Sonraki (→)" onclick="galeriLightboxGez && galeriLightboxGez(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+      </div>
+      <button type="button" class="glb-ikon glb-kapat" id="galeriLightboxKapatBtn" aria-label="Kapat" title="Kapat (Esc)" onclick="closeGaleriLightbox()">×</button>
+    </div>
+    <div class="glb-govde" id="galeriLightboxGovde" onclick="if(event.target===this) closeGaleriLightbox()">
+      <div id="galeriLightboxIcerik" style="background:white; border-radius:14px; overflow:hidden; max-height:95vh; display:flex; align-items:center; justify-content:center;"></div>
+    </div>
+    <div class="glb-alt" id="galeriLightboxAraclar">
+      <div class="glb-red-bilgi" id="galeriLightboxRedBilgi" hidden></div>
+      <div class="glb-karar" id="galeriLightboxKarar" hidden>
+        <button type="button" class="glb-red" id="galeriLightboxReddetBtn" onclick="galeriLightboxKarar && galeriLightboxKarar('red')">✕ Reddet</button>
+        <button type="button" class="glb-onay" id="galeriLightboxOnaylaBtn" onclick="galeriLightboxKarar && galeriLightboxKarar('onay')">✓ Onayla</button>
+      </div>
+      <div class="glb-ikincil">
+        <button type="button" onclick="galeriLightboxDuzenle()" id="galeriLightboxDuzenleBtn" style="display:none;padding:10px 20px; background:white; border:1px solid #d1d5db; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.15);"><i data-lucide="pencil" style="width:13px;height:13px;vertical-align:-2px;"></i> Gönderiyi Düzenle</button>
+        <button type="button" onclick="galeriLightboxIndir()" id="galeriLightboxIndirBtn" style="padding:10px 20px; background:white; border:1px solid #d1d5db; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer; box-shadow:0 4px 12px rgba(0,0,0,0.15);"><i data-lucide="download" style="width:13px;height:13px;vertical-align:-2px;"></i> İndir</button>
+      </div>
     </div>
   </div>
 </div>
@@ -14167,6 +14185,7 @@ import { notifyGalleryApproval } from './js/galeri-onay-bildirimi.js?v=186';
 import { contentChildIds } from "./js/egitim-gruplari-core.mjs";
 import { approveGalleryItem, reviewGalleryItem, notifyGalleryPublication, galleryApprovalScopeKey } from './js/galeri-toplu-onay.js?v=227';
 import { canDeleteGalleryMedia, galleryDeleteButton, removeGalleryMedia } from './js/galeri-silme.js?v=227';
+import './js/galeri-onay-lightbox.js?v=1';
 import { sinifEslesir as ogretmenSinifEslesir, ogrenciSinifiCoz } from './js/ogretmen-sinif-core.js?v=173';
 import { ogrenciListeDisaAktarmaGuncelle } from './js/ogrenci-liste-disa-aktar.js?v=171';
 import {receiptInput} from './js/expenses/receipt-input.js';
@@ -14309,7 +14328,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v249";
+window.PORTAL_SURUM = "v252";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -37337,15 +37356,25 @@ window.galeriOnayla = async function(id, { toplu = false } = {}) {
   return task;
 };
 
-window.galeriReddet = async function(id) {
+window.galeriReddet = async function(id, { neden } = {}) {
   const yonetimMi = isAdmin || ["kurucu_mudur","mudur"].includes(aktifKullaniciRol);
   if (!yonetimMi) { showToast("Yetkiniz yok", "error"); return false; }
-  if (!confirm("Bu fotoğraf reddedilecek. Veliler göremeyecek. Onaylıyor musunuz?")) return false;
+  // Red nedeni: js/galeri-onay-lightbox.js formu (gönderen personele bildirilir).
+  let redNedeni = typeof neden === "string" ? neden : null;
+  if (redNedeni === null) {
+    redNedeni = typeof window.galeriRedNedeniSor === "function"
+      ? await window.galeriRedNedeniSor(galeriListesiVerisi.find(g => g.id === id) || { id })
+      : (confirm("Bu fotoğraf reddedilecek. Veliler göremeyecek. Onaylıyor musunuz?") ? "" : null);
+  }
+  if (redNedeni === null) return false;
   try {
     const oge = await reviewGalleryItem(id, "reddedildi", window.PortalAPI);
     if (!oge) return false;
     await galeriGozlemOnayiEsitle(oge, "reddedildi");
-    showToast("Fotoğraf reddedildi");
+    const red = typeof window.galeriRedSonrasi === "function" ? await window.galeriRedSonrasi(oge, redNedeni) : null;
+    showToast(red?.bildirildi ? "Reddedildi · neden gönderen personele iletildi"
+      : red && !red.alici ? "Reddedildi · gönderen e-postası bulunamadı, neden yalnız kayda yazıldı"
+      : "Fotoğraf reddedildi", red && !red.bildirildi && red.alici ? "warning" : "success");
     await renderGaleri();
     return true;
   } catch (e) {
@@ -38147,6 +38176,7 @@ window.acGaleriLightbox = function(id) {
   const duzenleBtn = document.getElementById("galeriLightboxDuzenleBtn");
   const yonetimMi = isAdmin || ["kurucu_mudur", "mudur"].includes(aktifKullaniciRol);
   if (duzenleBtn) duzenleBtn.style.display = yonetimMi ? "inline-flex" : "none";
+  window.galeriLightboxDurumGuncelle?.(oge);
   if (window.lucideYenile) setTimeout(window.lucideYenile, 30);
 };
 
@@ -38155,6 +38185,13 @@ window.closeGaleriLightbox = function() {
   document.getElementById("galeriLightbox").classList.remove("active");
   document.getElementById("galeriLightboxIcerik").innerHTML = "";
   aktifLightboxOge = null;
+  window.galeriLightboxDurumGuncelle?.(null);
+};
+
+// Satır içi onclick global kapsamda çalışır; modül değişkeni aktifLightboxOge
+// oradan görünmez. Düzenle düğmesi bu köprüyü çağırır.
+window.galeriLightboxDuzenle = function() {
+  if (aktifLightboxOge) return window.galeriGonderiDuzenle(aktifLightboxOge.id);
 };
 
 window.galeriGonderiDuzenle = async function(id) {
@@ -38163,38 +38200,48 @@ window.galeriGonderiDuzenle = async function(id) {
   const oge = galeriListesiVerisi.find(g => g.id === id);
   if (!oge) return showToast("Gönderi bulunamadı", "error");
 
-  const baslik = prompt("Gönderi / etkinlik adı:", oge.etkinlikBaslik || oge.baslik || "");
-  if (baslik === null) return;
-  const aciklama = prompt("Açıklama:", oge.aciklama || "");
-  if (aciklama === null) return;
+  const egitimKaydi = Boolean(oge.kazanimAnahtari);
   const mevcutProgram = galeriProgramKodu(oge);
-  const programGirisi = prompt(
-    "Program kodu (boş = Genel): montessori, orman, degerler, ingilizce, degerlerPlus, jimnastik, drama, kodlama",
-    mevcutProgram
-  );
-  if (programGirisi === null) return;
-  const program = galeriProgramKodu({ kategori: programGirisi.trim() });
-  if (programGirisi.trim() && !program) return showToast("Geçersiz program kodu", "error");
+  // Tek form (js/galeri-onay-lightbox.js). Eğitim kaydında yalnız gözlem notu düzenlenir.
+  const form = typeof window.galeriDuzenleFormuAc === "function"
+    ? await window.galeriDuzenleFormuAc({ oge, egitimKaydi, mevcutProgram, programlar: GALERI_EGITIM_PROGRAMLARI })
+    : null;
+  if (!form) return;
+  const aciklama = String(form.aciklama || "").trim();
 
-  const guncelleme = {
-    etkinlikBaslik: baslik.trim() || "Genel",
-    baslik: galleryText(baslik) || "Genel",
-    konuBaslik: !oge.kazanimAnahtari && program ? galleryText(baslik) || "Genel" : "",
-    konuAnahtari: !oge.kazanimAnahtari && program ? (galleryText(baslik) || "Genel").toLocaleLowerCase("tr") : "",
-    aciklama: aciklama.trim(),
-    kategori: program || (mevcutProgram ? "" : (oge.kategori || "")),
-    program,
-    albumTuru: program ? "egitim" : "genel",
-    egitimKaydi: Boolean(program && oge.kazanimAnahtari),
-    guncellendi: new Date().toISOString()
-  };
+  let guncelleme;
+  if (egitimKaydi) {
+    if (aciklama === String(oge.aciklama || "").trim()) return showToast("Değişiklik yok", "info");
+    guncelleme = { aciklama, guncellendi: new Date().toISOString() };
+  } else {
+    const baslik = String(form.baslik || "");
+    const program = galeriProgramKodu({ kategori: String(form.program || "").trim() });
+    guncelleme = {
+      etkinlikBaslik: baslik.trim() || "Genel",
+      baslik: galleryText(baslik) || "Genel",
+      konuBaslik: program ? galleryText(baslik) || "Genel" : "",
+      konuAnahtari: program ? (galleryText(baslik) || "Genel").toLocaleLowerCase("tr") : "",
+      aciklama,
+      kategori: program || (mevcutProgram ? "" : (oge.kategori || "")),
+      program,
+      albumTuru: program ? "egitim" : "genel",
+      egitimKaydi: false,
+      guncellendi: new Date().toISOString()
+    };
+  }
   try {
     await updateDoc(doc(db, "galeri", id), guncelleme);
     Object.assign(oge, guncelleme);
-    await galeriGozlemOnayiEsitle(oge, oge.durum || "onaylandi", guncelleme.aciklama || guncelleme.etkinlikBaslik);
-    closeGaleriLightbox();
+    // Bekleyen eğitim kaydı veliye onayda eşitlenir; burada erken yazılmaz.
+    if ((oge.durum || "onaylandi") === "onaylandi") {
+      await galeriGozlemOnayiEsitle(oge, "onaylandi", guncelleme.aciklama || guncelleme.etkinlikBaslik);
+    }
+    const acikti = aktifLightboxOge?.id === id;
     showToast("✓ Gönderi güncellendi");
     await renderGaleri();
+    // Pencere kapanmaz: güncel hâliyle yeniden açılır, onay işine devam edilir.
+    if (acikti && document.getElementById("galeriLightbox")?.classList.contains("active")
+        && galeriListesiVerisi.some(g => g.id === id)) window.acGaleriLightbox(id);
   } catch (e) {
     console.error("Gönderi düzenleme hatası:", e);
     showToast("Güncellenemedi: " + e.message, "error");
@@ -49683,13 +49730,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=251");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=252");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v251";
+          const anahtar = "portalSwReload_v252";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();
