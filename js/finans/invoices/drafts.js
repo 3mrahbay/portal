@@ -23,13 +23,18 @@ export function draftIssues(d,p){
  return issues;
 }
 export function draftDecision(p){
- const allowed=['requirement','reason','servicePeriod','productCode','taxRateBps','taxApproved','reviewed','recipient','note'];
+ const allowed=['requirement','reason','servicePeriod','productCode','taxRateBps','taxApproved','reviewed','recipient','note','itemName','paymentDate','amountMinor','correction'];
  if(Object.keys(p).some(k=>!allowed.includes(k)))throw Error('Alıcı, fatura numarası veya gönderim bilgisi değiştirilemez.');
  if(!['review','required','excluded'].includes(p.requirement)||typeof p.taxApproved!=='boolean'||typeof p.reviewed!=='boolean')throw Error('Geçersiz taslak kararı.');
  for(const [k,n] of [['reason',500],['servicePeriod',40],['productCode',80]])if(typeof p[k]!=='string'||p[k].length>n)throw Error('Alan uzunluğu veya türü geçersiz.');
  if(p.taxRateBps!==null&&(!Number.isInteger(p.taxRateBps)||p.taxRateBps<0||p.taxRateBps>10000))throw Error('KDV oranı geçersiz.');
  if(p.requirement==='excluded'&&!p.reason.trim())throw Error('İstisna gerekçesi gerekli.');
  if('note' in p&&(typeof p.note!=='string'||p.note.length>500))throw Error('Açıklama en fazla 500 karakter olabilir.');
+ if('itemName' in p&&(typeof p.itemName!=='string'||!p.itemName.trim()||p.itemName.length>120))throw Error('Hizmet yazısı 1–120 karakter olmalı.');
+ if('paymentDate' in p&&(typeof p.paymentDate!=='string'||!/^20\d{2}-[01]\d-[0-3]\d$/.test(p.paymentDate)))throw Error('Tahsilat tarihi geçersiz.');
+ if('amountMinor' in p&&(!Number.isSafeInteger(p.amountMinor)||p.amountMinor<=0||p.amountMinor>100000000000))throw Error('Tahsilat tutarı geçersiz.');
+ if('correction' in p){const c=p.correction;
+  if(!c||typeof c!=='object'||Object.keys(c).sort().join()!=='note,type,wrongNo'||!['cancel','return'].includes(c.type)||typeof c.wrongNo!=='string'||!c.wrongNo.trim()||c.wrongNo.length>60||typeof c.note!=='string'||c.note.length>300)throw Error('Yanlış fatura düzeltmesi için fatura numarası ve iptal/iade seçimi gerekli.');}
  if('recipient' in p){const a=p.recipient;
   if(!a||typeof a!=='object'||Object.keys(a).sort().join()!=='name,taxId,type'||!(a.type in ALICI_TURLERI)||typeof a.name!=='string'||a.name.length>200||typeof a.taxId!=='string'||a.taxId.length>11)throw Error('Fatura alıcısı geçersiz.');
   if(a.type!=='student'&&!/^\d{10,11}$/.test(a.taxId))throw Error(aliciHatasi(a)||'Vergi no / T.C. kimlik no geçersiz.');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {faturaTarihiKontrol,faturaTarihAraligi,kesimSuresi,mevcutFatura,mevcutFaturaGerekcesi,mukerrerUyarilari,kalemDonemi,VARSAYILAN_KDV,KDV_SECENEKLERI,varsayilanUrunKodu} from '../js/finans/invoices/sure.js';
+import {faturaTarihiKontrol,faturaTarihAraligi,kesimSuresi,mevcutFatura,mevcutFaturaGerekcesi,mukerrerUyarilari,kalemDonemi,VARSAYILAN_KDV,KDV_SECENEKLERI,varsayilanUrunKodu,tutarCoz,tahsilatTarihiHatasi,ESKI_FATURA_BASLANGIC} from '../js/finans/invoices/sure.js';
 import {zenginlestir,ozetKartlari} from '../js/finans/invoices/workspace.js';
 import {draftDecision,draftIssues,aliciHatasi} from '../js/finans/invoices/drafts.js';
 
@@ -108,4 +108,44 @@ test('gerçek kesim hâlâ kapalı; ekran fatura tarihini 7 gün kuralıyla anla
   assert.match(ws, /sonraki ayın 7'sine/);
   assert.match(ws, /İşbaşı'nda zaten kesildi/);
   assert.doesNotMatch(ws, /liveIssue\(|simulateIssue\(/);
+});
+
+test('düzenlenebilir hizmet, tarih ve tutar (kısmi ödeme): kaynak saklanır, fark gösterilir', () => {
+  assert.equal(tutarCoz('37.000,00'), 3700000);
+  assert.equal(tutarCoz('20 000,5'), 2000050);
+  assert.equal(tutarCoz('37.000'), 3700000);
+  for (const x of ['', 'abc', '0', '12,345', '-5']) assert.equal(tutarCoz(x), null);
+  assert.equal(tahsilatTarihiHatasi('2026-12-05', now), 'Tahsilat tarihi ileri bir gün olamaz.');
+  assert.match(tahsilatTarihiHatasi('2024-12-31', now), /Ocak 2025/);
+  assert.equal(tahsilatTarihiHatasi('2026-11-15', now), '');
+  assert.equal(ESKI_FATURA_BASLANGIC, '2025-01-01');
+  const [r] = zenginlestir([{id: 'a', name: 'Ada', item: 'Kasım eğitim hizmeti', date: '2026-11-20', amountMinor: 3700000, status: 'draft',
+    source: {donem: '2026-2027', ogrenciId: 'a', kalemId: '2026-11', hareketId: 'h'},
+    decision: {requirement: 'required', itemName: 'Kasım 2026 eğitim bedeli (1. taksit)', paymentDate: '2026-11-22', amountMinor: 2000000}}], now);
+  assert.equal(r.amountMinor, 2000000);
+  assert.equal(r.date, '2026-11-22');
+  assert.equal(r.item, 'Kasım 2026 eğitim bedeli (1. taksit)');
+  assert.deepEqual(r.kaynak, {item: 'Kasım eğitim hizmeti', date: '2026-11-20', amountMinor: 3700000});
+  assert.match(r.duzenleme, /hizmet yazısı, tarih .*tutar/);
+  const temel = {requirement: 'required', reason: '', servicePeriod: '', productCode: '', taxRateBps: 1000, taxApproved: false, reviewed: false};
+  assert.throws(() => draftDecision({...temel, amountMinor: 0}));
+  assert.throws(() => draftDecision({...temel, amountMinor: 12.5}));
+  assert.throws(() => draftDecision({...temel, itemName: '  '}));
+  assert.throws(() => draftDecision({...temel, paymentDate: '22.11.2026'}));
+  assert.equal(draftDecision({...temel, amountMinor: 2000000}).amountMinor, 2000000);
+});
+
+test('yanlış kesilen fatura: iptal ya da iade seçilir; düzeltilen fatura mükerrer sayılmaz', () => {
+  const temel = {requirement: 'required', reason: '', servicePeriod: '', productCode: '', taxRateBps: 1000, taxApproved: false, reviewed: false};
+  assert.equal(draftDecision({...temel, correction: {type: 'return', wrongNo: 'ARV2026000000226', note: ''}}).correction.type, 'return');
+  assert.throws(() => draftDecision({...temel, correction: {type: 'sil', wrongNo: 'X', note: ''}}));
+  assert.throws(() => draftDecision({...temel, correction: {type: 'cancel', wrongNo: '', note: ''}}));
+  const src = id => ({donem: '2026-2027', ogrenciId: 's1', kalemId: '2026-11', hareketId: id});
+  const rows = [
+    {id: 'eski', source: src('h1'), decision: {requirement: 'excluded', reason: mevcutFaturaGerekcesi({no: 'ARV1', tarih: '2026-11-21'})}},
+    {id: 'yeni', source: src('h2'), decision: {requirement: 'required', correction: {type: 'cancel', wrongNo: 'ARV1', note: 'Yanlış tutar'}}}
+  ];
+  assert.equal(mukerrerUyarilari(rows).size, 0);
+  const [z] = zenginlestir([{id: 'yeni', name: 'Ada', item: 'x', date: '2026-11-20', amountMinor: 1, status: 'draft', source: src('h2'), decision: rows[1].decision}], now);
+  assert.equal(z.duzeltme, 'Düzeltme: İptal · yanlış fatura No ARV1');
 });

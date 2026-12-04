@@ -88,7 +88,10 @@ export function mukerrerUyarilari(rows) {
     gruplar.get(k).push(d);
   }
   const uyarilar = new Map();
-  for (const liste of gruplar.values()) {
+  for (const tumu of gruplar.values()) {
+    // Düzeltmeyle (iptal/iade) işaretlenen yanlış fatura mükerrer sayılmaz
+    const duzeltilen = new Set(tumu.map(d => d.decision?.correction?.wrongNo).filter(Boolean));
+    const liste = tumu.filter(d => !duzeltilen.has(mevcutFatura(d.decision)?.no));
     if (liste.length < 2) continue;
     const kesilmis = liste.filter(d => mevcutFatura(d.decision));
     for (const d of liste) {
@@ -120,3 +123,27 @@ export function varsayilanUrunKodu(item) {
   return '';
 }
 export const URUN_ADLARI = {B00006: 'Eğitim Bedeli', '40512467': 'Kırtasiye Bedeli'};
+
+// Eski faturalar: İşbaşı'ndaki faturalar Ocak 2025'ten itibaren eşleştirilir/aktarılır.
+export const ESKI_FATURA_BASLANGIC = '2025-01-01';
+
+// Yanlış kesilen fatura: iki düzeltme yolu da seçilebilir (Emrah Bay, 4 Ara 2026)
+export const DUZELTME_YOLLARI = {cancel: 'İptal', return: 'İade faturası'};
+
+// Taslakta düzenlenebilen tahsilat alanları (kısmi ödeme vb.). Kaynak kayıt değişmez;
+// yalnız faturaya yansır ve kaynaktan farkı listede gösterilir.
+export function tutarCoz(metin) {
+  let x = String(metin ?? '').replace(/[\s₺TL]/gi, '');
+  if (!x) return null;
+  if (x.includes(',')) x = x.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(x)) return null;
+  const minor = Math.round(Number(x) * 100);
+  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
+}
+export function tahsilatTarihiHatasi(tarih, now = new Date()) {
+  if (!gecerli(tarih)) return 'Tahsilat tarihi geçersiz.';
+  if (tarih > bugun(now)) return 'Tahsilat tarihi ileri bir gün olamaz.';
+  if (tarih < ESKI_FATURA_BASLANGIC) return 'Tahsilat tarihi Ocak 2025\'ten eski olamaz.';
+  return '';
+}

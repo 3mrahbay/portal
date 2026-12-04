@@ -127,3 +127,8 @@ Başvuru gönderildi; sağlayıcının yanıtını bekle. İşbaşı'ndan okul i
 
 ### Firestore kuralı (faturaHazirlik)
 `decision` haritasına isteğe bağlı iki alan eklendi: `recipient {type: student|parent|company, taxId, name}` ve `note` (≤500). Öğrenci dışı alıcıda "kontrol edildi" için öğrenci T.C. kimliği şartı aranmaz. Varsayılan (öğrenci, açıklamasız) taslaklar eski biçimde yazılır; bu yüzden kural yayınlanmadan önce de çalışır, veli/şirket/açıklama kaydı için kuralın yayınlanması gerekir.
+
+### Ek kararlar (4 Aralık 2026, öğleden sonra)
+- **Yanlış kesilen fatura:** iki yol da seçilebilir — **İptal** veya **İade faturası** (`decision.correction {type: cancel|return, wrongNo, note}`). "Fatura kesilecek" ile birlikte seçilirse doğru fatura yeniden kesilir; "Fatura kesilmeyecek" ile yalnız yanlış fatura iptal/iade edilir. Düzeltmeyle işaretlenen yanlış fatura mükerrer uyarısına girmez.
+- **Eski faturalar:** İşbaşı'ndaki faturalar **1 Ocak 2025**'ten itibaren eşleştirilir/aktarılır (`ESKI_FATURA_BASLANGIC`). API açıldığında ilk iş bu aralığı okuyup tahsilatlarla eşleştirmek.
+- **Düzenlenebilir alanlar:** Hizmet yazısı (`itemName`), tahsilat tarihi (`paymentDate`, ileri tarih ve 2025 öncesi yok) ve tahsilat tutarı (`amountMinor`; kısmi ödeme). Kaynak ödeme kaydı değişmez; yalnız faturaya yansır, listede "Düzenlendi: … (kayıtta …)" olarak görünür ve işlem geçmişinde saklanır.
