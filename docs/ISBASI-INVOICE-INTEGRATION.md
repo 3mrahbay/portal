@@ -104,3 +104,36 @@ node --test tests/finans-*.test.mjs tests/invoice-workflow.test.mjs: 151/151 ge�
 ## Bir sonraki adım
 
 Başvuru gönderildi; sağlayıcının yanıtını bekle. İşbaşı'ndan okul için test tenant/key, kesin login/baseURL, servis kullanıcı yetkileri, taslak/gönderim ayrımı, e-Arşiv dahil tüm belge sorguları, durum sözlüğü, IntegrationInvoiceReport GET/POST çelişkisi, dış referans/idempotency ve webhook/kota sözleşmesini yazılı teyit et. Anahtar/parola sohbet mesajına yazılmamalı; güvenli sunucu secret deposuna kurulmalı. Ardından test ortamında sözleşme testleri ve kalıcı sunucu katmanı hazırlanmalı. Canlı yayın ve ilk gerçek belge ayrıca kullanıcı onayı gerektirir.
+
+## Okul kuralları (4 Aralık 2026)
+
+- **7 gün kuralı:** Fatura tarihi bugünden en fazla 7 gün geriye seçilebilir; daha eski ve ileri tarih kabul edilmez (VUK 231/5; Emrah Bay kararı). Taslak ekranı her tahsilat için son günü ve kalan süreyi gösterir, süresi geçenleri ayrı sayar. Kesim adımı (API açıldığında) bu kontrolü **sunucu saatiyle ve Europe/Istanbul takvimiyle** yeniden yapmalı; tarayıcı saatine güvenilmez. Ortak hesap: `js/finans/invoices/sure.js` → `faturaTarihiKontrol`.
+- **Elle kesilmiş faturalar:** Emrah faturaları şu an İşbaşı sitesinden kesiyor. Taslakta "İşbaşı'nda zaten kesildi" seçeneği fatura no + tarih ister; kayıt mevcut kurallar değişmeden gerekçeli istisna olarak saklanır ve o tahsilat yeniden faturalanmaz.
+- **Mükerrer uyarısı:** Aynı öğrenci + aynı ödeme kalemi (ay) için birden fazla "fatura kesilecek" ya da "İşbaşı'nda kesildi" kaydı uyarı üretir. Taslakta uyarıdır (taksitli ödemede bilinçli olabilir); kesim adımında mali müşavir kararı netleşene kadar **engel** olmalıdır.
+
+## Mali müşavir / Emrah Bay kararları (4 Aralık 2026)
+
+1. **Süre:** Ödemenin ait olduğu ay esas alınır; o ayın faturası en geç bir sonraki ayın 7'sine kadar kesilir (ekim ödemesi → 7 kasım). Ödeme ait olduğu aydan sonra gelirse tahsilat ayı esas alınır. `sure.js → kesimSuresi(tarih, now, kalemId)`.
+2. **Süresi geçen ödeme** yine faturalanır (bir sonraki ay içinde); fatura tarihi yalnız bugün ile 7 gün öncesi arasında seçilebilir.
+3. **Aylık ödeme = tek fatura**, tutar o ayın ödemesi (örn. 37.000 TL → 37.000 TL, KDV dahil). Aynı öğrenci + ay için ikinci fatura kaydı mükerrer uyarısı verir.
+4. **İndirim** fatura kesiminde uygulanmaz; aylık aidatta zaten belirlenmiştir, ödenen tutar faturalanır.
+5. **KDV:** varsayılan %10; seçenekler %1, %8, %10, %18, %20.
+6. **Alıcı:** varsayılan öğrenci (ad + T.C.). İstisnai durumda taslakta açıkça **veli** (ad soyad + T.C.) veya **şirket** (şahıs/limited/anonim; VKN 10 hane veya TCKN 11 hane) seçilebilir. İşbaşı VKN/TCKN ile unvanı ve adresi getirir; e-Fatura mükellefine e-Fatura (GID…), diğerlerine e-Arşiv (ARV…) kesilir. Faturada **açıklama** alanı vardır; şirket/veli adına kesilende önerilen metin: "{Öğrenci} adına gönderilen ödemeye istinaden kesilen fatura."
+
+### İşbaşı hesabındaki mevcut düzen (okundu, değiştirilmedi)
+- Belge tipi: Perakende Satış Faturası (KDV dahil), tek satır, miktar 1, birim Adet.
+- Ürün: **B00006 "Eğitim Bedeli"** (%10). Kırtasiye: hizmet **40512467 "Kırtasiye Bedeli"** (%10). Ay adlı eski ürünler (B00001–B00010, %8/%18) geçmiş oranlardır.
+- Numara serileri: e-Fatura `GID2026…`, e-Arşiv `ARV2026…`.
+
+### Firestore kuralı (faturaHazirlik)
+`decision` haritasına isteğe bağlı iki alan eklendi: `recipient {type: student|parent|company, taxId, name}` ve `note` (≤500). Öğrenci dışı alıcıda "kontrol edildi" için öğrenci T.C. kimliği şartı aranmaz. Varsayılan (öğrenci, açıklamasız) taslaklar eski biçimde yazılır; bu yüzden kural yayınlanmadan önce de çalışır, veli/şirket/açıklama kaydı için kuralın yayınlanması gerekir.
+
+### Ek kararlar (4 Aralık 2026, öğleden sonra)
+- **Yanlış kesilen fatura:** iki yol da seçilebilir — **İptal** veya **İade faturası** (`decision.correction {type: cancel|return, wrongNo, note}`). "Fatura kesilecek" ile birlikte seçilirse doğru fatura yeniden kesilir; "Fatura kesilmeyecek" ile yalnız yanlış fatura iptal/iade edilir. Düzeltmeyle işaretlenen yanlış fatura mükerrer uyarısına girmez.
+- **Eski faturalar:** İşbaşı'ndaki faturalar **1 Ocak 2025**'ten itibaren eşleştirilir/aktarılır (`ESKI_FATURA_BASLANGIC`). API açıldığında ilk iş bu aralığı okuyup tahsilatlarla eşleştirmek.
+- **Düzenlenebilir alanlar:** Hizmet yazısı (`itemName`), tahsilat tarihi (`paymentDate`, ileri tarih ve 2025 öncesi yok) ve tahsilat tutarı (`amountMinor`; kısmi ödeme). Kaynak ödeme kaydı değişmez; yalnız faturaya yansır, listede "Düzenlendi: … (kayıtta …)" olarak görünür ve işlem geçmişinde saklanır.
+
+### Faturalar sayfası ve "Faturasını kes" (4 Aralık 2026)
+- Sol menü › **Faturalar** (kurucu müdür, müdür, muhasebe): çocuk × ay tablosu. Her hücre o ayın tahsilatlarının fatura durumunu gösterir: İşbaşı'nda kesildi / kesime hazır / taslak / eksik (süresi içinde) / gecikti (sonraki ayın 7'si geçti) / düzeltme / kesilmeyecek; mükerrer uyarısı kırmızı nokta. "Tüm kayıtlar" sekmesi Fatura hazırlığı listesidir. Kod: `js/finans/invoices/sayfa.js`.
+- Öğrenci › aidat kutucukları: ödemesi girilmiş her ayda **🧾 Faturasını kes** düğmesi ve ayın fatura durumu. Düğme o ayın taslağını "Fatura kesilecek" ile açar (tek öğrenci okunur: `data.js → ogrenciVerisi`). Pencerede "İşbaşı için bilgileri kopyala" ve İşbaşı bağlantısı var; elle kesildikten sonra "İşbaşı'nda zaten kesildi" ile numara girilir.
+- Kutucuktan elle girilen (hareket kaydı olmayan) ödemelerde taslak hazırlanır ve İşbaşı faturası eşleştirilir; "kontrol edildi" onayı için tekil tahsilat hareketi ve banka mutabakatı gerekir (mevcut kural).
