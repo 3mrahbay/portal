@@ -2510,6 +2510,18 @@ body.rol-danisma .tb-grup-program { display:none !important; }
   margin-top: 6px;
 }
 
+/* Aidat kutucuğu › Faturasını kes (4 Ara 2026) */
+.aylik-fatura-row { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.aylik-fatura-btn {
+  width: 100%; padding: 6px 8px; border: 1px solid #c7d0fb; background: #eef1ff; color: #3730a3;
+  border-radius: 6px; font-size: 11.5px; font-weight: 650; cursor: pointer;
+}
+.aylik-fatura-btn:hover { background: #e0e6ff; }
+.aylik-fatura-durum { font-size: 10.5px; color: var(--gray-500); text-align: center; min-height: 13px; }
+.aylik-fatura-durum[data-durum="kesildi"] { color: #11703b; font-weight: 650; }
+.aylik-fatura-durum[data-durum="eksik"], .aylik-fatura-durum[data-durum="yok"] { color: #8a5a00; }
+.aylik-fatura-durum[data-durum="gecikti"], .aylik-fatura-durum[data-durum="duzeltme"] { color: #b42318; font-weight: 650; }
+
 .aylik-aksiyon-btn {
   flex: 1;
   padding: 5px 8px;
@@ -9674,6 +9686,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <button class="side-item" data-hizli-erisim data-modul="galeri" onclick="modulSec('galeri')"><span class="side-ikon"><i data-lucide="image"></i></span><span class="side-ad">Galeri</span></button>
         <button class="side-item" data-hizli-erisim data-modul="mesaj" onclick="modulSec('mesaj')"><span class="side-ikon"><i data-lucide="message-circle"></i></span><span class="side-ad">Mesajlar</span></button>
         <button class="side-item" data-hizli-erisim data-modul="muhasebe" onclick="modulSec('muhasebe')"><span class="side-ikon"><i data-lucide="wallet"></i></span><span class="side-ad">Muhasebe</span></button>
+        <button class="side-item" data-hizli-erisim data-modul="faturalar" onclick="modulSec('faturalar')"><span class="side-ikon"><i data-lucide="receipt"></i></span><span class="side-ad">Faturalar</span></button>
         <button class="side-item" data-hizli-erisim data-modul="ogrencilerM" onclick="modulSec('ogrencilerM')"><span class="side-ikon"><i data-lucide="users"></i></span><span class="side-ad">Öğrenciler</span></button>
         <button class="side-item" data-hizli-erisim data-modul="ozlukM" onclick="modulSec('ozlukM')"><span class="side-ikon"><i data-lucide="clock"></i></span><span class="side-ad">Özlük &amp; Puantaj</span></button>
         <button class="side-item" data-hizli-erisim data-modul="personel" onclick="modulSec('personel')"><span class="side-ikon"><i data-lucide="briefcase"></i></span><span class="side-ad">Personel</span></button>
@@ -9697,6 +9710,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <button class="side-item" data-modul="pdr" onclick="modulSec('pdr')"><span class="side-ikon"><i data-lucide="brain"></i></span><span class="side-ad">PDR</span></button>
         <a class="side-item" data-bk-manage hidden href="kitap-kulubu-yonetim.html"><span class="side-ikon"><i data-lucide="library"></i></span><span class="side-ad">Kitap Kulübü Yönetimi</span></a>
         <button class="side-item" data-modul="muhasebe" onclick="modulSec('muhasebe')"><span class="side-ikon"><i data-lucide="wallet"></i></span><span class="side-ad">Muhasebe</span></button>
+        <button class="side-item" data-modul="faturalar" onclick="modulSec('faturalar')"><span class="side-ikon"><i data-lucide="receipt"></i></span><span class="side-ad">Faturalar</span></button>
         <button class="side-item" data-modul="profilim" onclick="modulSec('profilim')"><span class="side-ikon"><i data-lucide="user-circle"></i></span><span class="side-ad">Profilim</span></button>
         <button class="side-item" data-modul="denetim" onclick="modulSec('denetim')"><span class="side-ikon"><i data-lucide="clipboard-check"></i></span><span class="side-ad">MEB Denetim</span></button>
         <button class="side-item" data-modul="webSitesi" onclick="modulSec('webSitesi')"><span class="side-ikon"><i data-lucide="globe"></i></span><span class="side-ad">Web Sitesi</span></button>
@@ -9730,6 +9744,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
       <button class="tab" data-tab="ozluk"><i data-lucide="clock"></i> Özlük &amp; Puantaj</button>
       <button class="tab" data-tab="onay" id="tab-onay-btn"><i data-lucide="inbox"></i> Başvuru Havuzu <span class="onay-sayac-rozet" id="onaySayacRozet" style="display:none;">0</span></button>
       <button class="tab" data-tab="finans"><i data-lucide="wallet"></i> Finansal Yönetim</button>
+      <button class="tab" data-tab="faturalar" id="tab-faturalar-btn" style="display:none;"><i data-lucide="receipt"></i> Faturalar</button>
       <button class="tab" data-tab="egitim"><i data-lucide="book-open"></i> Eğitim</button>
       <button class="tab" data-tab="eksikDers" id="tab-eksikDers-btn" style="display:none;"><i data-lucide="list-x"></i> Eksik Ders Görünümü</button>
       <button class="tab" data-tab="personel" id="tab-personel-btn" style="display:none;"><i data-lucide="briefcase"></i> Personel Yönetimi</button>
@@ -11564,6 +11579,11 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
           ℹ️ İleride her öğrencinin profilinde "8 alan gelişim görünümü" bu modele göre oluşacak. Şu an veri modeli hazırlanıyor; program gözlemleri (S/T/U) bu alanlarla eşleştirilecek.
         </div>
       </div>
+    </div>
+
+    <!-- ============ FATURALAR (çocuk × ay eşleştirme; js/finans/invoices/sayfa.js) ============ -->
+    <div class="tab-panel" id="tab-faturalar">
+      <div id="faturalarKok"></div>
     </div>
 
     <!-- ============ EKSİK DERS GÖRÜNÜMÜ (Eğitim modülü, yalnız yönetim) ============ -->
@@ -14335,7 +14355,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v255";
+window.PORTAL_SURUM = "v256";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -14956,6 +14976,8 @@ const SEKME_YETKILERI = {
                 "degerler_ogretmeni", "orman_ogretmeni", "danisma", "pdr", "asci", "temizlik"],
   egitim:      ["kurucu_mudur", "mudur", "egitim_koordinator", "pdr", ...EDUCATION_TEACHERS],
   finans:      ["kurucu_mudur", "mudur", "muhasebe"],
+  // Faturalar: tahsilat × fatura eşleştirmesi; muhasebe + yönetim (4 Ara 2026)
+  faturalar:   ["kurucu_mudur", "mudur", "muhasebe"],
   raporlar:    ["kurucu_mudur", "mudur", "muhasebe"],
   denetim:     ["kurucu_mudur", "mudur"],
   // Eksik ders görünümü: yalnız yönetim + eğitim koordinatörü; veli ve öğretmene kapalı (4 Ara 2026)
@@ -22298,7 +22320,7 @@ function muhasebeHomeBaslat(root) {
   const token = String(++adminHomeRenderSurumu);
   root.dataset.financeRender = token;
   root.innerHTML = '<p>Muhasebe çalışma alanı yükleniyor…</p>';
-  import('./js/finans/portal-entry.js?v=249').then(m => {
+  import('./js/finans/portal-entry.js?v=256').then(m => {
     if (root.dataset.financeRender === token && adminHomeSekmesiAktifMi()) return m.portalMuhasebeAnaSayfa(root);
   }).catch(() => { if(root.dataset.financeRender === token) root.textContent = 'Muhasebe ekranı yüklenemedi. Sayfayı yenileyebilirsiniz.'; });
 }
@@ -25170,7 +25192,7 @@ window.veliOdemeBildirGonder = async function(ayKod, ayAdi, beklenen) {
 
 function veliRenderOdemeler() {
   const el=document.getElementById('veliOdemelerContent');if(!el)return;
-  import('./js/finans/portal-entry.js?v=249').then(m=>m.portalVeli(el)).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
+  import('./js/finans/portal-entry.js?v=256').then(m=>m.portalVeli(el)).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
 }
 
 window.veliKopyaIBAN = function(iban) {
@@ -40649,7 +40671,7 @@ function hesaplaFinansGecikenler() {
 
 function renderFinansalOzet() {
  const el=document.getElementById('finansOzetIcerik');if(!el)return;
- import('./js/finans/portal-entry.js?v=249').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
+ import('./js/finans/portal-entry.js?v=256').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
 }
 
 // ============ FİNANSAL GRAFİKLER (Chart.js) ============
@@ -44216,6 +44238,7 @@ const MODUL_HARITASI = {
   personel:    { tablar: ["personel"],   varsayilan: "personel", ad: "Personel" },
   egitim:      { tablar: ["egitim", "eksikDers"], varsayilan: "egitim", ad: "Eğitim" },
   muhasebe:    { tablar: ["finans"],     varsayilan: "finans", ad: "Muhasebe" },
+  faturalar:   { tablar: ["faturalar"],  varsayilan: "faturalar", ad: "Faturalar" },
   devamsizlik: { tablar: ["devamsizlik"], varsayilan: "devamsizlik", ad: "Devamsızlık" },
   haftalikPlan:{ tablar: ["haftalikPlan"], varsayilan: "haftalikPlan", ad: "Haftalık Plan" },
   gunlukRapor: { tablar: ["gunlukRapor"],  varsayilan: "gunlukRapor",  ad: "Günlük Rapor" },
@@ -44509,6 +44532,13 @@ document.querySelectorAll(".tab").forEach(tab => {
     }
 
     // Eksik ders görünümü sekmesi açıldı (yalnız yönetim + eğitim koordinatörü)
+    if (tab.dataset.tab === "faturalar") {
+      setTimeout(() => {
+        const el = document.getElementById("faturalarKok");
+        if (!el) return;
+        import('./js/finans/portal-entry.js?v=256').then(m => m.portalFaturalar(el)).catch(e => { el.textContent = 'Faturalar yüklenemedi: ' + e.message; });
+      }, 50);
+    }
     if (tab.dataset.tab === "eksikDers") {
       setTimeout(() => { modulYukle("eksik-dersler").then(m => m && m.panelKur("eksikDersKok")); }, 50);
     }
@@ -47235,6 +47265,7 @@ function renderAylikOdeme() {
           <button class="aylik-aksiyon-btn danger" type="button"
                   onclick="aylikSifirla('__onOdeme')">✕ Sıfırla</button>
         </div>
+        ${typeof aylikFaturaDugmesi === "function" ? aylikFaturaDugmesi('__onOdeme', onOdenenTutar) : ""}
       </div>
     `;
   }
@@ -47297,13 +47328,16 @@ function renderAylikOdeme() {
           <button class="aylik-aksiyon-btn danger" type="button"
                   onclick="aylikSifirla('${ay.ayKod}')">✕ Sıfırla</button>
         </div>
+        ${typeof aylikFaturaDugmesi === "function" ? aylikFaturaDugmesi(ay.ayKod, odenenTutar) : ""}
       </div>
     `;
   }
 
   grid.innerHTML = html;
   updateAylikOzet(toplamOdenen, toplamBeklenen, gecikmiSayisi);
+  if (typeof aylikFaturaRozetleri === "function") aylikFaturaRozetleri();
 }
+
 
 function updateAylikOzet(odenen, beklenen, gecikmis) {
   const kalan = Math.max(0, beklenen - odenen);
@@ -47318,6 +47352,34 @@ function updateAylikOzet(odenen, beklenen, gecikmis) {
   if (kalanEl) kalanEl.textContent = Math.round(kalan).toLocaleString("tr-TR") + " TL";
   if (yuzdeEl) yuzdeEl.textContent = "%" + yuzde;
   if (gecEl) gecEl.textContent = gecikmis;
+}
+
+// ============ AİDAT KUTUCUĞU › FATURASINI KES ============
+// Ödemesi girilmiş her ayda fatura taslağını açar (js/finans/invoices/sayfa.js).
+// Gerçek kesim kapalı: taslak hazırlanır, İşbaşı'nda kesilen fatura numarasıyla eşleştirilir.
+function aylikFaturaDugmesi(ayKod, odenen) {
+  if (!(Number(odenen) > 0) || typeof sekmeyeErisim !== "function" || !sekmeyeErisim("faturalar")) return "";
+  return `<div class="aylik-fatura-row"><button class="aylik-fatura-btn" type="button" onclick="aylikFaturaAc('${ayKod}')">🧾 Faturasını kes</button><span class="aylik-fatura-durum" data-fatura-ay="${ayKod}"></span></div>`;
+}
+window.aylikFaturaAc = function(ayKod) {
+  if (!currentOgrenci) return;
+  const ogrenciId = currentOgrenci.id;
+  import('./js/finans/portal-entry.js?v=256')
+    .then(m => m.portalFaturaKes({ ogrenciId, kalemId: ayKod, onSaved: mesaj => { showToast(mesaj, "success"); aylikFaturaRozetleri(); } }))
+    .catch(e => showToast("Fatura penceresi açılamadı: " + e.message, "error"));
+};
+let aylikFaturaRozetSira = 0;
+function aylikFaturaRozetleri() {
+  if (!currentOgrenci || !document.querySelector("[data-fatura-ay]")) return;
+  const sira = ++aylikFaturaRozetSira, ogrenciId = currentOgrenci.id;
+  import('./js/finans/portal-entry.js?v=256').then(m => m.portalAidatFaturaDurumlari(ogrenciId)).then(durumlar => {
+    if (sira !== aylikFaturaRozetSira || currentOgrenci?.id !== ogrenciId) return;
+    document.querySelectorAll("[data-fatura-ay]").forEach(el => {
+      const d = durumlar[el.dataset.faturaAy];
+      el.dataset.durum = d ? d.durum : "yok";
+      el.textContent = d ? (d.durum === "kesildi" && d.no ? "Kesildi · " + d.no : d.ad) : "Fatura kaydı yok";
+    });
+  }).catch(() => {});
 }
 
 // ============ DİĞER ÖDEMELERİN TAKİBİ ============

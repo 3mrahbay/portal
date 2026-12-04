@@ -65,10 +65,18 @@ export async function invoiceWorkspace(root,ctx,data){
  const ara=root.querySelector('#draftSearch');let zaman;ara.oninput=e=>{clearTimeout(zaman);zaman=setTimeout(()=>{search=e.target.value;draw();const yeni=root.querySelector('#draftSearch');yeni.focus();yeni.setSelectionRange(yeni.value.length,yeni.value.length);},250);};
  root.querySelector('#reloadDrafts').onclick=()=>ctx.reload();root.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>edit(selected[Number(b.dataset.open)]));
  }
- function edit(d){
+ function edit(d){taslakPenceresi(root,ctx,d,{onSaved:async mesaj=>{await load();const el=root.querySelector('#draftResult');if(el)el.textContent=mesaj;}});}
+ await load();
+}
+
+// Tek tahsilat için taslak penceresi. Fatura hazırlığı listesi, Faturalar sayfası ve
+// öğrencinin aidat kutucuklarındaki "Faturasını kes" düğmesi aynı pencereyi kullanır.
+export function taslakPenceresi(root,ctx,d,{onSaved,kesilecek=false}={}){
+ let busy=false;
  const p=d.decision,dialog=document.createElement('dialog');dialog.className='invoice-dialog';
  const {enErken,enGec}=faturaTarihAraligi();
- const secim=d.mevcut?'existing':p.requirement;
+ // "Faturasını kes" ile açılınca kararı verilmemiş taslak "Fatura kesilecek" ile başlar
+ const secim=d.mevcut?'existing':kesilecek&&p.requirement==='review'?'required':p.requirement;
  const donem=p.servicePeriod||kalemDonemi(d.source?.kalemId);
  const alici=p.recipient||{type:'student',taxId:'',name:''};
  const urunKodu=p.productCode||varsayilanUrunKodu(d.item);
@@ -119,6 +127,7 @@ export async function invoiceWorkspace(root,ctx,data){
  <label class="invoice-checkbox" data-grup="required"><input type="checkbox" name="taxApproved" ${p.taxApproved?'checked':''}> Hizmet ve KDV bilgisini kontrol ettim</label>
  <label class="invoice-checkbox"><input type="checkbox" name="reviewed" ${p.reviewed&&!d.stale?'checked':''}> Taslak kontrolünü tamamladım · gönderim onayı değildir</label>
  <p role="alert"></p>
+ <div class="invoice-copy"><button type="button" data-kopyala>İşbaşı için bilgileri kopyala</button><a href="https://app.isbasi.com/invoice/sales" target="_blank" rel="noopener">İşbaşı satış faturalarını aç ↗</a><span data-kopya-sonuc role="status"></span></div>
  <div class="invoice-dialog-footer"><span>Yalnız taslak kaydedilir; fatura kesilmez</span><button ${d.unavailable?'disabled':''} class="invoice-primary">Taslağı kaydet</button></div></form>
  <details class="invoice-audit"><summary>İşlem geçmişi</summary><div id="draftHistory">Geçmişi görmek için açın.</div></details>`;
  root.append(dialog);
@@ -134,6 +143,13 @@ export async function invoiceWorkspace(root,ctx,data){
  const sifirla=()=>{dialog.querySelector('[name=reviewed]').checked=false;};
  dialog.querySelector('[name=itemName]').oninput=sifirla;dialog.querySelector('[name=paymentDate]').onchange=sifirla;
  dialog.querySelector('[name=amount]').oninput=e=>{sifirla();const m=tutarCoz(e.target.value);dialog.querySelector('[data-tutar-not]').textContent=m===null?'Tutarı 37.000,00 biçiminde yazın':m!==d.kaynak.amountMinor?'Kayıtta: '+para(d.kaynak.amountMinor/100)+' · kısmi/farklı tutar':'';updateTax();};
+ dialog.querySelector('[data-kopyala]').onclick=async()=>{
+  const v=n=>String(dialog.querySelector(`[name=${n}]`)?.value||'').trim(),tur=v('aliciTur'),kod=v('productCode'),tutar=tutarCoz(v('amount'))??d.amountMinor;
+  const alici=tur==='student'?`${d.recipient?.name||d.name} · T.C. ${d.recipient?.tckn||'eksik'} (öğrenci)`:`${v('aliciAd')||'(unvan İşbaşı\'ndan)'} · ${tur==='parent'?'T.C.':'VKN/TCKN'} ${v('aliciNo')} (${tur==='parent'?'veli':'şirket'}; öğrenci: ${d.name})`;
+  const metin=[`Alıcı: ${alici}`,`Ürün: ${kod}${URUN_ADLARI[kod]?' '+URUN_ADLARI[kod]:''} · 1 Adet`,`Tutar (KDV dahil): ${para(tutar/100)} · KDV %${v('tax')||VARSAYILAN_KDV}`,`Hizmet: ${v('itemName')} · ${v('servicePeriod')}`,v('note')&&`Açıklama: ${v('note')}`].filter(Boolean).join('\n');
+  const sonuc=dialog.querySelector('[data-kopya-sonuc]');
+  try{await navigator.clipboard.writeText(metin);sonuc.textContent='Kopyalandı. İşbaşı\'nda kestikten sonra “İşbaşı\'nda zaten kesildi” ile numarasını girin.';}catch{sonuc.textContent='Kopyalanamadı; tarayıcı izin vermedi.';}
+ };
  dialog.querySelector('[name=productCode]').oninput=e=>{dialog.querySelector('[data-urun-adi]').textContent=URUN_ADLARI[e.target.value.trim()]||'';};
  reqSel.onchange=()=>{dialog.querySelector('[name=reviewed]').checked=false;gruplar();};gruplar();
  const taxSelect=dialog.querySelector('[name=tax]');taxSelect.value=p.taxRateBps===null?String(VARSAYILAN_KDV):String(p.taxRateBps/100);
@@ -170,8 +186,6 @@ export async function invoiceWorkspace(root,ctx,data){
    }
   }catch(err){alert.textContent=err.message;return;}
   busy=true;button.disabled=true;
-  try{await saveDraft(ctx,d,patch);dialog.close();await load();root.querySelector('#draftResult').textContent=patch.reason.startsWith("İşbaşı'nda kesildi")?"İşbaşı faturası eşleştirildi. Bu tahsilat yeniden faturalanmaz.":'Taslak kaydedildi. Gerçek fatura oluşturulmadı.';}
+  try{await saveDraft(ctx,d,patch);dialog.close();await onSaved?.(patch.reason.startsWith("İşbaşı'nda kesildi")?"İşbaşı faturası eşleştirildi. Bu tahsilat yeniden faturalanmaz.":'Taslak kaydedildi. Gerçek fatura oluşturulmadı.');}
   catch(err){alert.textContent=err.message;button.disabled=false;}finally{busy=false;}};
- }
- await load();
 }
