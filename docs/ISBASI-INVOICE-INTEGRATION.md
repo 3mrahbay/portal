@@ -104,3 +104,9 @@ node --test tests/finans-*.test.mjs tests/invoice-workflow.test.mjs: 151/151 ge�
 ## Bir sonraki adım
 
 Başvuru gönderildi; sağlayıcının yanıtını bekle. İşbaşı'ndan okul için test tenant/key, kesin login/baseURL, servis kullanıcı yetkileri, taslak/gönderim ayrımı, e-Arşiv dahil tüm belge sorguları, durum sözlüğü, IntegrationInvoiceReport GET/POST çelişkisi, dış referans/idempotency ve webhook/kota sözleşmesini yazılı teyit et. Anahtar/parola sohbet mesajına yazılmamalı; güvenli sunucu secret deposuna kurulmalı. Ardından test ortamında sözleşme testleri ve kalıcı sunucu katmanı hazırlanmalı. Canlı yayın ve ilk gerçek belge ayrıca kullanıcı onayı gerektirir.
+
+## Okul kuralları (4 Aralık 2026)
+
+- **7 gün kuralı:** Fatura tarihi bugünden en fazla 7 gün geriye seçilebilir; daha eski ve ileri tarih kabul edilmez (VUK 231/5; Emrah Bay kararı). Taslak ekranı her tahsilat için son günü ve kalan süreyi gösterir, süresi geçenleri ayrı sayar. Kesim adımı (API açıldığında) bu kontrolü **sunucu saatiyle ve Europe/Istanbul takvimiyle** yeniden yapmalı; tarayıcı saatine güvenilmez. Ortak hesap: `js/finans/invoices/sure.js` → `faturaTarihiKontrol`.
+- **Elle kesilmiş faturalar:** Emrah faturaları şu an İşbaşı sitesinden kesiyor. Taslakta "İşbaşı'nda zaten kesildi" seçeneği fatura no + tarih ister; kayıt mevcut kurallar değişmeden gerekçeli istisna olarak saklanır ve o tahsilat yeniden faturalanmaz.
+- **Mükerrer uyarısı:** Aynı öğrenci + aynı ödeme kalemi (ay) için birden fazla "fatura kesilecek" ya da "İşbaşı'nda kesildi" kaydı uyarı üretir. Taslakta uyarıdır (taksitli ödemede bilinçli olabilir); kesim adımında mali müşavir kararı netleşene kadar **engel** olmalıdır.
