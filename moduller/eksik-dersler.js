@@ -131,14 +131,29 @@ function ogrenciAdi(o) {
   return String(o?.ogrenciAdSoyad || o?.adSoyad || [o?.ad, o?.soyad].filter(Boolean).join(' ') || o?.id || '').trim();
 }
 
+export function aktifDonemOgrencileri(state, durumFn) {
+  const ayarlar = state.ayarListesi || {};
+  return (state.ogrenciList || []).filter(o => {
+    const a = ayarlar[o.id];
+    return !!a && typeof durumFn === 'function' && durumFn(o, a) === 'aktif';
+  }).map(o => ({ id: o.id, ad: ogrenciAdi(o), sinif: String(ayarlar[o.id]?.kayit?.sinif || sinifAdi(o) || '').trim() }));
+}
+
 // ── Veri: portal belleğindeki aktif öğrenciler + müfredat + gelişim kayıtları
 export function varsayilanKaynak(api = P()) {
   const { db, fb } = api;
   return {
+    // Portal standardı: aktif dönemde kaydı olan VE durumu "aktif" olan öğrenciler.
+    // Dönem kaydı olmayan (eski) öğrenci hiçbir koşulda listeye girmez.
+    // Öğrenci/dönem bilgisi henüz yüklenmediyse null döner (ekran bekler).
     ogrenciler() {
       const s = api.state;
-      return (s.ogrenciList || []).filter(o => (api.ogrenciDurum(o, (s.ayarListesi || {})[o.id]) || 'aktif') === 'aktif')
-        .map(o => ({ id: o.id, ad: ogrenciAdi(o), sinif: sinifAdi(o) }));
+      if (!s.ogrenciVerileriHazirMi) return null;
+      return aktifDonemOgrencileri(s, api.ogrenciDurum);
+    },
+    donemOkumaHatasi() {
+      const d = api.state.ogrenciDisAktarDurumu;
+      return d && d.donem === api.state.aktifDonem ? Number(d.hataSayisi || 0) : 0;
     },
     // Hata yutulmaz: okunamazsa fırlatır, ekran ayrı hata gösterir.
     async alanlar(program) {
@@ -178,7 +193,9 @@ async function veriHazirla(zorla = false) {
   const k = D.kaynak;
   if (zorla) { D.ogrenciler = null; D.gelisim = {}; D.okunamayan = new Set(); D.alanlar = {}; D.alanHata = {}; D.dpKatilim = null; }
   if (!D.ogrenciler) {
-    D.ogrenciler = k.ogrenciler();
+    const liste = k.ogrenciler();
+    if (!liste) throw Object.assign(new Error('Öğrenci bilgileri yükleniyor'), { hazirDegil: true });
+    D.ogrenciler = liste;
     await gelisimleriOku(D.ogrenciler.map(o => o.id));
   }
   if (!D.alanlar[D.program]) {
@@ -364,9 +381,15 @@ async function ciz(zorla = false) {
   ic.innerHTML = '<div class="ed-kart"><div class="ed-bos">Gelişim kayıtları okunuyor…</div></div>';
   try { await veriHazirla(zorla); }
   catch (e) {
+    D.yukleniyor = false;
+    if (e?.hazirDegil) {
+      ic.innerHTML = '<div class="ed-kart"><div class="ed-bos">Bu dönemin öğrenci bilgileri yükleniyor…</div></div>';
+      clearTimeout(D.bekleZaman); D.bekleZaman = setTimeout(() => ciz(), 800);
+      return;
+    }
     console.error('Eksik ders görünümü', e);
     ic.innerHTML = `<div class="ed-kart"><div class="ed-bos">Veriler yüklenemedi: ${esc(e.message || e)}</div></div>`;
-    D.yukleniyor = false; return;
+    return;
   }
   D.yukleniyor = false;
   filtreleriCiz();
@@ -399,11 +422,14 @@ async function ciz(zorla = false) {
     tekrarBagla(); return;
   }
   const adlar = Object.fromEntries(ogr.map(o => [o.id, o]));
+  const donemHata = D.kaynak.donemOkumaHatasi ? D.kaynak.donemOkumaHatasi() : 0;
+  const donemUyari = donemHata ? `<div class="ed-uyari"><i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0"></i>
+    <div><b>${donemHata} öğrencinin bu dönem kaydı okunamadı.</b> Bu öğrenciler listede olmayabilir; sayfayı yenileyip tekrar deneyin.</div></div>` : '';
   const uyari = a.ozet.eksikVeri ? `<div class="ed-uyari"><i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0"></i>
     <div><b>${a.ozet.okunamayan} öğrencinin gelişim kaydı okunamadı.</b> Bu öğrenciler tabloda ve sayılarda yok; yıldızlı (*) sayılar eksik veriyle hesaplandı.
     <div class="ed-adlar" style="margin-top:8px">${a.okunamayanlar.map(o => `<span>${esc(o.ad)} · ${esc(o.sinif)}</span>`).join('')}</div></div>
     <button type="button" class="ed-btn" data-ed-tekrar><i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Okunamayanları tekrar dene</button></div>` : '';
-  ic.innerHTML = uyari + (D.sekme === 'tablo' ? tabloHtml(a, ogr)
+  ic.innerHTML = donemUyari + uyari + (D.sekme === 'tablo' ? tabloHtml(a, ogr)
     : D.sekme === 'ders' ? dersKartlariHtml(a, adlar)
     : D.sekme === 'cocuk' ? cocukKartlariHtml(a) : isiHaritasiHtml(a));
   tekrarBagla();

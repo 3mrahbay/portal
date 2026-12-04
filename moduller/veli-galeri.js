@@ -1,6 +1,6 @@
 import { galleryLightboxStyles, galleryLightboxIcons, lightboxDownload } from '../js/portal-galeri-lightbox-ui.js';
 import { mountMedia, disposeMedia, recordOpen, downloadMedia, shareMedia, shareSupported, loadFavorites, isFavorite, toggleFavorite } from '../js/portal-galeri-canli.js?v=227';
-import { targetChild, isGalleryParent, childTargetMatches, galleryChildClass, galleryParentKey } from '../js/portal-galeri-etkilesim.js?v=227';
+import { targetChild, isGalleryParent, childTargetMatches, galleryChildClass, galleryParentKey } from '../js/portal-galeri-etkilesim.js?v=255';
 import { GALLERY_PROGRAMS, galleryProgram, galleryTopic, galleryIsObservation, galleryFolderKey } from '../js/galeri-klasorleri.js?v=227';
 import { galleryMediaType, galleryDisplayUrl, downloadSource, downloadAvailable } from '../js/portal-galeri-medya.js?v=227';
 // VELİ GALERİSİ — hedefli okuma; klasör anahtarları erişim yetkisi vermez.

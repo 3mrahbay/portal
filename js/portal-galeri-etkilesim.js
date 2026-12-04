@@ -119,8 +119,9 @@ export function createInteractionService(getApi) {
     if (!management(state) || !owner || media?.durum !== 'onaylandi') throw new Error('Bu bilgi yalnızca yönetime açıktır');
     const {fb, db} = api;
     const students = (state.ogrenciList || []).filter(child => {
-      const settings = state.ayarListesi?.[child.id] || {};
-      if (api.ogrenciDurum && api.ogrenciDurum(child, settings) !== 'aktif') return false;
+      // Yalnız aktif dönem kaydı olan VE aktif öğrenciler; eski öğrenciler sayılmaz
+      const settings = state.ayarListesi?.[child.id];
+      if (!settings || !api.ogrenciDurum || api.ogrenciDurum(child, settings) !== 'aktif') return false;
       return !!targetChild(media, [child], state);
     });
     const byId = new Map(students.map(child => [child.id, child]));

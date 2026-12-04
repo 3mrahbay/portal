@@ -14335,7 +14335,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v254";
+window.PORTAL_SURUM = "v255";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -34868,11 +34868,8 @@ async function egitimMatrixVeriYukle(zorlaGelisim = false, yuklemeSurumu = egiti
       return d !== "iptal" && d !== "ayrildi" && d !== "ayrılmış" && d !== "iptal_edildi";
     });
   }
-  // Hala boşsa - tüm öğrencileri göster (yeni kurulumda durum/dönem alanı boş olabilir)
-  if (aktifOgrenciler.length === 0 && ogrenciList.length > 0) {
-    console.warn("Aktif öğrenci filtresi boş döndü, tüm öğrenciler gösteriliyor.");
-    aktifOgrenciler = [...ogrenciList];
-  }
+  // Boş dönerse boş kalır: eski dönem öğrencileri aktif dönemde asla gösterilmez
+  // (4 Ara 2026). Önceden "tüm öğrencileri göster" yedeği eski öğrencileri sızdırıyordu.
 
   aktifOgrenciler = aktifOgrenciler.filter(o => kapsam.ids.includes(o.id));
 
@@ -36833,15 +36830,13 @@ window.adminMontessoriYenile = async function() {
     const tumGelisim = await tumGelisimYukle();
     let aktifOgrenciler;
     if (typeof getOgrenciDurum === "function") {
-      aktifOgrenciler = ogrenciList.filter(o => getOgrenciDurum(o, ayarListesi?.[o.id]) === "aktif");
-    } else {
+      // Standart kural: bu dönemde kaydı olan VE durumu aktif olan öğrenciler
       aktifOgrenciler = ogrenciList.filter(o => {
-        const d = (o.durum || "").toLowerCase();
-        return d !== "iptal" && d !== "ayrildi" && d !== "ayrılmış";
+        const _a = ayarListesi?.[o.id];
+        return !!_a && getOgrenciDurum(o, _a) === "aktif";
       });
-    }
-    if (aktifOgrenciler.length === 0 && ogrenciList.length > 0) {
-      aktifOgrenciler = [...ogrenciList];
+    } else {
+      aktifOgrenciler = [];
     }
     if (aktifOgrenciler.length === 0) {
       el.innerHTML = `<div style="padding:30px; text-align:center; color:#9ca3af; font-size:13px;">Aktif öğrenci bulunamadı.</div>`;
