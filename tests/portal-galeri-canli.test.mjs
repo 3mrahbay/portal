@@ -56,7 +56,7 @@ test('HTML error payload and missing downloadable source cannot masquerade as do
  await assert.rejects(fetchMediaBlob({...media,url:'https://iframe.mediadelivery.net/embed/1/2'},{fetch:()=>{throw Error('must not fetch')}}),/indirilebilir/);
 });
 function serviceFixture(role='veli') {
- let data={},writes=[],reads=[],state={rol:role,currentUser:{uid:'u',email:'parent@example.invalid'},veliOgrenciler:[{id:'child',sinif:'Mimoza'}],ogrenciList:[{id:'child',ogrenciAdSoyad:'Synthetic Child'}],ayarListesi:{}};
+ let data={},writes=[],reads=[],state={rol:role,currentUser:{uid:'u',email:'parent@example.invalid'},veliOgrenciler:[{id:'child',sinif:'Mimoza'}],ogrenciList:[{id:'child',ogrenciAdSoyad:'Synthetic Child'},{id:'old',ogrenciAdSoyad:'Old Child'}],ayarListesi:{child:{durum:'aktif'}}};
  const fb={doc:(_,...path)=>path.join('/'),collection:(_,...path)=>path.join('/'),
  runTransaction:async(_,fn)=>fn({get:async ref=>({exists:()=>!!Object.keys(data).length,data:()=>data}),set:(ref,value)=>{data={...data,...value};writes.push({ref,value});}}),
  getDocs:async ref=>{reads.push(ref);return {docs:[]};}};

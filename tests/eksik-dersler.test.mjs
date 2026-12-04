@@ -97,3 +97,38 @@ test('okunamayan gelişim kaydı "sunulmadı" sayılmaz; kaynak hatayı ok:false
   assert.match(kaynakMetni, /hepsiOkunamadi/);
   assert.match(kaynakMetni, /Okunamayanları tekrar dene/);
 });
+
+test('yalnız aktif dönem öğrencileri: dönem kaydı olmayan eski öğrenci listeye girmez', async () => {
+  const { aktifDonemOgrencileri } = await import('../moduller/eksik-dersler.js');
+  const getOgrenciDurum = (o, a) => (a && a.durum) || o.durum || 'aktif';   // index.html ile aynı öncelik
+  const state = {
+    ogrenciList: [
+      { id: 'yeni', ogrenciAdSoyad: 'Yeni Öğrenci', sinif: 'Eski sınıf' },
+      { id: 'eski', ogrenciAdSoyad: 'Geçen Yıl Mezun' },                 // bu dönem kaydı yok
+      { id: 'arsiv', ogrenciAdSoyad: 'Arşivli', durum: 'aktif' },
+      { id: 'basvuru', ogrenciAdSoyad: 'Başvuru' }
+    ],
+    ayarListesi: {
+      yeni: { durum: 'aktif', kayit: { sinif: 'Lavanta' } },
+      arsiv: { durum: 'arsiv' },
+      basvuru: { durum: 'basvuru' }
+    }
+  };
+  const liste = aktifDonemOgrencileri(state, getOgrenciDurum);
+  assert.deepEqual(liste.map(o => o.id), ['yeni']);
+  assert.equal(liste[0].sinif, 'Lavanta', 'sınıf bu dönemin kaydından okunur');
+  assert.deepEqual(aktifDonemOgrencileri(state, undefined), [], 'durum fonksiyonu yoksa kimse aktif sayılmaz');
+
+  const k = (await import('../moduller/eksik-dersler.js')).varsayilanKaynak({
+    db: {}, fb: {}, ogrenciDurum: getOgrenciDurum, state: { ...state, ogrenciVerileriHazirMi: false } });
+  assert.equal(k.ogrenciler(), null, 'dönem bilgisi yüklenmeden liste verilmez');
+});
+
+test('portalın diğer aktif görünümleri eski öğrencileri sızdırmaz', () => {
+  const index = oku('index.html');
+  assert.doesNotMatch(index, /aktifOgrenciler = \[\.\.\.ogrenciList\]/, '"hepsini göster" yedeği kaldırıldı');
+  assert.doesNotMatch(index, /getOgrenciDurum\(o, ayarListesi\?\.\[o\.id\]\) === "aktif"/);
+  const galeri = oku('js/portal-galeri-etkilesim.js');
+  assert.doesNotMatch(galeri, /ayarListesi\?\.\[child\.id\] \|\| \{\}/);
+  assert.match(galeri, /if \(!settings \|\| !api\.ogrenciDurum/);
+});
