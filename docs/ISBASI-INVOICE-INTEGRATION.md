@@ -113,7 +113,7 @@ Başvuru gönderildi; sağlayıcının yanıtını bekle. İşbaşı'ndan okul i
 
 ## Mali müşavir / Emrah Bay kararları (4 Aralık 2026)
 
-1. **Süre:** Ödemenin ait olduğu ay esas alınır; o ayın faturası en geç bir sonraki ayın 7'sine kadar kesilir (ekim ödemesi → 7 kasım). Ödeme ait olduğu aydan sonra gelirse tahsilat ayı esas alınır. `sure.js → kesimSuresi(tarih, now, kalemId)`.
+1. **Süre:** Aylık aidatta hizmet ayı esas alınır; o ayın faturası en geç bir sonraki ayın 7'sine kadar kesilir (ekim → 7 kasım). Ödeme geç gelse de son gün değişmez (düzeltme, 4 Ara 2026 akşam: önceki sürüm geç ödemede tahsilat ayını esas alıp 4 Aralık'ta ödenen kasım aidatına 7 Ocak gösteriyordu). Ay dışı kalemlerde (peşinat, kıyafet, kırtasiye) tahsilattan itibaren 7 gün (VUK 231/5'in en sıkı okuması); teslim tarihi farklıysa mali müşavir teyidi. `sure.js → kesimSuresi(tarih, now, kalemId)`.
 2. **Süresi geçen ödeme** yine faturalanır (bir sonraki ay içinde); fatura tarihi yalnız bugün ile 7 gün öncesi arasında seçilebilir.
 3. **Aylık ödeme = tek fatura**, tutar o ayın ödemesi (örn. 37.000 TL → 37.000 TL, KDV dahil). Aynı öğrenci + ay için ikinci fatura kaydı mükerrer uyarısı verir.
 4. **İndirim** fatura kesiminde uygulanmaz; aylık aidatta zaten belirlenmiştir, ödenen tutar faturalanır.

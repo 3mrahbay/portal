@@ -28,11 +28,14 @@ export function faturaTarihiKontrol(tarih, now = new Date()) {
   return {ok: true, hata: ''};
 }
 
-// Kesim süresi (Emrah Bay / mali müşavir, 4 Ara 2026): ödemenin ait olduğu ay
-// esas alınır; o ayın faturası en geç bir sonraki ayın 7'sine kadar kesilir
-// (ekim ödemesi → 7 kasım). Ödeme ait olduğu aydan sonra geldiyse tahsilat ayı
-// esas alınır (fatura tahsilattan önce kesilmez). Süre geçerse fatura yine
-// kesilir; tarih yalnızca bugün ile 7 gün öncesi arasında seçilebilir.
+// Kesim süresi (Emrah Bay / mali müşavir, 4 Ara 2026; düzeltme aynı gün):
+// • Aylık kalem (kalemId "YYYY-AA"): HİZMET AYI esas alınır; o ayın faturası en geç
+//   bir sonraki ayın 7'sine kadar kesilir (ekim → 7 kasım). Ödeme geç gelse de son gün
+//   değişmez (4 Aralık'ta ödenen kasım aidatının son günü 7 Aralık'tır).
+// • Ay dışı kalemler (peşinat, kıyafet, kırtasiye vb.): hizmet/teslim ayı bilinmediği için
+//   en sıkı okuma kullanılır: tahsilat tarihinden itibaren 7 gün (VUK 231/5). Teslim
+//   tarihi farklıysa mali müşavirle teyit edilir.
+// Süre geçerse fatura yine kesilir; tarih yalnızca bugün ile 7 gün öncesi arasında seçilebilir.
 const AY = /^\d{4}-(0[1-9]|1[0-2])$/;
 function sonrakiAyinYedisi(ay) {
   const y = +ay.slice(0, 4), m = +ay.slice(5, 7);
@@ -40,11 +43,17 @@ function sonrakiAyinYedisi(ay) {
 }
 export function kesimSuresi(kaynakTarih, now = new Date(), kalemId = '') {
   const kalemAy = AY.test(kalemId || '') ? kalemId : '';
-  const tahsilatAy = gecerli(kaynakTarih) ? kaynakTarih.slice(0, 7) : '';
-  if (!tahsilatAy && !kalemAy) return {durum: 'tarih_yok', sonGun: '', kalan: null, ay: ''};
-  const ay = [kalemAy, tahsilatAy].filter(Boolean).sort().pop();
-  const sonGun = sonrakiAyinYedisi(ay), kalan = gunNo(sonGun) - gunNo(bugun(now));
-  return {durum: kalan < 0 ? 'doldu' : kalan <= 2 ? 'yaklasiyor' : 'acik', sonGun, kalan, ay};
+  let sonGun, esas, ay = '';
+  if (kalemAy) { ay = kalemAy; sonGun = sonrakiAyinYedisi(kalemAy); esas = 'hizmet_ayi'; }
+  else if (gecerli(kaynakTarih)) { sonGun = tarihYaz(gunNo(kaynakTarih) + YASAL_GUN); esas = 'tahsilat'; }
+  else return {durum: 'tarih_yok', sonGun: '', kalan: null, ay: '', esas: ''};
+  const kalan = gunNo(sonGun) - gunNo(bugun(now));
+  return {durum: kalan < 0 ? 'doldu' : kalan <= 2 ? 'yaklasiyor' : 'acik', sonGun, kalan, ay, esas};
+}
+export function sureEsasMetni(s) {
+  if (s?.esas === 'hizmet_ayi') return `Hizmet ayı ${kalemDonemi(s.ay)} → son gün ${trTarih(s.sonGun)}`;
+  if (s?.esas === 'tahsilat') return `Ay dışı kalem: tahsilattan itibaren 7 gün → son gün ${trTarih(s.sonGun)} (teslim tarihi farklıysa mali müşavire danışın)`;
+  return 'Tarih yok: son gün hesaplanamadı';
 }
 
 export function trTarih(s) {

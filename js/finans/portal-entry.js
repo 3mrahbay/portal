@@ -1,5 +1,5 @@
 import {muhasebeAnaSayfa} from './staff-home.js';
-import {dashboard} from './dashboard.js?v=256';
+import {dashboard} from './dashboard.js?v=257';
 import {veliEkrani} from './parent.js';
 function css(){if(document.getElementById('financeCss'))return;const l=document.createElement('link');l.id='financeCss';l.rel='stylesheet';l.href='./js/finans/ui.css';document.head.append(l);}
 export async function portalFinans(root){css();const p=window.PortalAPI,s=p.state;if(!s.isAdmin&&!['kurucu_mudur','kurucu','mudur','mudur_yardimcisi','muhasebe'].includes(s.rol)){root.textContent='Bu bölüme erişim yetkiniz yok.';return;}await dashboard(root,{fb:p.fb,db:p.db,email:s.currentUser?.email||'',uid:s.currentUser?.uid||p.auth?.currentUser?.uid||'',rol:s.rol,isAdmin:s.isAdmin,donem:s.aktifDonem});}
@@ -8,6 +8,6 @@ export async function portalVeli(root){css();const p=window.PortalAPI,s=p.state;
 export async function portalMuhasebeAnaSayfa(root){css();const p=window.PortalAPI,s=p.state;if(s.rol!=='muhasebe'){root.textContent='Bu ekran muhasebe hesabına özeldir.';return;}await muhasebeAnaSayfa(root,{fb:p.fb,db:p.db,email:s.currentUser?.email||'',donem:s.aktifDonem,islem(k){const paths={mesaj:'mesajlasma',ozluk:'profilim',devam:'profilim',personel:'ozluk',gider:'muhasebe'};if(k==='fis')window.giderTalepAc();else if(paths[k])window.modulSec(paths[k]);}});}
 // Sol menü › Faturalar ve öğrencinin aidat kutucuğundaki "Faturasını kes"
 const faturaCtx=()=>{const p=window.PortalAPI,s=p.state;return {fb:p.fb,db:p.db,email:s.currentUser?.email||'',uid:s.currentUser?.uid||p.auth?.currentUser?.uid||'',rol:s.rol,isAdmin:s.isAdmin,donem:s.aktifDonem};};
-export async function portalFaturalar(root){css();const m=await import('./invoices/sayfa.js?v=256');await m.faturalarSayfasi(root,faturaCtx());}
-export async function portalFaturaKes(opts){css();const m=await import('./invoices/sayfa.js?v=256');await m.faturaKes(faturaCtx(),opts);}
-export async function portalAidatFaturaDurumlari(ogrenciId){const m=await import('./invoices/sayfa.js?v=256');return m.aidatFaturaDurumlari(faturaCtx(),ogrenciId);}
+export async function portalFaturalar(root){css();const m=await import('./invoices/sayfa.js?v=257');await m.faturalarSayfasi(root,faturaCtx());}
+export async function portalFaturaKes(opts){css();const m=await import('./invoices/sayfa.js?v=257');await m.faturaKes(faturaCtx(),opts);}
+export async function portalAidatFaturaDurumlari(ogrenciId){const m=await import('./invoices/sayfa.js?v=257');return m.aidatFaturaDurumlari(faturaCtx(),ogrenciId);}

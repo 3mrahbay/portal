@@ -8,8 +8,8 @@ import {esc,para} from '../core.js';
 import {okulVerisi,ogrenciVerisi} from '../data.js?v=256';
 import {theme} from './ui.js?v=256';
 import {readDrafts,draftRows} from './drafts.js?v=256';
-import {zenginlestir,taslakPenceresi,invoiceWorkspace} from './workspace.js?v=256';
-import {trTarih,mevcutFatura} from './sure.js?v=256';
+import {zenginlestir,taslakPenceresi,invoiceWorkspace} from './workspace.js?v=257';
+import {trTarih,mevcutFatura} from './sure.js?v=257';
 
 export const FATURA_ROLLERI = ['kurucu_mudur', 'mudur', 'muhasebe'];
 export const yetkili = ctx => !!ctx.isAdmin || FATURA_ROLLERI.includes(ctx.rol);

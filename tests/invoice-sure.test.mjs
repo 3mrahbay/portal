@@ -21,16 +21,20 @@ test('fatura tarihi en fazla 7 gün geri, ileri tarih yok (İstanbul takvimi)', 
 
 test('kesim süresi: ödemenin ait olduğu ayın faturası sonraki ayın 7\'sine kadar', () => {
   // ekim ödemesi → 7 kasım
-  assert.deepEqual(kesimSuresi('2026-10-20', now, '2026-10'), {durum: 'doldu', sonGun: '2026-11-07', kalan: -27, ay: '2026-10'});
-  assert.deepEqual(kesimSuresi('2026-11-28', now, '2026-11'), {durum: 'acik', sonGun: '2026-12-07', kalan: 3, ay: '2026-11'});
-  // ödeme ait olduğu aydan sonra geldi: tahsilat ayı esas
-  assert.equal(kesimSuresi('2026-11-05', now, '2026-10').sonGun, '2026-12-07');
+  assert.deepEqual(kesimSuresi('2026-10-20', now, '2026-10'), {durum: 'doldu', sonGun: '2026-11-07', kalan: -27, ay: '2026-10', esas: 'hizmet_ayi'});
+  assert.deepEqual(kesimSuresi('2026-11-28', now, '2026-11'), {durum: 'acik', sonGun: '2026-12-07', kalan: 3, ay: '2026-11', esas: 'hizmet_ayi'});
+  // geç ödeme: son gün hizmet ayına göre değişmez (4 Aralık'ta ödenen kasım aidatı → 7 Aralık)
+  assert.deepEqual(kesimSuresi('2026-12-04', now, '2026-11'), {durum: 'acik', sonGun: '2026-12-07', kalan: 3, ay: '2026-11', esas: 'hizmet_ayi'});
+  assert.equal(kesimSuresi('2026-11-05', now, '2026-10').durum, 'doldu');
   // erken ödeme: hizmet ayı esas; aralık → 7 ocak (yıl geçişi)
   assert.equal(kesimSuresi('2026-11-25', now, '2026-12').sonGun, '2027-01-07');
   assert.equal(kesimSuresi('2026-11-10', new Date('2026-12-05T09:00:00+03:00'), '2026-11').durum, 'yaklasiyor');
   assert.equal(kesimSuresi('2026-11-10', new Date('2026-12-07T23:00:00+03:00'), '2026-11').kalan, 0);
   assert.equal(kesimSuresi('2026-11-10', new Date('2026-12-08T00:30:00+03:00'), '2026-11').durum, 'doldu');
   assert.equal(kesimSuresi('', now, 'pesin').durum, 'tarih_yok');
+  // ay dışı kalem (peşinat, kıyafet): tahsilattan itibaren 7 gün
+  assert.deepEqual(kesimSuresi('2026-11-30', now, '__onOdeme'), {durum: 'acik', sonGun: '2026-12-07', kalan: 3, ay: '', esas: 'tahsilat'});
+  assert.equal(kesimSuresi('2026-11-20', now, 'diger-kiyafet').durum, 'doldu');
   assert.equal(kesimSuresi('2026-09-30', now).sonGun, '2026-10-07');
 });
 
