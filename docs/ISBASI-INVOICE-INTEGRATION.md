@@ -110,3 +110,20 @@ Başvuru gönderildi; sağlayıcının yanıtını bekle. İşbaşı'ndan okul i
 - **7 gün kuralı:** Fatura tarihi bugünden en fazla 7 gün geriye seçilebilir; daha eski ve ileri tarih kabul edilmez (VUK 231/5; Emrah Bay kararı). Taslak ekranı her tahsilat için son günü ve kalan süreyi gösterir, süresi geçenleri ayrı sayar. Kesim adımı (API açıldığında) bu kontrolü **sunucu saatiyle ve Europe/Istanbul takvimiyle** yeniden yapmalı; tarayıcı saatine güvenilmez. Ortak hesap: `js/finans/invoices/sure.js` → `faturaTarihiKontrol`.
 - **Elle kesilmiş faturalar:** Emrah faturaları şu an İşbaşı sitesinden kesiyor. Taslakta "İşbaşı'nda zaten kesildi" seçeneği fatura no + tarih ister; kayıt mevcut kurallar değişmeden gerekçeli istisna olarak saklanır ve o tahsilat yeniden faturalanmaz.
 - **Mükerrer uyarısı:** Aynı öğrenci + aynı ödeme kalemi (ay) için birden fazla "fatura kesilecek" ya da "İşbaşı'nda kesildi" kaydı uyarı üretir. Taslakta uyarıdır (taksitli ödemede bilinçli olabilir); kesim adımında mali müşavir kararı netleşene kadar **engel** olmalıdır.
+
+## Mali müşavir / Emrah Bay kararları (4 Aralık 2026)
+
+1. **Süre:** Ödemenin ait olduğu ay esas alınır; o ayın faturası en geç bir sonraki ayın 7'sine kadar kesilir (ekim ödemesi → 7 kasım). Ödeme ait olduğu aydan sonra gelirse tahsilat ayı esas alınır. `sure.js → kesimSuresi(tarih, now, kalemId)`.
+2. **Süresi geçen ödeme** yine faturalanır (bir sonraki ay içinde); fatura tarihi yalnız bugün ile 7 gün öncesi arasında seçilebilir.
+3. **Aylık ödeme = tek fatura**, tutar o ayın ödemesi (örn. 37.000 TL → 37.000 TL, KDV dahil). Aynı öğrenci + ay için ikinci fatura kaydı mükerrer uyarısı verir.
+4. **İndirim** fatura kesiminde uygulanmaz; aylık aidatta zaten belirlenmiştir, ödenen tutar faturalanır.
+5. **KDV:** varsayılan %10; seçenekler %1, %8, %10, %18, %20.
+6. **Alıcı:** varsayılan öğrenci (ad + T.C.). İstisnai durumda taslakta açıkça **veli** (ad soyad + T.C.) veya **şirket** (şahıs/limited/anonim; VKN 10 hane veya TCKN 11 hane) seçilebilir. İşbaşı VKN/TCKN ile unvanı ve adresi getirir; e-Fatura mükellefine e-Fatura (GID…), diğerlerine e-Arşiv (ARV…) kesilir. Faturada **açıklama** alanı vardır; şirket/veli adına kesilende önerilen metin: "{Öğrenci} adına gönderilen ödemeye istinaden kesilen fatura."
+
+### İşbaşı hesabındaki mevcut düzen (okundu, değiştirilmedi)
+- Belge tipi: Perakende Satış Faturası (KDV dahil), tek satır, miktar 1, birim Adet.
+- Ürün: **B00006 "Eğitim Bedeli"** (%10). Kırtasiye: hizmet **40512467 "Kırtasiye Bedeli"** (%10). Ay adlı eski ürünler (B00001–B00010, %8/%18) geçmiş oranlardır.
+- Numara serileri: e-Fatura `GID2026…`, e-Arşiv `ARV2026…`.
+
+### Firestore kuralı (faturaHazirlik)
+`decision` haritasına isteğe bağlı iki alan eklendi: `recipient {type: student|parent|company, taxId, name}` ve `note` (≤500). Öğrenci dışı alıcıda "kontrol edildi" için öğrenci T.C. kimliği şartı aranmaz. Varsayılan (öğrenci, açıklamasız) taslaklar eski biçimde yazılır; bu yüzden kural yayınlanmadan önce de çalışır, veli/şirket/açıklama kaydı için kuralın yayınlanması gerekir.

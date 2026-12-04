@@ -28,11 +28,23 @@ export function faturaTarihiKontrol(tarih, now = new Date()) {
   return {ok: true, hata: ''};
 }
 
-// Kaynak (tahsilat/hizmet) tarihine göre kesim süresi
-export function kesimSuresi(kaynakTarih, now = new Date()) {
-  if (!gecerli(kaynakTarih)) return {durum: 'tarih_yok', sonGun: '', kalan: null};
-  const son = gunNo(kaynakTarih) + YASAL_GUN, kalan = son - gunNo(bugun(now));
-  return {durum: kalan < 0 ? 'doldu' : kalan <= 2 ? 'yaklasiyor' : 'acik', sonGun: tarihYaz(son), kalan};
+// Kesim süresi (Emrah Bay / mali müşavir, 4 Ara 2026): ödemenin ait olduğu ay
+// esas alınır; o ayın faturası en geç bir sonraki ayın 7'sine kadar kesilir
+// (ekim ödemesi → 7 kasım). Ödeme ait olduğu aydan sonra geldiyse tahsilat ayı
+// esas alınır (fatura tahsilattan önce kesilmez). Süre geçerse fatura yine
+// kesilir; tarih yalnızca bugün ile 7 gün öncesi arasında seçilebilir.
+const AY = /^\d{4}-(0[1-9]|1[0-2])$/;
+function sonrakiAyinYedisi(ay) {
+  const y = +ay.slice(0, 4), m = +ay.slice(5, 7);
+  return `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, '0')}-07`;
+}
+export function kesimSuresi(kaynakTarih, now = new Date(), kalemId = '') {
+  const kalemAy = AY.test(kalemId || '') ? kalemId : '';
+  const tahsilatAy = gecerli(kaynakTarih) ? kaynakTarih.slice(0, 7) : '';
+  if (!tahsilatAy && !kalemAy) return {durum: 'tarih_yok', sonGun: '', kalan: null, ay: ''};
+  const ay = [kalemAy, tahsilatAy].filter(Boolean).sort().pop();
+  const sonGun = sonrakiAyinYedisi(ay), kalan = gunNo(sonGun) - gunNo(bugun(now));
+  return {durum: kalan < 0 ? 'doldu' : kalan <= 2 ? 'yaklasiyor' : 'acik', sonGun, kalan, ay};
 }
 
 export function trTarih(s) {
@@ -42,7 +54,7 @@ export function trTarih(s) {
 
 export function sureMetni(s) {
   if (s.durum === 'tarih_yok') return 'Tahsilat tarihi yok';
-  if (s.durum === 'doldu') return `7 gün geçti · son gün ${trTarih(s.sonGun)} idi`;
+  if (s.durum === 'doldu') return `Gecikti · son gün ${trTarih(s.sonGun)} idi`;
   if (s.kalan === 0) return 'Bugün son gün';
   return `Son gün ${trTarih(s.sonGun)} · ${s.kalan} gün kaldı`;
 }
@@ -83,7 +95,7 @@ export function mukerrerUyarilari(rows) {
       const digerKesilmis = kesilmis.filter(x => x.id !== d.id);
       uyarilar.set(d.id, digerKesilmis.length
         ? `Bu öğrenci ve ay için İşbaşı'nda kesilmiş fatura var (No: ${digerKesilmis.map(x => mevcutFatura(x.decision).no).join(', ')}). Mükerrer olabilir.`
-        : `Bu öğrenci ve ay için ${liste.length} ayrı fatura kaydı var. Taksitli ödemede tek fatura mı kesilecek? Kontrol edin.`);
+        : `Aylık ödeme için tek fatura kesilir; bu öğrenci ve ay için ${liste.length} fatura kaydı var. Mükerrer olabilir.`);
     }
   }
   return uyarilar;
@@ -96,3 +108,15 @@ export function kalemDonemi(kalemId) {
   const ay = new Date(Date.UTC(+m[1], +m[2] - 1, 15)).toLocaleDateString('tr-TR', {month: 'long', timeZone: 'UTC'});
   return ay.charAt(0).toLocaleUpperCase('tr') + ay.slice(1) + ' ' + m[1];
 }
+
+// ── Varsayılanlar (İşbaşı hesabındaki tanımlar, 4 Ara 2026)
+export const VARSAYILAN_KDV = 10;
+export const KDV_SECENEKLERI = [1, 8, 10, 18, 20];
+// İşbaşı ürün/hizmet kodları: B00006 "Eğitim Bedeli" (%10), 40512467 "Kırtasiye Bedeli" (%10)
+export function varsayilanUrunKodu(item) {
+  const x = String(item || '').toLocaleLowerCase('tr');
+  if (/kırtasiye/.test(x)) return '40512467';
+  if (/eğitim|aidat|öğrenim/.test(x)) return 'B00006';
+  return '';
+}
+export const URUN_ADLARI = {B00006: 'Eğitim Bedeli', '40512467': 'Kırtasiye Bedeli'};
