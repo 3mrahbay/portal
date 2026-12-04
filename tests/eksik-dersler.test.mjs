@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eksikDersAnalizi } from '../js/eksik-dersler.mjs';
-import { tabloHtml, dersKartlariHtml, cocukKartlariHtml, isiHaritasiHtml, yetkiliMi, analizHazirla } from '../moduller/eksik-dersler.js';
+import { tabloHtml, dersKartlariHtml, cocukKartlariHtml, isiHaritasiHtml, yetkiliMi, analizHazirla, varsayilanKaynak } from '../moduller/eksik-dersler.js';
 
 const oku = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const alanlar = [
@@ -70,5 +70,30 @@ test('PWA modülü ve çekirdeği önbelleğe alır', () => {
   const sw = oku('serviceworker.js');
   const surum = oku('index.html').match(/window\.PORTAL_SURUM = "([^"]+)"/)[1];
   assert.ok(sw.includes(`"./moduller/eksik-dersler.js?v=${surum}"`));
-  assert.ok(sw.includes('"./js/eksik-dersler.mjs?v=1"'));
+  assert.ok(sw.includes('"./js/eksik-dersler.mjs?v=2"'));
+  assert.match(oku('moduller/eksik-dersler.js'), /eksik-dersler\.mjs\?v=2'/);
+});
+
+test('okunamayan gelişim kaydı "sunulmadı" sayılmaz; kaynak hatayı ok:false döndürür', async () => {
+  const durum = { program: 'montessori', sinif: '', gun: 30, alanlar: { montessori: alanlar },
+    ogrenciler, gelisim: { a: gelisimler.a, b: gelisimler.b }, okunamayan: new Set(['c']) };
+  const { ogr, tumu, okunamayan, a } = analizHazirla(durum, new Date(2026, 11, 4));
+  assert.deepEqual(okunamayan, ['c']);
+  assert.deepEqual(ogr.map(o => o.id), ['a', 'b']);
+  assert.equal(tumu.length, 3);
+  assert.equal(a.ozet.eksikVeri, true);
+  const html = tabloHtml(a, ogr);
+  assert.doesNotMatch(html, /Cem/, 'okunamayan öğrenci tabloda sunulmadı olarak çizilmez');
+  assert.doesNotMatch(html, /<td><span class="ed-h akran/);
+
+  const hata = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+  const api = { db: {}, state: {}, ogrenciDurum: () => 'aktif',
+    fb: { doc: (_db, c, id) => ({ c, id }), getDoc: async ref => { if (ref.c === 'ogrenciGelisim') throw hata; return { exists: () => false }; } } };
+  const k = varsayilanKaynak(api);
+  assert.deepEqual(await k.gelisim('x'), { ok: false, hata: 'permission-denied' });
+  api.fb.getDoc = async () => ({ exists: () => false });
+  assert.deepEqual(await k.gelisim('x'), { ok: true, veri: {} }, 'kayıt yok ≠ okuma hatası');
+  const kaynakMetni = oku('moduller/eksik-dersler.js');
+  assert.match(kaynakMetni, /hepsiOkunamadi/);
+  assert.match(kaynakMetni, /Okunamayanları tekrar dene/);
 });
