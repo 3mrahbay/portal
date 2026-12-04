@@ -11,7 +11,7 @@
 //
 // Kullanım: m.panelKur("eksikDersKok")
 // ═══════════════════════════════════════════════════════════════════
-import { eksikDersAnalizi, EKSIK_DERS_ROLLERI, AYLIK_PROGRAMLAR } from '../js/eksik-dersler.mjs?v=1';
+import { eksikDersAnalizi, EKSIK_DERS_ROLLERI, AYLIK_PROGRAMLAR } from '../js/eksik-dersler.mjs?v=2';
 
 const P = () => window.PortalAPI;
 
@@ -101,6 +101,10 @@ const STIL = `
 .ed-isi td.ad small{display:block;font-weight:500;color:var(--gray-500);font-size:11px}
 .ed-isi td.h{border-radius:9px;text-align:center;font-weight:700;font-size:12.5px;padding:9px 6px;min-width:70px}
 .ed-not{font-size:12px;color:var(--ink-soft);line-height:1.6;background:#fff;border:1px solid #EDEEF3;border-radius:14px;padding:12px 16px;margin-top:14px}
+.ed-uyari{display:flex;gap:12px;align-items:flex-start;background:#FFF7E6;border:1px solid #F5D48A;color:#7A4E00;border-radius:14px;padding:12px 16px;margin-bottom:14px;font-size:13px;line-height:1.55}
+.ed-uyari>div{flex:1}
+.ed-uyari .ed-adlar span{background:#fff;color:#7A4E00}
+.ed-sayi sup{font-size:13px;opacity:.85}
 .ed-bos{padding:40px 20px;text-align:center;color:var(--gray-500);font-size:13.5px}
 .ed-gizli{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;margin-top:10px}
 @media(max-width:700px){.ed-hero{padding:18px}.ed-hero h2{font-size:21px}.ed-sayi{min-width:0;flex:1}.ed-matris{max-height:none}.ed-matris td.ders,.ed-matris thead th.ders{min-width:180px}}
@@ -136,13 +140,15 @@ export function varsayilanKaynak(api = P()) {
       return (s.ogrenciList || []).filter(o => (api.ogrenciDurum(o, (s.ayarListesi || {})[o.id]) || 'aktif') === 'aktif')
         .map(o => ({ id: o.id, ad: ogrenciAdi(o), sinif: sinifAdi(o) }));
     },
+    // Hata yutulmaz: okunamazsa fırlatır, ekran ayrı hata gösterir.
     async alanlar(program) {
       const snap = await fb.getDoc(fb.doc(db, 'mufredatlar', program));
       return snap.exists() && Array.isArray(snap.data().alanlar) ? snap.data().alanlar : [];
     },
+    // ok:false = okuma hatası (izin/ağ). Asla {} ("kayıt yok") gibi işlenmez.
     async gelisim(id) {
-      try { const snap = await fb.getDoc(fb.doc(db, 'ogrenciGelisim', id)); return snap.exists() ? snap.data() : {}; }
-      catch (e) { console.warn('eksik ders: gelişim okunamadı', id, e); return {}; }
+      try { const snap = await fb.getDoc(fb.doc(db, 'ogrenciGelisim', id)); return { ok: true, veri: snap.exists() ? snap.data() : {} }; }
+      catch (e) { console.warn('eksik ders: gelişim okunamadı', id, e); return { ok: false, hata: e?.code || e?.message || 'bilinmeyen' }; }
     },
     async degerlerPlusKatilim() {
       try { const snap = await fb.getDoc(fb.doc(db, 'ayarlar', 'degerlerPlusKatilim'));
@@ -154,18 +160,31 @@ export function varsayilanKaynak(api = P()) {
 
 const D = {
   program: 'montessori', sinif: '', gun: 30, sekme: 'tablo', ara: '', sadeceEksik: true,
-  kaynak: null, ogrenciler: null, gelisim: {}, alanlar: {}, dpKatilim: null, yukleniyor: false
+  kaynak: null, ogrenciler: null, gelisim: {}, okunamayan: new Set(), alanlar: {}, alanHata: {},
+  dpKatilim: null, yukleniyor: false
 };
+
+async function gelisimleriOku(idler) {
+  const sonuclar = await Promise.all(idler.map(id =>
+    Promise.resolve().then(() => D.kaynak.gelisim(id)).catch(e => ({ ok: false, hata: e?.message }))));
+  idler.forEach((id, i) => {
+    const r = sonuclar[i];
+    if (r && r.ok) { D.gelisim[id] = r.veri || {}; D.okunamayan.delete(id); }
+    else { delete D.gelisim[id]; D.okunamayan.add(id); }
+  });
+}
 
 async function veriHazirla(zorla = false) {
   const k = D.kaynak;
-  if (zorla) { D.ogrenciler = null; D.gelisim = {}; D.alanlar = {}; D.dpKatilim = null; }
+  if (zorla) { D.ogrenciler = null; D.gelisim = {}; D.okunamayan = new Set(); D.alanlar = {}; D.alanHata = {}; D.dpKatilim = null; }
   if (!D.ogrenciler) {
     D.ogrenciler = k.ogrenciler();
-    const sonuclar = await Promise.all(D.ogrenciler.map(o => k.gelisim(o.id)));
-    D.ogrenciler.forEach((o, i) => { D.gelisim[o.id] = sonuclar[i] || {}; });
+    await gelisimleriOku(D.ogrenciler.map(o => o.id));
   }
-  if (!D.alanlar[D.program]) D.alanlar[D.program] = await k.alanlar(D.program);
+  if (!D.alanlar[D.program]) {
+    try { D.alanlar[D.program] = await k.alanlar(D.program); delete D.alanHata[D.program]; }
+    catch (e) { console.warn('eksik ders: müfredat okunamadı', D.program, e); D.alanHata[D.program] = e?.code || e?.message || 'hata'; }
+  }
   if (D.program === 'degerlerPlus' && !D.dpKatilim) D.dpKatilim = new Set(await k.degerlerPlusKatilim());
 }
 
@@ -173,10 +192,11 @@ export function analizHazirla(durum = D, bugun = new Date()) {
   let ogr = (durum.ogrenciler || []).filter(o => !durum.sinif || o.sinif === durum.sinif);
   if (durum.program === 'degerlerPlus') ogr = ogr.filter(o => durum.dpKatilim?.has(o.id));
   const alanlar = durum.alanlar[durum.program] || [];
+  const okunamayan = ogr.filter(o => durum.okunamayan?.has(o.id)).map(o => o.id);
   return {
-    ogr, alanlar,
+    ogr: ogr.filter(o => !durum.okunamayan?.has(o.id)), tumu: ogr, okunamayan, alanlar,
     a: eksikDersAnalizi({ disiplin: durum.program, alanlar, ogrenciler: ogr, gelisimler: durum.gelisim,
-      bugun, durgunGun: durum.gun })
+      bugun, durgunGun: durum.gun, okunamayan })
   };
 }
 
@@ -351,26 +371,48 @@ async function ciz(zorla = false) {
   D.yukleniyor = false;
   filtreleriCiz();
   const program = PROGRAMLAR.find(p => p.id === D.program) || PROGRAMLAR[0];
-  const { ogr, alanlar, a } = analizHazirla();
+  const { ogr, tumu, okunamayan, alanlar, a } = analizHazirla();
+  const hepsiOkunamadi = tumu.length > 0 && okunamayan.length === tumu.length;
+  const yildiz = a.ozet.eksikVeri ? '<sup>*</sup>' : '';
   const sayilar = document.getElementById('edSayilar');
-  if (sayilar) sayilar.innerHTML = `
-    <div class="ed-sayi vurgu"><b>${a.ozet.akrandanGeri}</b><span>Akranından geride<br>(çocuk × ders)</span></div>
-    <div class="ed-sayi"><b>${a.ozet.sunulmayan}</b><span>Sunulmamış<br>(çocuk × ders)</span></div>
-    <div class="ed-sayi"><b>${a.ozet.bekleyen}</b><span>${D.gun}+ gündür<br>ilerlemiyor</span></div>
-    <div class="ed-sayi"><b>${a.ozet.hicSunulmayanDers}</b><span>Hiç kimseye<br>sunulmayan ders</span></div>`;
+  if (sayilar) sayilar.innerHTML = (hepsiOkunamadi || D.alanHata[D.program]) ? '' : `
+    <div class="ed-sayi vurgu"><b>${a.ozet.akrandanGeri}${yildiz}</b><span>Akranından geride<br>(çocuk × ders)</span></div>
+    <div class="ed-sayi"><b>${a.ozet.sunulmayan}${yildiz}</b><span>Sunulmamış<br>(çocuk × ders)</span></div>
+    <div class="ed-sayi"><b>${a.ozet.bekleyen}${yildiz}</b><span>${D.gun}+ gündür<br>ilerlemiyor</span></div>
+    <div class="ed-sayi"><b>${a.ozet.hicSunulmayanDers}${yildiz}</b><span>Hiç kimseye<br>sunulmayan ders</span></div>`;
   const not = document.getElementById('edNot');
   if (not) not.innerHTML = (AYLIK_PROGRAMLAR.includes(D.program)
     ? `<b>${esc(program.ad)}</b> aylık programdır: yalnız zamanı gelmiş haftalar sayılır (${a.zamaniGelenDers}/${a.dersSayisi} ders). İçinde bulunulan ayın ileriki haftaları ve ay sonu şenliği henüz beklenmez. `
     : `<b>${esc(program.ad)}</b> yıllık ders havuzudur (${a.dersSayisi} ders). Hangi dersin hangi yaşta beklendiği BCDM'de henüz tanımlı olmadığından tüm dersler listelenir. `) +
     `<b>Akranından geride</b>: sınıftaki çocukların en az %60'ına sunulmuş ama bu çocuğa sunulmamış ders. <b>İlerlemiyor</b>: "Sunuldu" ya da "Tekrar" durumunda ${D.gun} gündür değişmeyen ders. Bu ekran kayıtları yalnız okur; işaretleme Eğitim sekmesinden yapılır.`;
 
+  const tekrar = '<br><button type="button" class="ed-btn" data-ed-tekrar style="margin-top:12px"><i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Tekrar dene</button>';
+  const tekrarBagla = () => { ic.querySelectorAll('[data-ed-tekrar]').forEach(b => b.onclick = tekrarDene); P()?.lucide?.(); };
+  if (D.alanHata[D.program]) {
+    ic.innerHTML = `<div class="ed-kart"><div class="ed-bos">${esc(program.ad)} müfredatı okunamadı. Bağlantınızı kontrol edip tekrar deneyin.${tekrar}</div></div>`;
+    tekrarBagla(); return;
+  }
   if (!alanlar.length) { ic.innerHTML = `<div class="ed-kart"><div class="ed-bos">${esc(program.ad)} müfredatı henüz yüklenmemiş.</div></div>`; return; }
-  if (!ogr.length) { ic.innerHTML = '<div class="ed-kart"><div class="ed-bos">Bu seçimde öğrenci yok.</div></div>'; return; }
+  if (!tumu.length) { ic.innerHTML = '<div class="ed-kart"><div class="ed-bos">Bu seçimde öğrenci yok.</div></div>'; return; }
+  if (hepsiOkunamadi) {
+    ic.innerHTML = `<div class="ed-kart"><div class="ed-bos"><b>Gelişim kayıtları okunamadı.</b><br>Bu hesabın kayıtları okuma izni olmayabilir ya da bağlantı kesilmiş olabilir. Yanlış sonuç göstermemek için hiçbir ders "sunulmadı" olarak listelenmedi.${tekrar}</div></div>`;
+    tekrarBagla(); return;
+  }
   const adlar = Object.fromEntries(ogr.map(o => [o.id, o]));
-  ic.innerHTML = D.sekme === 'tablo' ? tabloHtml(a, ogr)
+  const uyari = a.ozet.eksikVeri ? `<div class="ed-uyari"><i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0"></i>
+    <div><b>${a.ozet.okunamayan} öğrencinin gelişim kaydı okunamadı.</b> Bu öğrenciler tabloda ve sayılarda yok; yıldızlı (*) sayılar eksik veriyle hesaplandı.
+    <div class="ed-adlar" style="margin-top:8px">${a.okunamayanlar.map(o => `<span>${esc(o.ad)} · ${esc(o.sinif)}</span>`).join('')}</div></div>
+    <button type="button" class="ed-btn" data-ed-tekrar><i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Okunamayanları tekrar dene</button></div>` : '';
+  ic.innerHTML = uyari + (D.sekme === 'tablo' ? tabloHtml(a, ogr)
     : D.sekme === 'ders' ? dersKartlariHtml(a, adlar)
-    : D.sekme === 'cocuk' ? cocukKartlariHtml(a) : isiHaritasiHtml(a);
-  P()?.lucide?.();
+    : D.sekme === 'cocuk' ? cocukKartlariHtml(a) : isiHaritasiHtml(a));
+  tekrarBagla();
+}
+
+async function tekrarDene() {
+  await gelisimleriOku([...D.okunamayan]);
+  D.alanHata = {};
+  ciz();
 }
 
 export function panelKur(kokId = 'eksikDersKok', secenek = {}) {

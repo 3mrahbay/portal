@@ -112,11 +112,18 @@ function gunFarki(tarih, bugun) {
  * @param {Date|string|number} [p.bugun]
  * @param {number} [p.durgunGun=30]   bu kadar gündür ilerlemeyen S/T "bekliyor" sayılır
  * @param {number} [p.akranEsik=0.6] sınıfın bu oranına sunulmuş ders, almayan için "akrandan geri"
+ * @param {Array}  [p.okunamayan]   gelişim kaydı okunamayan öğrenci id'leri. Bu öğrenciler
+ *   "sunulmadı" SAYILMAZ: hesaptan çıkarılır, okunamayanlar listesinde ayrı döner ve
+ *   ozet.eksikVeri işaretlenir (okuma hatası = kayıt yok değildir).
  */
 export function eksikDersAnalizi({
-  disiplin, alanlar = [], ogrenciler = [], gelisimler = {},
-  bugun = new Date(), durgunGun = 30, akranEsik = 0.6
+  disiplin, alanlar = [], ogrenciler: tumOgrenciler = [], gelisimler = {},
+  bugun = new Date(), durgunGun = 30, akranEsik = 0.6, okunamayan = []
 } = {}) {
+  const okunamayanSet = new Set(okunamayan || []);
+  const okunamayanlar = tumOgrenciler.filter(o => okunamayanSet.has(o.id))
+    .map(o => ({ id: o.id, ad: o.ad || o.id, sinif: o.sinif || '' }));
+  const ogrenciler = tumOgrenciler.filter(o => !okunamayanSet.has(o.id));
   const tumDersler = dersListesi(alanlar);
   const dersler = tumDersler.filter(d => zamaniGeldiMi(disiplin, d.alan, d.grupAd, bugun));
   const sinifUyeleri = {};
@@ -206,8 +213,11 @@ export function eksikDersAnalizi({
     alanlar: alanBasliklari,
     dersler: dersSonuc,
     cocuklar,
+    okunamayanlar,
     ozet: {
       ogrenci: ogrenciler.length,
+      okunamayan: okunamayanlar.length,
+      eksikVeri: okunamayanlar.length > 0,
       sunulmayan: dersSonuc.reduce((t, d) => t + d.sunulmayan.length, 0),
       akrandanGeri: dersSonuc.reduce((t, d) => t + d.akrandanGeri.length, 0),
       bekleyen: dersSonuc.reduce((t, d) => t + d.bekleyen.length, 0),
