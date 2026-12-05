@@ -5,13 +5,15 @@
 //
 // Yalnız kurucu, müdür, müdür yardımcısı ve eğitim koordinatörü görür;
 // veliye ve öğretmene gösterilmez (4 Ara 2026 kararı). Salt okunurdur.
+// Bireysel takip aracıdır (5 Ara 2026): çocuklar karşılaştırılmaz, performansa göre
+// sıralanmaz; çocuklar sınıf + ada, dersler müfredat sırasına göre listelenir.
 // Okuma: ogrenciler (portal belleği), mufredatlar/{program}, ogrenciGelisim/{id},
 // ayarlar/degerlerPlusKatilim. Öğrenci sayısı kadar okuma yapar; sonuç
 // oturum boyunca bellekte tutulur, "Yenile" ile tazelenir.
 //
 // Kullanım: m.panelKur("eksikDersKok")
 // ═══════════════════════════════════════════════════════════════════
-import { eksikDersAnalizi, EKSIK_DERS_ROLLERI, AYLIK_PROGRAMLAR } from '../js/eksik-dersler.mjs?v=2';
+import { eksikDersAnalizi, notrSira, EKSIK_DERS_ROLLERI, AYLIK_PROGRAMLAR } from '../js/eksik-dersler.mjs?v=3';
 
 const P = () => window.PortalAPI;
 
@@ -72,8 +74,7 @@ const STIL = `
 .ed-matris tr.alan td i.n{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:7px;vertical-align:0}
 .ed-h{width:30px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;position:relative}
 .ed-h.U{background:#2F855A;color:#fff}.ed-h.T{background:#DCE4FA;color:#2B3674}.ed-h.S{background:#FCEFC7;color:#8A6200}
-.ed-h.yok{background:#F1F2F7;color:#B5BBCB}.ed-h.akran{background:#FBD5D5;color:#B42318}
-.ed-h.durgun:after{content:"";position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:#E5484D;border:2px solid #fff}
+.ed-h.yok{background:#F1F2F7;color:#B5BBCB}
 .ed-matris td.toplam{font-weight:700;color:var(--ink-soft);font-size:12px}
 .ed-lejant{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--gray-500);padding:12px 16px;border-top:1px solid #EDEEF3}
 .ed-lejant span{display:inline-flex;align-items:center;gap:6px}
@@ -84,22 +85,19 @@ const STIL = `
 .ed-dk .alt{font-size:11.5px;color:var(--gray-500);margin-top:-4px}
 .ed-rz{display:flex;flex-wrap:wrap;gap:5px}
 .ed-rz span{font-size:11px;font-weight:700;border-radius:999px;padding:3px 9px;background:#F1F2F7;color:var(--ink-soft)}
-.ed-rz .akran{background:#FBD5D5;color:#B42318}.ed-rz .yok{background:#FCEFC7;color:#8A6200}.ed-rz .bekle{background:#DCE4FA;color:#2B3674}.ed-rz .tamam{background:#D7F0E1;color:#1E6B45}
+.ed-rz .yok{background:#F1F2F7;color:var(--ink-soft)}.ed-rz .tarih{background:#EEF1FB;color:#2B3674}
 .ed-adlar{display:flex;flex-wrap:wrap;gap:5px}
 .ed-adlar span{font-size:12px;font-weight:600;border-radius:8px;padding:3px 8px;background:#F4F5F9;color:var(--ink-soft)}
-.ed-adlar span.akran{background:#FBD5D5;color:#B42318}
-.ed-adlar span.bekle{background:#EEF1FB;color:#2B3674}
-.ed-bar{height:6px;border-radius:4px;background:#ECEEF6;overflow:hidden}.ed-bar i{display:block;height:100%;background:#5A6ACF;border-radius:4px}
+.ed-grup{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--gray-500);text-transform:uppercase;margin-top:2px}
 .ed-liste{font-size:12.5px;max-height:220px;overflow:auto;border-top:1px dashed #E3E6EF;padding-top:6px}
 .ed-liste div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed #F0F1F6}
 .ed-liste div span:last-child{color:var(--gray-500);font-size:11.5px;flex-shrink:0}
-.ed-liste div.akran span:first-child{color:#B42318;font-weight:700}
 .ed-isi{overflow:auto;padding:14px 16px}
 .ed-isi table{border-collapse:separate;border-spacing:4px}
 .ed-isi th{font-size:11px;color:var(--gray-500);font-weight:700;padding:4px 6px;text-align:center;max-width:120px}
 .ed-isi td.ad{font-size:12.5px;font-weight:600;color:var(--ink);white-space:nowrap;padding-right:10px}
 .ed-isi td.ad small{display:block;font-weight:500;color:var(--gray-500);font-size:11px}
-.ed-isi td.h{border-radius:9px;text-align:center;font-weight:700;font-size:12.5px;padding:9px 6px;min-width:70px}
+.ed-isi td.h{border-radius:9px;text-align:center;font-weight:700;font-size:12.5px;padding:9px 6px;min-width:70px;background:#F4F5F9;color:var(--ink-soft)}
 .ed-not{font-size:12px;color:var(--ink-soft);line-height:1.6;background:#fff;border:1px solid #EDEEF3;border-radius:14px;padding:12px 16px;margin-top:14px}
 .ed-uyari{display:flex;gap:12px;align-items:flex-start;background:#FFF7E6;border:1px solid #F5D48A;color:#7A4E00;border-radius:14px;padding:12px 16px;margin-bottom:14px;font-size:13px;line-height:1.55}
 .ed-uyari>div{flex:1}
@@ -118,13 +116,15 @@ function stilEkle() {
   document.head.appendChild(st);
 }
 
-function isi(v) {
-  if (v == null) return 'background:#F1F2F7;color:#B5BBCB';
-  if (v < 50) return 'background:#FBD5D5;color:#B42318';
-  if (v < 65) return 'background:#FCEFC7;color:#8A6200';
-  if (v < 80) return 'background:#D7F0E1;color:#1E6B45';
-  return 'background:#2F855A;color:#fff';
+// 'YYYY-MM-DD' -> '12.11.2026 · 23 gün önce' (yalnız bilgi; hüküm değildir)
+export function tarihYaz(tb) {
+  if (!tb || !tb.tarih) return '';
+  const [y, a, g] = tb.tarih.split('-');
+  const once = tb.gun === 0 ? 'bugün' : `${tb.gun} gün önce`;
+  return `${g}.${a}.${y} · ${once}`;
 }
+
+const DURUM_AD = { S: 'Sunuldu', T: 'Tekrar ediyor', U: 'Ustalaştı', yok: 'Henüz sunum kaydı yok' };
 
 function sinifAdi(o) { return String(o?.sinif || o?.sinifi || '').trim(); }
 function ogrenciAdi(o) {
@@ -174,7 +174,7 @@ export function varsayilanKaynak(api = P()) {
 }
 
 const D = {
-  program: 'montessori', sinif: '', gun: 30, sekme: 'tablo', ara: '', sadeceEksik: true,
+  program: 'montessori', sinif: '', sekme: 'tablo', ara: '', sadeceEksik: true,
   kaynak: null, ogrenciler: null, gelisim: {}, okunamayan: new Set(), alanlar: {}, alanHata: {},
   dpKatilim: null, yukleniyor: false
 };
@@ -213,7 +213,7 @@ export function analizHazirla(durum = D, bugun = new Date()) {
   return {
     ogr: ogr.filter(o => !durum.okunamayan?.has(o.id)), tumu: ogr, okunamayan, alanlar,
     a: eksikDersAnalizi({ disiplin: durum.program, alanlar, ogrenciler: ogr, gelisimler: durum.gelisim,
-      bugun, durgunGun: durum.gun, okunamayan })
+      bugun, okunamayan })
   };
 }
 
@@ -223,6 +223,7 @@ function aramaUyar(metin) {
 }
 
 // ── Görünümler ────────────────────────────────────────────────────
+// Çocuk sütunları/satırları sınıf + ad sırasında; dersler müfredat sırasında.
 export function tabloHtml(a, ogr) {
   const durum = {};
   a.dersler.forEach(d => {
@@ -230,100 +231,100 @@ export function tabloHtml(a, ogr) {
     d.ustalasti.forEach(id => { m[id] = 'U'; });
     d.tekrar.forEach(id => { m[id] = 'T'; });
     d.sunuldu.forEach(id => { m[id] = 'S'; });
-    d.sunulmayan.forEach(id => { m[id] = 'yok'; });
-    d.akrandanGeri.forEach(id => { m[id] = 'akran'; });
-    const b = new Set(d.bekleyen.map(x => x.id));
-    durum[d.anahtar] = { m, b };
+    d.kayitYok.forEach(id => { m[id] = 'yok'; });
+    durum[d.anahtar] = m;
   });
-  const cocuklar = ogr.slice().sort((x, y) => (x.sinif + ' ' + x.ad).localeCompare(y.sinif + ' ' + y.ad, 'tr'));
+  const okunanIdler = new Set(a.cocuklar.map(c => c.id));
+  const cocuklar = ogr.filter(o => okunanIdler.has(o.id)).sort(notrSira);
   const satirlar = a.dersler.slice()
     .sort((x, y) => x.sira[0] - y.sira[0] || x.sira[1] - y.sira[1] || x.sira[2] - y.sira[2])
-    .filter(d => (!D.sadeceEksik || d.sunulmayan.length || d.bekleyen.length) &&
+    .filter(d => (!D.sadeceEksik || d.kayitYok.length) &&
       (aramaUyar(d.ders) || aramaUyar(d.alanAd) || aramaUyar(d.grupAd)));
-  if (!satirlar.length) return '<div class="ed-kart"><div class="ed-bos">Seçime uyan ders yok. Zamanı gelmiş derslerin hepsi sunulmuş olabilir.</div></div>';
+  if (!satirlar.length) return '<div class="ed-kart"><div class="ed-bos">Seçime uyan ders yok. Listelenen her derste bütün çocukların sunum kaydı olabilir.</div></div>';
   let html = '<div class="ed-kart"><div class="ed-matris"><table><thead><tr><th class="ders">DERS</th>' +
     cocuklar.map(c => `<th title="${esc(c.ad)} · ${esc(c.sinif)}"><div class="ad">${esc(c.ad)}</div></th>`).join('') +
-    '<th class="toplam">Sunulmayan</th></tr></thead><tbody>';
+    '<th class="toplam">Sunum kaydı</th></tr></thead><tbody>';
   let sonAlan = null;
   for (const d of satirlar) {
     if (d.alanId !== sonAlan) {
       sonAlan = d.alanId;
       html += `<tr class="alan"><td colspan="${cocuklar.length + 2}"><i class="n" style="background:${esc(d.renk || '#5A6ACF')}"></i>${esc(d.alanAd)}</td></tr>`;
     }
-    const s = durum[d.anahtar];
+    const m = durum[d.anahtar];
     html += `<tr><td class="ders"><b>${esc(d.ders)}</b>${d.grupAd ? `<small>${esc(d.grupAd)}</small>` : ''}</td>` +
       cocuklar.map(c => {
-        const k = s.m[c.id] || 'yok';
-        const etiket = { U: 'U', T: 'T', S: 'S', yok: '—', akran: '!' }[k];
-        const baslik = { U: 'Ustalaştı', T: 'Tekrar ediyor', S: 'Sunuldu', yok: 'Sunulmadı', akran: 'Sunulmadı · sınıfın çoğu almış' }[k];
-        const dg = s.b.has(c.id);
-        return `<td><span class="ed-h ${k}${dg ? ' durgun' : ''}" title="${esc(c.ad)} · ${baslik}${dg ? ` · ${D.gun}+ gündür ilerlemiyor` : ''}">${etiket}</span></td>`;
+        const k = m[c.id] || 'yok';
+        const etiket = { U: 'U', T: 'T', S: 'S', yok: '—' }[k];
+        const t = d.tarihler[c.id];
+        const son = t ? ` · Son kayıt: ${tarihYaz(t)}` : '';
+        return `<td><span class="ed-h ${k}" title="${esc(c.ad)} · ${DURUM_AD[k]}${esc(son)}">${etiket}</span></td>`;
       }).join('') +
-      `<td class="toplam">${d.sunulmayan.length}/${cocuklar.length}</td></tr>`;
+      `<td class="toplam">${d.kayitli}/${cocuklar.length}</td></tr>`;
   }
   html += `</tbody></table></div><div class="ed-lejant">
-    <span><i class="ed-h akran">!</i>Sunulmadı, sınıfın çoğu almış</span>
-    <span><i class="ed-h yok">—</i>Sunulmadı</span>
+    <span><i class="ed-h yok">—</i>Henüz sunum kaydı yok</span>
     <span><i class="ed-h S">S</i>Sunuldu</span>
     <span><i class="ed-h T">T</i>Tekrar ediyor</span>
     <span><i class="ed-h U">U</i>Ustalaştı</span>
-    <span><i class="ed-h S durgun">S</i>${D.gun}+ gündür ilerlemiyor</span></div></div>`;
+    <span>Son kayıt tarihi hücrenin üzerine gelince görünür.</span></div></div>`;
   return html;
 }
 
+function adListesi(idler, adlar, d) {
+  return idler.map(id => {
+    const t = d?.tarihler?.[id];
+    return `<span title="${t ? esc('Son kayıt: ' + tarihYaz(t)) : ''}">${esc(adlar[id]?.ad || id)}</span>`;
+  }).join('');
+}
+
 export function dersKartlariHtml(a, adlar) {
-  const liste = a.dersler.filter(d => (d.sunulmayan.length || d.bekleyen.length) &&
+  const n = a.cocuklar.length;
+  const liste = a.dersler.filter(d => (!D.sadeceEksik || d.kayitYok.length) &&
     (aramaUyar(d.ders) || aramaUyar(d.alanAd)));
-  if (!liste.length) return '<div class="ed-kart"><div class="ed-bos">Zamanı gelmiş derslerin hepsi sunulmuş.</div></div>';
-  return '<div class="ed-izgara">' + liste.map(d => {
-    const akran = new Set(d.akrandanGeri);
-    return `<div class="ed-kart ed-dk" style="--c:${esc(d.renk || '#5A6ACF')}">
+  if (!liste.length) return '<div class="ed-kart"><div class="ed-bos">Seçime uyan ders yok. Listelenen her derste bütün çocukların sunum kaydı olabilir.</div></div>';
+  return '<div class="ed-izgara">' + liste.map(d => `<div class="ed-kart ed-dk" style="--c:${esc(d.renk || '#5A6ACF')}">
       <h4>${esc(d.ders)}</h4><div class="alt">${esc(d.alanAd)}${d.grupAd ? ' · ' + esc(d.grupAd) : ''}</div>
       <div class="ed-rz">
-        ${d.akrandanGeri.length ? `<span class="akran">${d.akrandanGeri.length} çocuk akranından geride</span>` : ''}
-        ${d.sunulmayan.length ? `<span class="yok">${d.sunulmayan.length} çocuğa sunulmadı</span>` : ''}
-        ${d.bekleyen.length ? `<span class="bekle">${d.bekleyen.length} çocukta ${D.gun}+ gündür ilerlemiyor</span>` : ''}
+        <span>Sunum kaydı: ${d.kayitli} / ${n} çocuk</span>
+        ${d.kayitYok.length ? `<span class="yok">${d.kayitYok.length} çocukta henüz kayıt yok</span>` : ''}
       </div>
-      ${d.sunulmayan.length ? `<div class="ed-adlar">${d.sunulmayan.map(id => `<span class="${akran.has(id) ? 'akran' : ''}">${esc(adlar[id]?.ad)}</span>`).join('')}</div>` : ''}
-      ${d.bekleyen.length ? `<div class="ed-adlar">${d.bekleyen.map(b => `<span class="bekle">${esc(adlar[b.id]?.ad)} · ${b.durum === 'S' ? 'sunuldu' : 'tekrar'} · ${b.gun} gün</span>`).join('')}</div>` : ''}
-    </div>`;
-  }).join('') + '</div>';
+      ${d.kayitYok.length ? `<div class="ed-grup">Henüz sunum kaydı yok</div><div class="ed-adlar">${adListesi(d.kayitYok, adlar)}</div>` : ''}
+      ${d.sunuldu.length ? `<div class="ed-grup">Sunuldu</div><div class="ed-adlar">${adListesi(d.sunuldu, adlar, d)}</div>` : ''}
+      ${d.tekrar.length ? `<div class="ed-grup">Tekrar ediyor</div><div class="ed-adlar">${adListesi(d.tekrar, adlar, d)}</div>` : ''}
+      ${d.ustalasti.length ? `<div class="ed-grup">Ustalaştı</div><div class="ed-adlar">${adListesi(d.ustalasti, adlar, d)}</div>` : ''}
+    </div>`).join('') + '</div>';
 }
 
 export function cocukKartlariHtml(a) {
   const dersAd = Object.fromEntries(a.dersler.map(d => [d.anahtar, d]));
   const liste = a.cocuklar.filter(c => aramaUyar(c.ad) || aramaUyar(c.sinif));
   if (!liste.length) return '<div class="ed-kart"><div class="ed-bos">Seçime uyan öğrenci yok.</div></div>';
-  return '<div class="ed-izgara">' + liste.map(c => {
-    const akran = new Set(c.akrandanGeri);
-    const sirali = [...c.akrandanGeri, ...c.sunulmayanlar.filter(k => !akran.has(k))];
-    return `<div class="ed-kart ed-dk" style="--c:${c.akrandanGeri.length ? '#E5484D' : '#5A6ACF'}">
-      <h4>${esc(c.ad)}</h4><div class="alt">${esc(c.sinif || 'Sınıfsız')} · zamanı gelen ${c.zamaniGelen} dersin %${c.yuzde ?? 0}'i sunuldu</div>
-      <div class="ed-bar"><i style="width:${c.yuzde ?? 0}%"></i></div>
+  return '<div class="ed-izgara">' + liste.map(c => `<div class="ed-kart ed-dk" style="--c:#5A6ACF">
+      <h4>${esc(c.ad)}</h4><div class="alt">${esc(c.sinif || 'Sınıfsız')} · Sunum kaydı: ${c.kayitli} / ${c.dersSayisi} ders</div>
       <div class="ed-rz">
-        ${c.akrandanGeri.length ? `<span class="akran">${c.akrandanGeri.length} akranından geride</span>` : ''}
-        ${c.sunulmayanlar.length ? `<span class="yok">${c.sunulmayanlar.length} sunulmadı</span>` : '<span class="tamam">Eksik yok</span>'}
-        ${c.bekleyenler.length ? `<span class="bekle">${c.bekleyenler.length} ilerlemiyor</span>` : ''}
+        <span>S ${c.S}</span><span>T ${c.T}</span><span>U ${c.U}</span>
+        ${c.sonKayit ? `<span class="tarih">Son kayıt: ${esc(tarihYaz(c.sonKayit))}</span>` : '<span>Tarihli kayıt yok</span>'}
       </div>
-      ${sirali.length || c.bekleyenler.length ? `<div class="ed-liste">
-        ${sirali.map(k => `<div class="${akran.has(k) ? 'akran' : ''}"><span>${esc(dersAd[k]?.ders)}</span><span>${esc(dersAd[k]?.alanAd)}</span></div>`).join('')}
-        ${c.bekleyenler.map(b => `<div><span>${esc(dersAd[b.anahtar]?.ders)}</span><span>${b.durum === 'S' ? 'sunuldu' : 'tekrar'} · ${b.gun} gün</span></div>`).join('')}
+      ${c.kayitYoklar.length || c.surenler.length ? `<div class="ed-liste">
+        ${c.surenler.length ? `<div class="ed-grup" style="border:0">Süren çalışmalar (S/T)</div>` : ''}
+        ${c.surenler.map(s => `<div><span>${esc(dersAd[s.anahtar]?.ders)}</span><span>${DURUM_AD[s.durum]}${s.tarih ? ' · ' + esc(tarihYaz(s)) : ''}</span></div>`).join('')}
+        ${c.kayitYoklar.length ? `<div class="ed-grup" style="border:0">Henüz sunum kaydı yok (${c.kayitYoklar.length})</div>` : ''}
+        ${c.kayitYoklar.map(k => `<div><span>${esc(dersAd[k]?.ders)}</span><span>${esc(dersAd[k]?.alanAd)}</span></div>`).join('')}
       </div>` : ''}
-    </div>`;
-  }).join('') + '</div>';
+    </div>`).join('') + '</div>';
 }
 
+// Alan özeti: her hücre "sunum kaydı olan ders / alandaki ders". Renk eşiği yok.
 export function isiHaritasiHtml(a) {
-  const liste = a.cocuklar.filter(c => aramaUyar(c.ad) || aramaUyar(c.sinif))
-    .sort((x, y) => (x.sinif + ' ' + x.ad).localeCompare(y.sinif + ' ' + y.ad, 'tr'));
+  const liste = a.cocuklar.filter(c => aramaUyar(c.ad) || aramaUyar(c.sinif));
   if (!liste.length || !a.alanlar.length) return '<div class="ed-kart"><div class="ed-bos">Gösterilecek veri yok.</div></div>';
   return `<div class="ed-kart ed-isi"><table><thead><tr><th></th>${a.alanlar.map(al => `<th>${esc(al.ad)}</th>`).join('')}</tr></thead><tbody>` +
     liste.map(c => {
-      const m = Object.fromEntries(c.alanlar.map(al => [al.alanId, al.yuzde]));
+      const m = Object.fromEntries(c.alanlar.map(al => [al.alanId, al]));
       return `<tr><td class="ad">${esc(c.ad)}<small>${esc(c.sinif)}</small></td>${a.alanlar.map(al => {
-        const v = m[al.id]; return `<td class="h" style="${isi(v)}">${v == null ? '—' : '%' + v}</td>`;
+        const v = m[al.id]; return `<td class="h">${v ? `${v.kayitli}/${v.toplam}` : '—'}</td>`;
       }).join('')}</tr>`;
-    }).join('') + `</tbody></table></div>`;
+    }).join('') + `</tbody></table><div class="ed-lejant" style="border:0;padding:10px 0 0">Her hücre: o alanda sunum kaydı olan ders / alanda listelenen ders.</div></div>`;
 }
 
 function iskelet(kok) {
@@ -332,7 +333,7 @@ function iskelet(kok) {
       <div>
         <div class="ed-etiket"><i data-lucide="list-x" style="width:14px;height:14px"></i> EĞİTİM TAKİP · YÖNETİM</div>
         <h2>Eksik Ders Görünümü</h2>
-        <p>Zamanı gelmiş derslerden hangi çocuğa hangisinin henüz sunulmadığını, sınıfının çoğu almışken geride kalanları ve uzun süredir ilerlemeyenleri tek ekranda görün.</p>
+        <p>Hangi çalışmanın hangi çocuk için sunum kaydı olduğunu, her çocuğun kendi S/T/U durumunu ve son kayıt tarihini görün. Çocuklar birbiriyle karşılaştırılmaz ve sıralanmaz.</p>
         <div class="ed-gizli"><i data-lucide="lock" style="width:13px;height:13px"></i> Yalnız yönetim ve eğitim koordinatörü görür; veliye gösterilmez.</div>
       </div>
       <div class="ed-sayilar" id="edSayilar"></div>
@@ -342,9 +343,7 @@ function iskelet(kok) {
       <div class="ed-satir"><span class="lbl">Sınıf</span><span id="edSiniflar" class="ed-satir"></span></div>
       <div class="ed-satir">
         <input type="search" id="edAra" placeholder="Ders veya öğrenci ara" aria-label="Ders veya öğrenci ara">
-        <label class="ed-kutu">Bekleme süresi
-          <select id="edGun"><option value="14">14 gün</option><option value="21">21 gün</option><option value="30" selected>30 gün</option><option value="45">45 gün</option></select></label>
-        <label class="ed-kutu"><input type="checkbox" id="edSadece" checked> Yalnız eksiği olan dersler</label>
+        <label class="ed-kutu"><input type="checkbox" id="edSadece" checked> Yalnız kaydı eksik dersler</label>
         <button type="button" class="ed-btn" id="edYenile"><i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Yenile</button>
       </div>
     </div>
@@ -352,7 +351,7 @@ function iskelet(kok) {
       <button type="button" data-s="tablo">Ders × Çocuk tablosu</button>
       <button type="button" data-s="ders">Derslere göre</button>
       <button type="button" data-s="cocuk">Çocuklara göre</button>
-      <button type="button" data-s="harita">Alan ısı haritası</button>
+      <button type="button" data-s="harita">Alan özeti</button>
     </div>
     <div id="edIcerik"><div class="ed-bos">Yükleniyor…</div></div>
     <div class="ed-not" id="edNot"></div>`;
@@ -399,15 +398,14 @@ async function ciz(zorla = false) {
   const yildiz = a.ozet.eksikVeri ? '<sup>*</sup>' : '';
   const sayilar = document.getElementById('edSayilar');
   if (sayilar) sayilar.innerHTML = (hepsiOkunamadi || D.alanHata[D.program]) ? '' : `
-    <div class="ed-sayi vurgu"><b>${a.ozet.akrandanGeri}${yildiz}</b><span>Akranından geride<br>(çocuk × ders)</span></div>
-    <div class="ed-sayi"><b>${a.ozet.sunulmayan}${yildiz}</b><span>Sunulmamış<br>(çocuk × ders)</span></div>
-    <div class="ed-sayi"><b>${a.ozet.bekleyen}${yildiz}</b><span>${D.gun}+ gündür<br>ilerlemiyor</span></div>
-    <div class="ed-sayi"><b>${a.ozet.hicSunulmayanDers}${yildiz}</b><span>Hiç kimseye<br>sunulmayan ders</span></div>`;
+    <div class="ed-sayi vurgu"><b>${a.ozet.kayitli}${yildiz}</b><span>Sunum kaydı<br>(çocuk × ders)</span></div>
+    <div class="ed-sayi"><b>${a.ozet.kayitYok}${yildiz}</b><span>Henüz kayıt yok<br>(çocuk × ders)</span></div>
+    <div class="ed-sayi"><b>${a.ozet.kimsedeKaydiYokDers}${yildiz}</b><span>Hiçbir çocukta<br>kaydı olmayan ders</span></div>`;
   const not = document.getElementById('edNot');
   if (not) not.innerHTML = (AYLIK_PROGRAMLAR.includes(D.program)
-    ? `<b>${esc(program.ad)}</b> aylık programdır: yalnız zamanı gelmiş haftalar sayılır (${a.zamaniGelenDers}/${a.dersSayisi} ders). İçinde bulunulan ayın ileriki haftaları ve ay sonu şenliği henüz beklenmez. `
-    : `<b>${esc(program.ad)}</b> yıllık ders havuzudur (${a.dersSayisi} ders). Hangi dersin hangi yaşta beklendiği BCDM'de henüz tanımlı olmadığından tüm dersler listelenir. `) +
-    `<b>Akranından geride</b>: sınıftaki çocukların en az %60'ına sunulmuş ama bu çocuğa sunulmamış ders. <b>İlerlemiyor</b>: "Sunuldu" ya da "Tekrar" durumunda ${D.gun} gündür değişmeyen ders. Bu ekran kayıtları yalnız okur; işaretleme Eğitim sekmesinden yapılır.`;
+    ? `<b>${esc(program.ad)}</b> aylık programdır: yalnız zamanı gelmiş haftalar listelenir (${a.zamaniGelenDers}/${a.dersSayisi} ders). İçinde bulunulan ayın ileriki haftaları ve ay sonu şenliği henüz listelenmez. `
+    : `<b>${esc(program.ad)}</b> yıllık ders havuzudur (${a.dersSayisi} ders). Hangi çalışmanın hangi çocuğa ne zaman sunulacağı tanımlı olmadığından tüm dersler listelenir; kaydı olmayan ders gecikmiş sayılmaz. `) +
+    `<b>Henüz sunum kaydı yok</b>: okunan kayıtta bu ders için S, T veya U işareti bulunmuyor. Bu, "sunulmadı" ya da "çocuk zorlanıyor" anlamına gelmez; işaretleme eksik de olabilir. <b>S / T / U</b> öğretmenin işaretidir (Sunuldu / Tekrar ediyor / Ustalaştı). <b>Son kayıt</b> tarihi yalnız bilgi içindir. Çocuklar sınıf ve ada göre listelenir; birbiriyle karşılaştırılmaz. Bu ekran kayıtları yalnız okur; işaretleme Eğitim sekmesinden yapılır.`;
 
   const tekrar = '<br><button type="button" class="ed-btn" data-ed-tekrar style="margin-top:12px"><i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Tekrar dene</button>';
   const tekrarBagla = () => { ic.querySelectorAll('[data-ed-tekrar]').forEach(b => b.onclick = tekrarDene); P()?.lucide?.(); };
@@ -418,7 +416,7 @@ async function ciz(zorla = false) {
   if (!alanlar.length) { ic.innerHTML = `<div class="ed-kart"><div class="ed-bos">${esc(program.ad)} müfredatı henüz yüklenmemiş.</div></div>`; return; }
   if (!tumu.length) { ic.innerHTML = '<div class="ed-kart"><div class="ed-bos">Bu seçimde öğrenci yok.</div></div>'; return; }
   if (hepsiOkunamadi) {
-    ic.innerHTML = `<div class="ed-kart"><div class="ed-bos"><b>Gelişim kayıtları okunamadı.</b><br>Bu hesabın kayıtları okuma izni olmayabilir ya da bağlantı kesilmiş olabilir. Yanlış sonuç göstermemek için hiçbir ders "sunulmadı" olarak listelenmedi.${tekrar}</div></div>`;
+    ic.innerHTML = `<div class="ed-kart"><div class="ed-bos"><b>Gelişim kayıtları okunamadı.</b><br>Bu hesabın kayıtları okuma izni olmayabilir ya da bağlantı kesilmiş olabilir. Yanlış sonuç göstermemek için hiçbir ders "kayıt yok" olarak listelenmedi.${tekrar}</div></div>`;
     tekrarBagla(); return;
   }
   const adlar = Object.fromEntries(ogr.map(o => [o.id, o]));
@@ -426,7 +424,7 @@ async function ciz(zorla = false) {
   const donemUyari = donemHata ? `<div class="ed-uyari"><i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0"></i>
     <div><b>${donemHata} öğrencinin bu dönem kaydı okunamadı.</b> Bu öğrenciler listede olmayabilir; sayfayı yenileyip tekrar deneyin.</div></div>` : '';
   const uyari = a.ozet.eksikVeri ? `<div class="ed-uyari"><i data-lucide="alert-triangle" style="width:18px;height:18px;flex-shrink:0"></i>
-    <div><b>${a.ozet.okunamayan} öğrencinin gelişim kaydı okunamadı.</b> Bu öğrenciler tabloda ve sayılarda yok; yıldızlı (*) sayılar eksik veriyle hesaplandı.
+    <div><b>${a.ozet.okunamayan} öğrencinin gelişim kaydı okunamadı.</b> Bu öğrenciler tabloda ve sayılarda yok, "kayıt yok" olarak da sayılmadı; yıldızlı (*) sayılar eksik veriyle hesaplandı.
     <div class="ed-adlar" style="margin-top:8px">${a.okunamayanlar.map(o => `<span>${esc(o.ad)} · ${esc(o.sinif)}</span>`).join('')}</div></div>
     <button type="button" class="ed-btn" data-ed-tekrar><i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Okunamayanları tekrar dene</button></div>` : '';
   ic.innerHTML = donemUyari + uyari + (D.sekme === 'tablo' ? tabloHtml(a, ogr)
@@ -453,7 +451,6 @@ export function panelKur(kokId = 'eksikDersKok', secenek = {}) {
   if (kok.dataset.kuruldu !== '1') {
     iskelet(kok);
     kok.dataset.kuruldu = '1';
-    document.getElementById('edGun').onchange = e => { D.gun = Number(e.target.value) || 30; ciz(); };
     document.getElementById('edSadece').onchange = e => { D.sadeceEksik = e.target.checked; ciz(); };
     document.getElementById('edYenile').onclick = () => ciz(true);
     let zaman = null;

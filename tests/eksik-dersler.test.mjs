@@ -38,24 +38,33 @@ test('yalnız yönetim ve eğitim koordinatörü görür', () => {
   assert.doesNotMatch(oku('moduller/eksik-dersler.js'), /setDoc|updateDoc|addDoc|deleteDoc|writeBatch|runTransaction/, 'salt okunur');
 });
 
-test('ders × çocuk tablosu durumları ve akrandan geri işaretini çizer, metni kaçırır', () => {
+test('ders × çocuk tablosu S/T/U ve "henüz kayıt yok" çizer; son kayıt yalnız bilgi; metni kaçırır', () => {
   const a = eksikDersAnalizi({ disiplin: 'montessori', alanlar, ogrenciler, gelisimler, bugun: new Date(2026, 11, 4) });
   const html = tabloHtml(a, ogrenciler);
   assert.match(html, /ed-h U/);
   assert.match(html, /ed-h T/);
-  assert.match(html, /ed-h S durgun/, 'Ada: Pembe kule 60+ gündür sunuldu');
-  assert.match(html, /ed-h akran/, 'Cem: Kuru döküm sınıfın 2/3\'üne sunulmuş');
+  assert.match(html, /class="ed-h S" title="Ada · Sunuldu · Son kayıt: 01\.10\.2026 · 64 gün önce"/);
+  assert.match(html, /class="ed-h yok" title="&lt;Cem&gt; · Henüz sunum kaydı yok"/);
+  assert.doesNotMatch(html, /akran|durgun|ilerlemiyor|Sunulmadı/i, 'akran ve tarih kaynaklı hüküm yok');
   assert.match(html, /&lt;Cem&gt;/);
   assert.doesNotMatch(html, /<Cem>/);
   assert.match(html, /Pratik Yaşam[\s\S]*Duyu/, 'müfredat sırası korunur');
 });
 
-test('kart ve ısı haritası görünümleri boş olmayan çıktı verir', () => {
+test('kart ve alan özeti görünümleri bireysel ve nötr çıktı verir', () => {
   const a = eksikDersAnalizi({ disiplin: 'montessori', alanlar, ogrenciler, gelisimler, bugun: '2026-12-04' });
   const adlar = Object.fromEntries(ogrenciler.map(o => [o.id, o]));
-  assert.match(dersKartlariHtml(a, adlar), /çocuğa sunulmadı/);
-  assert.match(cocukKartlariHtml(a), /akranından geride/);
-  assert.match(isiHaritasiHtml(a), /%50|%0/);
+  const ders = dersKartlariHtml(a, adlar);
+  assert.match(ders, /Sunum kaydı: 2 \/ 3 çocuk/);
+  assert.match(ders, /Henüz sunum kaydı yok/);
+  const cocuk = cocukKartlariHtml(a);
+  assert.match(cocuk, /Sunum kaydı: 2 \/ 3 ders/);
+  assert.match(cocuk, /Son kayıt: 01\.10\.2026/);
+  assert.match(cocuk, /Süren çalışmalar/);
+  const ozet = isiHaritasiHtml(a);
+  assert.match(ozet, /1\/2/);
+  assert.doesNotMatch(ozet, /%|#FBD5D5|#2F855A/, 'renk eşiği ve yüzde yok');
+  for (const h of [ders, cocuk, ozet]) assert.doesNotMatch(h, /akran|ilerlemiyor|geride/i);
 });
 
 test('sınıf ve Değerler+ katılım süzgeci', () => {
@@ -70,8 +79,8 @@ test('PWA modülü ve çekirdeği önbelleğe alır', () => {
   const sw = oku('serviceworker.js');
   const surum = oku('index.html').match(/window\.PORTAL_SURUM = "([^"]+)"/)[1];
   assert.ok(sw.includes(`"./moduller/eksik-dersler.js?v=${surum}"`));
-  assert.ok(sw.includes('"./js/eksik-dersler.mjs?v=2"'));
-  assert.match(oku('moduller/eksik-dersler.js'), /eksik-dersler\.mjs\?v=2'/);
+  assert.ok(sw.includes('"./js/eksik-dersler.mjs?v=3"'));
+  assert.match(oku('moduller/eksik-dersler.js'), /eksik-dersler\.mjs\?v=3'/);
 });
 
 test('okunamayan gelişim kaydı "sunulmadı" sayılmaz; kaynak hatayı ok:false döndürür', async () => {
@@ -83,8 +92,9 @@ test('okunamayan gelişim kaydı "sunulmadı" sayılmaz; kaynak hatayı ok:false
   assert.equal(tumu.length, 3);
   assert.equal(a.ozet.eksikVeri, true);
   const html = tabloHtml(a, ogr);
-  assert.doesNotMatch(html, /Cem/, 'okunamayan öğrenci tabloda sunulmadı olarak çizilmez');
-  assert.doesNotMatch(html, /<td><span class="ed-h akran/);
+  assert.doesNotMatch(html, /Cem/, 'okunamayan öğrenci tabloda "kayıt yok" olarak çizilmez');
+  assert.equal(a.ozet.kayitYok, a.dersler.reduce((t, d) => t + d.kayitYok.length, 0));
+  assert.ok(a.dersler.every(d => !d.kayitYok.includes('c')), 'okunamayan sayımlara girmez');
 
   const hata = Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
   const api = { db: {}, state: {}, ogrenciDurum: () => 'aktif',
@@ -131,4 +141,78 @@ test('portalın diğer aktif görünümleri eski öğrencileri sızdırmaz', () 
   const galeri = oku('js/portal-galeri-etkilesim.js');
   assert.doesNotMatch(galeri, /ayarListesi\?\.\[child\.id\] \|\| \{\}/);
   assert.match(galeri, /if \(!settings \|\| !api\.ogrenciDurum/);
+});
+
+// ── Bireysel takip (5 Ara 2026): akran karşılaştırması yok ──────────────
+const tekDers = [{ id: 'py', ad: 'Pratik Yaşam', gruplar: [{ ad: 'G', dersler: ['Su dökme'] }] }];
+const SU = 'py__G__Su dökme';
+const kayit = (v, t) => ({ montessori: { kayitlar: v ? { [SU]: v } : {}, tarihler: t ? { [SU]: t } : {} } });
+const sinif = n => Array.from({ length: n }, (_, i) => ({ id: 'k' + i, ad: 'Deneme ' + i, sinif: 'Lavanta' }));
+const sinifKaydi = { k0: kayit('S'), k1: kayit('T'), k2: kayit('U'), k3: kayit(), k4: kayit(), k5: kayit() };
+
+test('3/5 ve 3/6: başka çocuk eklenince örnek çocuğun sonucu değişmez', () => {
+  const sonuc = n => {
+    const a = eksikDersAnalizi({ disiplin: 'montessori', alanlar: tekDers, ogrenciler: sinif(n), gelisimler: sinifKaydi, bugun: '2026-12-05' });
+    const { kayitli, dersSayisi, S, T, U, kayitYoklar, surenler, sonKayit } = a.cocuklar.find(c => c.id === 'k3');
+    return { kayitli, dersSayisi, S, T, U, kayitYoklar, surenler, sonKayit, html: cocukKartlariHtml(a).match(/<h4>Deneme 3[\s\S]*?<\/div>\s*<\/div>/)[0] };
+  };
+  assert.deepEqual(sonuc(5), sonuc(6));
+  const a = eksikDersAnalizi({ disiplin: 'montessori', alanlar: tekDers, ogrenciler: sinif(5), gelisimler: sinifKaydi, bugun: '2026-12-05' });
+  assert.ok(!('akrandanGeri' in a.ozet) && !('akrandanGeri' in a.dersler[0]) && !('akrandanGeri' in a.cocuklar[0]));
+});
+
+test('çocuklar sınıf + ada göre sıralanır; eksik kayıt sayısı sırayı değiştirmez', () => {
+  const ogr = [{ id: 'z', ad: 'Zeynep', sinif: 'Lavanta' }, { id: 'b', ad: 'Bulut', sinif: 'Mimoza' }, { id: 'c', ad: 'Can', sinif: 'Lavanta' }];
+  const g = { z: kayit('U'), b: kayit(), c: kayit() };
+  const a = eksikDersAnalizi({ disiplin: 'montessori', alanlar: tekDers, ogrenciler: ogr, gelisimler: g });
+  assert.deepEqual(a.cocuklar.map(c => c.id), ['c', 'z', 'b']);
+  assert.deepEqual(a.dersler[0].kayitYok, ['c', 'b']);
+  const ikiAlan = eksikDersAnalizi({ disiplin: 'montessori', alanlar, ogrenciler, gelisimler: { c: gelisimler.a } });
+  assert.deepEqual(ikiAlan.dersler.map(d => d.ders), ['Kuru döküm', 'Sulu döküm', 'Pembe kule'], 'müfredat sırası');
+});
+
+test('işaret yok / S / T / U ayrı kalır; eski veya eksik tarih hükme dönüşmez', () => {
+  const ogr = sinif(4);
+  const g = { k0: kayit(), k1: kayit('S', '2025-01-10'), k2: kayit('T'), k3: kayit('U', 'bozuk') };
+  const a = eksikDersAnalizi({ disiplin: 'montessori', alanlar: tekDers, ogrenciler: ogr, gelisimler: g, bugun: '2026-12-05' });
+  const d = a.dersler[0];
+  assert.deepEqual([d.kayitYok, d.sunuldu, d.tekrar, d.ustalasti], [['k0'], ['k1'], ['k2'], ['k3']]);
+  assert.deepEqual(d.tarihler, { k1: { tarih: '2025-01-10', gun: 694 } }, 'geçersiz tarih gösterilmez');
+  const k1 = a.cocuklar.find(c => c.id === 'k1');
+  assert.deepEqual(k1.surenler, [{ anahtar: SU, durum: 'S', tarih: '2025-01-10', gun: 694 }]);
+  assert.equal(a.cocuklar.find(c => c.id === 'k2').sonKayit, null);
+  const html = cocukKartlariHtml(a) + tabloHtml(a, ogr) + dersKartlariHtml(a, Object.fromEntries(ogr.map(o => [o.id, o])));
+  assert.match(html, /10\.01\.2025 · 694 gün önce/);
+  assert.doesNotMatch(html, /ilerlemiyor|zorlanıyor|bekliyor|gecikmiş/i);
+});
+
+test('okuma hatası ayrı gösterilir; tekrar okumada normal durum gelir', () => {
+  const durum = { program: 'montessori', sinif: '', alanlar: { montessori: tekDers }, ogrenciler: sinif(3),
+    gelisim: { k0: kayit('S'), k1: kayit() }, okunamayan: new Set(['k2']) };
+  let r = analizHazirla(durum, new Date(2026, 11, 5));
+  assert.deepEqual(r.okunamayan, ['k2']);
+  assert.deepEqual(r.a.dersler[0].kayitYok, ['k1']);
+  assert.equal(r.a.ozet.kayitYok, 1);
+  durum.okunamayan.delete('k2'); durum.gelisim.k2 = kayit('T', '2026-12-01');
+  r = analizHazirla(durum, new Date(2026, 11, 5));
+  assert.deepEqual(r.a.dersler[0].tekrar, ['k2']);
+  assert.equal(r.a.ozet.eksikVeri, false);
+});
+
+test('yıllık havuz listelenir ama gecikmiş sayılmaz; aylık programda gelecek hafta listelenmez', () => {
+  const a = eksikDersAnalizi({ disiplin: 'montessori', alanlar, ogrenciler, gelisimler: {}, bugun: '2026-12-05' });
+  assert.equal(a.yillikHavuz, true);
+  assert.equal(a.zamaniGelenDers, a.dersSayisi);
+  const aylik = eksikDersAnalizi({ disiplin: 'orman', ogrenciler, gelisimler: {}, bugun: new Date(2026, 11, 5),
+    alanlar: [{ id: 'aralik', ad: 'Aralık', gruplar: [{ ad: 'H1 · A', dersler: ['Bu hafta'] }, { ad: 'H3 · B', dersler: ['Gelecek hafta'] }] }] });
+  assert.deepEqual(aylik.dersler.map(d => d.ders), ['Bu hafta']);
+  assert.equal(aylik.yillikHavuz, false);
+});
+
+test('ekran ve çekirdekte akran eşiği, akran etiketi ve "ilerlemiyor" hükmü kalmadı', () => {
+  for (const f of ['js/eksik-dersler.mjs', 'moduller/eksik-dersler.js']) {
+    const kod = oku(f).split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
+    assert.doesNotMatch(kod, /akranEsik|akrandanGeri|Akranından|akranından|İlerlemiyor|ilerlemiyor|durgunGun|0\.6\b|%60/, f);
+  }
+  assert.doesNotMatch(oku('moduller/eksik-dersler.js'), /edGun|Bekleme süresi/);
 });

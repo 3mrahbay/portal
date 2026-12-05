@@ -8,10 +8,16 @@
 //   ogrenciGelisim/{id}.{disiplin}.tarihler["alanId__grupAd__ders"] = 'YYYY-MM-DD'
 //
 // Yalnız yönetim ve eğitim koordinatörü görür; veliye gösterilmez (4 Ara 2026 kararı).
+// İki soruyu ayrı yanıtlar (5 Ara 2026 kararı):
+//   1. Öğretmenin programı: bu çalışmanın bu çocuk için sunum kaydı (S/T/U) var mı?
+//   2. Çocuğun kendi durumu: S/T/U işareti ve varsa son kayıt tarihi.
+// Çocuklar birbiriyle KARŞILAŞTIRILMAZ ve performansa göre SIRALANMAZ: akran eşiği,
+// "akranından geride" ve tarih kaynaklı "ilerlemiyor" hükmü yoktur. Bir çocuğun
+// sonucu yalnız kendi kaydına bağlıdır; sınıfa çocuk eklemek/çıkarmak onu değiştirmez.
+// "Henüz sunum kaydı yok" = başarıyla okunan kayıtta işaret yok; "sunulmadı" hükmü değildir.
 // Aylık programlarda (Orman, Değerler, İngilizce) yalnız zamanı gelmiş haftalar
-// "sunulmalıydı" sayılır. Montessori ve Değerler+ yıllık havuzdur: yaşa göre
-// beklenti BCDM'de tanımlı olmadığından tüm dersler listelenir ve sınıf
-// arkadaşlarıyla karşılaştırma ("akranlarından geride") öne çıkarılır.
+// listelenir. Montessori ve Değerler+ yıllık havuzdur: bireysel zamanlama tanımlı
+// olmadığından tüm dersler listelenir ama hiçbiri "gecikmiş" sayılmaz.
 // ══════════════════════════════════════════════════════════════
 
 export const EKSIK_DERS_ROLLERI = [
@@ -60,7 +66,7 @@ export function grupHaftasi(grupAd) {
   return m ? Number(m[1]) : null;
 }
 
-// Bu ders bugün itibarıyla sunulmuş olmalı mıydı?
+// Bu ders bugün itibarıyla listelenir mi? (Zamanı gelmemiş aylık hafta listelenmez.)
 export function zamaniGeldiMi(disiplin, alan, grupAd, bugun) {
   if (!AYLIK_PROGRAMLAR.includes(disiplin)) return true;
   const a = alanAyi(alan, bugun);
@@ -102,105 +108,92 @@ function gunFarki(tarih, bugun) {
   return Math.max(0, Math.floor((bugunUtc - t) / 86400000));
 }
 
+// Geçerli 'YYYY-MM-DD' tarih + kaç gün önce; tarih yoksa/bozuksa null.
+function tarihBilgisi(tarih, bugun) {
+  const t = String(tarih || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return null;
+  const gun = gunFarki(t, bugun);
+  return gun == null ? null : { tarih: t, gun };
+}
+
+const DURUMLAR = ['S', 'T', 'U'];
+
+// Nötr sıra: sınıf, sonra ad (performans ölçütü kullanılmaz).
+export function notrSira(a, b) {
+  return String(a.sinif || '').localeCompare(String(b.sinif || ''), 'tr') ||
+    String(a.ad || '').localeCompare(String(b.ad || ''), 'tr') ||
+    String(a.id || '').localeCompare(String(b.id || ''), 'tr');
+}
+
 /**
- * Bir programın (disiplin) eksik ders tablosunu çıkarır.
+ * Bir programın (disiplin) sunum kaydı tablosunu çıkarır.
  * @param {Object} p
  * @param {string} p.disiplin
  * @param {Array}  p.alanlar     mufredatlar/{disiplin}.alanlar
- * @param {Array}  p.ogrenciler  [{ id, ad, sinif }]
+ * @param {Array}  p.ogrenciler  [{ id, ad, sinif }] (aktif dönem öğrencileri)
  * @param {Object} p.gelisimler  { ogrenciId: ogrenciGelisim belgesi }
  * @param {Date|string|number} [p.bugun]
- * @param {number} [p.durgunGun=30]   bu kadar gündür ilerlemeyen S/T "bekliyor" sayılır
- * @param {number} [p.akranEsik=0.6] sınıfın bu oranına sunulmuş ders, almayan için "akrandan geri"
  * @param {Array}  [p.okunamayan]   gelişim kaydı okunamayan öğrenci id'leri. Bu öğrenciler
- *   "sunulmadı" SAYILMAZ: hesaptan çıkarılır, okunamayanlar listesinde ayrı döner ve
+ *   "kayıt yok" SAYILMAZ: hesaptan çıkarılır, okunamayanlar listesinde ayrı döner ve
  *   ozet.eksikVeri işaretlenir (okuma hatası = kayıt yok değildir).
+ *
+ * Dönüş: dersler müfredat sırasında; çocuklar sınıf + ad sırasında.
+ *   ders:  { kayitYok:[id], sunuldu:[id], tekrar:[id], ustalasti:[id], kayitli, tarihler:{id:{tarih,gun}} }
+ *   çocuk: { dersSayisi, kayitli, S, T, U, kayitYoklar:[anahtar], surenler:[{anahtar,durum,tarih,gun}],
+ *            sonKayit:{tarih,gun}|null, alanlar:[{alanId,ad,renk,toplam,kayitli}] }
  */
 export function eksikDersAnalizi({
   disiplin, alanlar = [], ogrenciler: tumOgrenciler = [], gelisimler = {},
-  bugun = new Date(), durgunGun = 30, akranEsik = 0.6, okunamayan = []
+  bugun = new Date(), okunamayan = []
 } = {}) {
   const okunamayanSet = new Set(okunamayan || []);
-  const okunamayanlar = tumOgrenciler.filter(o => okunamayanSet.has(o.id))
+  const sirali = (tumOgrenciler || []).slice().sort(notrSira);
+  const okunamayanlar = sirali.filter(o => okunamayanSet.has(o.id))
     .map(o => ({ id: o.id, ad: o.ad || o.id, sinif: o.sinif || '' }));
-  const ogrenciler = tumOgrenciler.filter(o => !okunamayanSet.has(o.id));
+  const ogrenciler = sirali.filter(o => !okunamayanSet.has(o.id));
   const tumDersler = dersListesi(alanlar);
   const dersler = tumDersler.filter(d => zamaniGeldiMi(disiplin, d.alan, d.grupAd, bugun));
-  const sinifUyeleri = {};
-  ogrenciler.forEach(o => {
-    const s = o.sinif || '';
-    if (!sinifUyeleri[s]) sinifUyeleri[s] = [];
-    sinifUyeleri[s].push(o.id);
-  });
 
-  const kayitOku = id => {
-    const g = (gelisimler[id] || {})[disiplin] || {};
-    return { kayit: g.kayitlar || {}, tarih: g.tarihler || {} };
-  };
-  const okunan = Object.fromEntries(ogrenciler.map(o => [o.id, kayitOku(o.id)]));
+  const okunan = Object.fromEntries(ogrenciler.map(o => {
+    const g = (gelisimler[o.id] || {})[disiplin] || {};
+    return [o.id, { kayit: g.kayitlar || {}, tarih: g.tarihler || {} }];
+  }));
 
   const cocuk = Object.fromEntries(ogrenciler.map(o => [o.id, {
     id: o.id, ad: o.ad || o.id, sinif: o.sinif || '',
-    zamaniGelen: 0, calisilan: 0, ustalasti: 0,
-    sunulmayanlar: [], akrandanGeri: [], bekleyenler: [], alanlar: {}
+    dersSayisi: 0, kayitli: 0, S: 0, T: 0, U: 0,
+    kayitYoklar: [], surenler: [], sonKayit: null, alanlar: {}
   }]));
 
   const dersSonuc = dersler.map(d => {
     const r = { anahtar: d.anahtar, alanId: d.alanId, alanAd: d.alanAd, renk: d.renk,
       grupAd: d.grupAd, ders: d.ders, sira: d.sira,
-      sunulmayan: [], sunuldu: [], tekrar: [], ustalasti: [], bekleyen: [], akrandanGeri: [] };
-    // sınıf bazında sunulma oranı
-    const sinifOran = {};
-    Object.entries(sinifUyeleri).forEach(([s, ids]) => {
-      const alan = ids.filter(id => ['S', 'T', 'U'].includes(okunan[id].kayit[d.anahtar])).length;
-      sinifOran[s] = ids.length ? alan / ids.length : 0;
-    });
+      kayitYok: [], sunuldu: [], tekrar: [], ustalasti: [], kayitli: 0, tarihler: {} };
     ogrenciler.forEach(o => {
       const { kayit, tarih } = okunan[o.id];
       const v = kayit[d.anahtar];
       const c = cocuk[o.id];
-      if (!c.alanlar[d.alanId]) c.alanlar[d.alanId] = { alanId: d.alanId, ad: d.alanAd, renk: d.renk, toplam: 0, calisilan: 0, ustalasti: 0 };
+      if (!c.alanlar[d.alanId]) c.alanlar[d.alanId] = { alanId: d.alanId, ad: d.alanAd, renk: d.renk, toplam: 0, kayitli: 0 };
       const ak = c.alanlar[d.alanId];
-      c.zamaniGelen++; ak.toplam++;
-      if (v === 'S' || v === 'T' || v === 'U') {
-        c.calisilan++; ak.calisilan++;
-        if (v === 'U') { c.ustalasti++; ak.ustalasti++; r.ustalasti.push(o.id); return; }
-        (v === 'S' ? r.sunuldu : r.tekrar).push(o.id);
-        const gun = gunFarki(tarih[d.anahtar], bugun);
-        if (gun != null && gun >= durgunGun) {
-          const b = { id: o.id, gun, durum: v };
-          r.bekleyen.push(b);
-          c.bekleyenler.push({ anahtar: d.anahtar, gun, durum: v });
-        }
+      c.dersSayisi++; ak.toplam++;
+      if (!DURUMLAR.includes(v)) {
+        r.kayitYok.push(o.id);
+        c.kayitYoklar.push(d.anahtar);
         return;
       }
-      r.sunulmayan.push(o.id);
-      c.sunulmayanlar.push(d.anahtar);
-      const oran = sinifOran[o.sinif || ''] || 0;
-      if ((sinifUyeleri[o.sinif || ''] || []).length > 1 && oran >= akranEsik) {
-        r.akrandanGeri.push(o.id);
-        c.akrandanGeri.push(d.anahtar);
+      r.kayitli++; c.kayitli++; ak.kayitli++; c[v]++;
+      ({ S: r.sunuldu, T: r.tekrar, U: r.ustalasti })[v].push(o.id);
+      const tb = tarihBilgisi(tarih[d.anahtar], bugun);
+      if (tb) {
+        r.tarihler[o.id] = tb;
+        if (!c.sonKayit || tb.tarih > c.sonKayit.tarih) c.sonKayit = tb;
       }
+      if (v !== 'U') c.surenler.push({ anahtar: d.anahtar, durum: v, tarih: tb?.tarih || null, gun: tb?.gun ?? null });
     });
     return r;
   });
 
-  const cocuklar = Object.values(cocuk).map(c => ({
-    ...c,
-    yuzde: c.zamaniGelen ? Math.round(c.calisilan / c.zamaniGelen * 100) : null,
-    alanlar: Object.values(c.alanlar).map(a => ({
-      ...a, yuzde: a.toplam ? Math.round(a.calisilan / a.toplam * 100) : null
-    }))
-  })).sort((a, b) =>
-    b.akrandanGeri.length - a.akrandanGeri.length ||
-    b.sunulmayanlar.length - a.sunulmayanlar.length ||
-    String(a.ad).localeCompare(String(b.ad), 'tr'));
-
-  dersSonuc.sort((a, b) =>
-    b.akrandanGeri.length - a.akrandanGeri.length ||
-    b.sunulmayan.length - a.sunulmayan.length ||
-    b.bekleyen.length - a.bekleyen.length ||
-    a.sira[0] - b.sira[0] || a.sira[1] - b.sira[1] || a.sira[2] - b.sira[2]);
+  const cocuklar = Object.values(cocuk).map(c => ({ ...c, alanlar: Object.values(c.alanlar) }));
 
   const alanBasliklari = [];
   const gorulen = new Set();
@@ -208,6 +201,7 @@ export function eksikDersAnalizi({
 
   return {
     disiplin,
+    yillikHavuz: !AYLIK_PROGRAMLAR.includes(disiplin),
     dersSayisi: tumDersler.length,
     zamaniGelenDers: dersler.length,
     alanlar: alanBasliklari,
@@ -218,10 +212,9 @@ export function eksikDersAnalizi({
       ogrenci: ogrenciler.length,
       okunamayan: okunamayanlar.length,
       eksikVeri: okunamayanlar.length > 0,
-      sunulmayan: dersSonuc.reduce((t, d) => t + d.sunulmayan.length, 0),
-      akrandanGeri: dersSonuc.reduce((t, d) => t + d.akrandanGeri.length, 0),
-      bekleyen: dersSonuc.reduce((t, d) => t + d.bekleyen.length, 0),
-      hicSunulmayanDers: dersSonuc.filter(d => ogrenciler.length && d.sunulmayan.length === ogrenciler.length).length
+      kayitli: dersSonuc.reduce((t, d) => t + d.kayitli, 0),
+      kayitYok: dersSonuc.reduce((t, d) => t + d.kayitYok.length, 0),
+      kimsedeKaydiYokDers: dersSonuc.filter(d => ogrenciler.length && d.kayitYok.length === ogrenciler.length).length
     }
   };
 }
