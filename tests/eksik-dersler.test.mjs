@@ -293,7 +293,7 @@ test('sunum özeti: her çocuk için kayıtlı / ders ve oran; sınıf toplamı;
   assert.match(html, />%67<\/span>/);
   assert.match(html, /Lavanta · 2 öğrenci · sınıf toplamı 2 \/ 6 \(%33\)/);
   assert.match(html, /Amaç çocukları kıyaslamak değil, her çocuğa ulaşmaktır/);
-  assert.doesNotMatch(html, /akran|geride|sıralama|#FBD5D5|#B42318/i, 'renk eşiği ve hüküm yok');
+  assert.doesNotMatch(html, /akran|geride|#FBD5D5|#B42318/i, 'renk eşiği ve hüküm yok');
   const yaz = sunumOzetiYazdirHtml(a, { programAd: 'Montessori', sinif: 'Lavanta', tarih: '2026-12-05' });
   assert.match(yaz, /Okul içi çalışma belgesidir; veliyle paylaşılmaz/);
   assert.match(yaz, /window\.print\(\)<\/script><\/body>/);
@@ -312,4 +312,30 @@ test('sunum özeti ilk sekme; yalnız yönetim + eğitim koordinatörü ekranın
   assert.match(m, /sekme: 'ozet'/);
   assert.match(m, /<button type="button" data-s="ozet">Sunum özeti<\/button>/);
   for (const rol of ['ogretmen', 'yardimci_ogretmen', 'veli', 'muhasebe']) assert.ok(!yetkiliMi({ rol }), rol);
+});
+
+test('sunum özeti sıralama: en az, en çok, en son kayıt, en uzun süredir kayıt yok (sınıf içinde)', async () => {
+  const { ozetSirala, OZET_SIRALARI } = await import('../js/eksik-dersler.mjs');
+  const { sunumOzetiSatirlari, sunumOzetiHtml, sunumOzetiYazdirHtml } = await import('../moduller/eksik-dersler.js');
+  const c = (id, sinif, kayitli, oran, tarih) => ({ id, ad: id.toUpperCase(), sinif, kayitli, oran, sonKayit: tarih ? { tarih, gun: 0 } : null });
+  const liste = [c('ali', 'L', 4, 20, '2026-12-01'), c('ece', 'L', 10, 50, '2026-11-28'), c('can', 'L', 0, 0, null),
+    c('su', 'L', 6, 30, null), c('nil', 'L', 4, 20, '2026-10-02')];
+  const sira = o => ozetSirala(liste, o).map(x => x.id);
+  assert.deepEqual(OZET_SIRALARI.map(o => o.id), ['ad', 'oranArtan', 'oranAzalan', 'sonYeni', 'sonEski']);
+  assert.deepEqual(sira('ad'), ['ali', 'can', 'ece', 'nil', 'su']);
+  assert.deepEqual(sira('oranArtan'), ['can', 'ali', 'nil', 'su', 'ece']);
+  assert.deepEqual(sira('oranAzalan'), ['ece', 'su', 'ali', 'nil', 'can']);
+  assert.deepEqual(sira('sonYeni'), ['ali', 'ece', 'nil', 'su', 'can'], 'tarihli en yeni önce; tarihsiz kayıt, sonra hiç kayıt yok');
+  assert.deepEqual(sira('sonEski'), ['can', 'su', 'nil', 'ece', 'ali'], 'hiç kaydı yok → tarihsiz eski kayıt → en eski tarih');
+  assert.deepEqual(liste.map(x => x.id), ['ali', 'ece', 'can', 'su', 'nil'], 'girdi değişmez');
+
+  const a = { yillikHavuz: true, dersSayisi: 20, zamaniGelenDers: 20,
+    cocuklar: [c('ali', 'Mimoza', 4, 20, '2026-12-01'), c('ece', 'Lavanta', 10, 50, '2026-11-28'), c('can', 'Lavanta', 0, 0, null)]
+      .map(x => ({ ...x, dersSayisi: 20, S: 0, T: 0, U: 0, kayitYoklar: [], yasAy: null })) };
+  assert.deepEqual(sunumOzetiSatirlari(a, 'oranAzalan').map(g => [g.sinif, g.liste.map(x => x.id)]),
+    [['Mimoza', ['ali']], ['Lavanta', ['ece', 'can']]], 'sınıf grupları korunur, sıra sınıf içinde');
+  const html = sunumOzetiHtml(a, 'Montessori', 'sonEski');
+  assert.match(html, /<option value="sonEski" selected>En uzun süredir kayıt yok<\/option>/);
+  assert.ok(html.indexOf('>CAN<') < html.indexOf('>ECE<'));
+  assert.match(sunumOzetiYazdirHtml(a, { programAd: 'Montessori', olcut: 'oranArtan' }), /Sıra: En az sunum kaydı/);
 });

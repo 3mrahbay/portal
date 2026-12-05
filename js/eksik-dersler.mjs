@@ -387,3 +387,38 @@ export function radarSvg(dagilim, { genislik = 360, baslik = '' } = {}) {
   });
   return s + '</svg>';
 }
+
+// ══════════════════════════════════════════════════════════════
+// SUNUM ÖZETİ SIRALAMA (yalnız yönetim + eğitim koordinatörü ekranı)
+// Amaç her çocuğa ulaşmak: en az / en çok sunum kaydı, en son kayıt, en uzun süredir
+// kaydı olmayan çocuğu hızla görmek. Varsayılan sıra nötrdür (sınıf + ad).
+// "Uzun süredir": hiç kaydı olmayan önce, sonra tarihi bilinmeyen kayıtlar (eski kayıtlar,
+// dönem raporunda da dönem başı sayılır), sonra en eski son kayıt.
+// ══════════════════════════════════════════════════════════════
+export const OZET_SIRALARI = [
+  { id: 'ad', ad: 'Sınıf ve ad' },
+  { id: 'oranArtan', ad: 'En az sunum kaydı' },
+  { id: 'oranAzalan', ad: 'En çok sunum kaydı' },
+  { id: 'sonYeni', ad: 'En son kayıt' },
+  { id: 'sonEski', ad: 'En uzun süredir kayıt yok' }
+];
+
+export function ozetSirala(cocuklar = [], olcut = 'ad') {
+  const adSira = (a, b) => String(a.ad || '').localeCompare(String(b.ad || ''), 'tr') || String(a.id).localeCompare(String(b.id), 'tr');
+  const tarih = c => c.sonKayit?.tarih || null;
+  const grup = c => (c.kayitli === 0 ? 0 : tarih(c) ? 1 : 2);   // 0 hiç kayıt yok, 1 tarihli, 2 tarihsiz kayıt
+  const k = {
+    ad: (a, b) => notrSira(a, b),
+    oranArtan: (a, b) => (a.oran ?? 0) - (b.oran ?? 0) || a.kayitli - b.kayitli || adSira(a, b),
+    oranAzalan: (a, b) => (b.oran ?? 0) - (a.oran ?? 0) || b.kayitli - a.kayitli || adSira(a, b),
+    sonYeni: (a, b) => {
+      const ga = grup(a) === 1 ? 0 : grup(a) === 2 ? 1 : 2, gb = grup(b) === 1 ? 0 : grup(b) === 2 ? 1 : 2;
+      return ga - gb || (ga === 0 ? tarih(b).localeCompare(tarih(a)) : 0) || adSira(a, b);
+    },
+    sonEski: (a, b) => {
+      const ga = [0, 2, 1][grup(a)], gb = [0, 2, 1][grup(b)];   // hiç yok → tarihsiz → tarihli (eskiden yeniye)
+      return ga - gb || (ga === 2 ? tarih(a).localeCompare(tarih(b)) : 0) || adSira(a, b);
+    }
+  }[olcut] || ((a, b) => notrSira(a, b));
+  return cocuklar.slice().sort(k);
+}

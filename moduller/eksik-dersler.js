@@ -14,7 +14,7 @@
 // Kullanım: m.panelKur("eksikDersKok")
 // ═══════════════════════════════════════════════════════════════════
 import { eksikDersAnalizi, notrSira, EKSIK_DERS_ROLLERI, AYLIK_PROGRAMLAR,
-  alanDagilimi, sinifAlanDagilimi, alanOzetMetni, radarSvg } from '../js/eksik-dersler.mjs?v=3';
+  alanDagilimi, sinifAlanDagilimi, alanOzetMetni, radarSvg, OZET_SIRALARI, ozetSirala } from '../js/eksik-dersler.mjs?v=3';
 
 const P = () => window.PortalAPI;
 
@@ -125,6 +125,7 @@ const STIL = `
 .ed-ozet .oran{display:inline-flex;align-items:center;gap:8px;justify-content:flex-end;min-width:150px}
 .ed-ozet .oran i{display:inline-block;width:90px;height:7px;border-radius:4px;background:#ECEEF6;overflow:hidden}
 .ed-ozet .oran i b{display:block;height:100%;background:#5A6ACF;border-radius:4px}
+.ed-ozet-ust select{height:34px;border:1px solid #DDE1EC;border-radius:10px;padding:0 8px;font:inherit;font-size:12.5px;color:var(--ink);background:#fff}
 .ed-ozet-ust{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid #EDEEF3;font-size:12.5px;color:var(--ink-soft)}
 .ed-bos{padding:40px 20px;text-align:center;color:var(--gray-500);font-size:13.5px}
 .ed-gizli{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;margin-top:10px}
@@ -185,41 +186,45 @@ export function alanDagilimiHtml({ program, sinif, alanlar, ogr, gelisimler, oku
 // Sıra nötrdür (sınıf + ad); renk eşiği yoktur.
 const OZET_ACIKLAMA = 'Oran, çocuğa ait listelenen derslerin yüzde kaçında sunum kaydı (S, T veya U) olduğunu gösterir ve yalnız çocuğun kendi kaydına bağlıdır. ' +
   'Amaç çocukları kıyaslamak değil, her çocuğa ulaşmaktır: düşük oran; planlama, devamsızlık, çocuğun ihtiyacı ya da işaretleme eksikliği gibi nedenleri birlikte konuşmak için bir başlangıç noktasıdır. ' +
-  'Yıllık havuzda dersler bütün yaşları kapsadığından küçük yaş grubunda oranın düşük olması doğaldır; yaş sütununu birlikte okuyun.';
+  'Yıllık havuzda dersler bütün yaşları kapsadığından küçük yaş grubunda oranın düşük olması doğaldır; yaş sütununu birlikte okuyun. ' +
+  'Sıralama her sınıfın içinde yapılır ve ulaşılması gereken çocuğu bulmak içindir; "En uzun süredir kayıt yok" sırasında önce hiç kaydı olmayanlar, sonra tarihi bilinmeyen eski kayıtlar, sonra en eski tarihli kayıtlar gelir.';
 
 function sinifToplami(liste) {
   const kayitli = liste.reduce((t, c) => t + c.kayitli, 0), ders = liste.reduce((t, c) => t + c.dersSayisi, 0);
   return { kayitli, ders, oran: ders ? Math.round(kayitli / ders * 100) : null };
 }
 
-export function sunumOzetiSatirlari(a) {
+// Sınıf grupları korunur; sıralama her sınıfın içinde yapılır.
+export function sunumOzetiSatirlari(a, olcut = 'ad') {
   const gruplar = new Map();
   a.cocuklar.forEach(c => { const s = c.sinif || 'Sınıfsız'; if (!gruplar.has(s)) gruplar.set(s, []); gruplar.get(s).push(c); });
-  return [...gruplar.entries()].map(([sinif, liste]) => ({ sinif, liste, toplam: sinifToplami(liste) }));
+  return [...gruplar.entries()].map(([sinif, liste]) => ({ sinif, liste: ozetSirala(liste, olcut), toplam: sinifToplami(liste) }));
 }
 
 function yasYaz(ay) { return ay == null ? '—' : `${Math.floor(ay / 12)} y ${ay % 12} ay`; }
 
-function ozetTablo(a) {
+function ozetTablo(a, olcut = 'ad') {
   const satir = c => `<tr><td class="sol ad">${esc(c.ad)}</td><td>${yasYaz(c.yasAy)}</td><td>${c.kayitli} / ${c.dersSayisi}</td>
     <td><span class="oran"><i><b style="width:${c.oran ?? 0}%"></b></i>%${c.oran ?? 0}</span></td>
     <td>${c.S}</td><td>${c.T}</td><td>${c.U}</td><td>${c.kayitYoklar.length}</td><td>${c.sonKayit ? esc(tarihYaz(c.sonKayit)) : '—'}</td></tr>`;
   return `<table><thead><tr><th class="sol">Öğrenci</th><th>Yaş</th><th>Sunum kaydı</th><th>Oran</th><th>S</th><th>T</th><th>U</th><th>Henüz kayıt yok</th><th>Son kayıt</th></tr></thead><tbody>` +
-    sunumOzetiSatirlari(a).map(g => `<tr class="sinif"><td colspan="9">${esc(g.sinif)} · ${g.liste.length} öğrenci · sınıf toplamı ${g.toplam.kayitli} / ${g.toplam.ders} (%${g.toplam.oran ?? 0})</td></tr>` +
+    sunumOzetiSatirlari(a, olcut).map(g => `<tr class="sinif"><td colspan="9">${esc(g.sinif)} · ${g.liste.length} öğrenci · sınıf toplamı ${g.toplam.kayitli} / ${g.toplam.ders} (%${g.toplam.oran ?? 0})</td></tr>` +
       g.liste.map(satir).join('')).join('') + '</tbody></table>';
 }
 
-export function sunumOzetiHtml(a, programAd = '') {
+export function sunumOzetiHtml(a, programAd = '', olcut = 'ad') {
   const liste = a.cocuklar.filter(c => aramaUyar(c.ad) || aramaUyar(c.sinif));
   if (!liste.length) return '<div class="ed-kart"><div class="ed-bos">Seçime uyan öğrenci yok.</div></div>';
   const kapsam = a.yillikHavuz ? `yıllık havuzdaki ${a.dersSayisi} ders` : `zamanı gelen ${a.zamaniGelenDers} ders`;
   return `<div class="ed-kart ed-ozet"><div class="ed-ozet-ust"><span><b>${esc(programAd)}</b> · her çocuk için ${kapsam} üzerinden sunum kaydı</span>
-    <button type="button" class="ed-btn" data-ed-yazdir>Yazdır / PDF</button></div>${ozetTablo({ ...a, cocuklar: liste })}
+    <span class="ed-satir"><label class="ed-kutu">Sırala <select id="edOzetSira">${OZET_SIRALARI.map(o =>
+      `<option value="${o.id}"${o.id === olcut ? ' selected' : ''}>${esc(o.ad)}</option>`).join('')}</select></label>
+    <button type="button" class="ed-btn" data-ed-yazdir>Yazdır / PDF</button></span></div>${ozetTablo({ ...a, cocuklar: liste }, olcut)}
     <div class="ed-lejant">${esc(OZET_ACIKLAMA)}</div></div>`;
 }
 
 // Toplantı/öğretmen görüşmesi için yazdırılabilir sayfa (yeni pencere).
-export function sunumOzetiYazdirHtml(a, { programAd = '', sinif = '', tarih = new Date() } = {}) {
+export function sunumOzetiYazdirHtml(a, { programAd = '', sinif = '', tarih = new Date(), olcut = 'ad' } = {}) {
   const t = new Date(tarih).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>Sunum özeti · ${esc(programAd)}</title><style>
     body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#1F2433;margin:28px}h1{font-size:18px;margin:0 0 4px}
@@ -229,8 +234,8 @@ export function sunumOzetiYazdirHtml(a, { programAd = '', sinif = '', tarih = ne
     tr.sinif td{background:#F2F3F7;font-weight:700;text-align:left}.oran{display:inline-flex;gap:6px;align-items:center}
     .oran i{display:inline-block;width:70px;height:6px;background:#E6E8EE;border-radius:3px;overflow:hidden}.oran i b{display:block;height:100%;background:#5A6ACF}
     p{font-size:11px;color:#5C6478;line-height:1.5;margin-top:14px}@media print{body{margin:12mm}}</style></head><body>
-    <h1>Sunum özeti · ${esc(programAd)}</h1><div class="alt">${esc(sinif || 'Tüm sınıflar')} · ${esc(t)} · Okul içi çalışma belgesidir; veliyle paylaşılmaz.</div>
-    ${ozetTablo(a)}<p>${esc(OZET_ACIKLAMA)}</p><script>window.onload=()=>window.print()<\/script></body></html>`;
+    <h1>Sunum özeti · ${esc(programAd)}</h1><div class="alt">${esc(sinif || 'Tüm sınıflar')} · ${esc(t)} · Sıra: ${esc((OZET_SIRALARI.find(o => o.id === olcut) || OZET_SIRALARI[0]).ad)} · Okul içi çalışma belgesidir; veliyle paylaşılmaz.</div>
+    ${ozetTablo(a, olcut)}<p>${esc(OZET_ACIKLAMA)}</p><script>window.onload=()=>window.print()<\/script></body></html>`;
 }
 
 const DURUM_AD = { S: 'Sunuldu', T: 'Tekrar ediyor', U: 'Ustalaştı', yok: 'Henüz sunum kaydı yok' };
@@ -284,7 +289,7 @@ export function varsayilanKaynak(api = P()) {
 }
 
 const D = {
-  program: 'montessori', sinif: '', sekme: 'ozet', ara: '', sadeceEksik: true, secCocuk: '',
+  program: 'montessori', sinif: '', sekme: 'ozet', ozetSira: 'ad', ara: '', sadeceEksik: true, secCocuk: '',
   kaynak: null, ogrenciler: null, gelisim: {}, okunamayan: new Set(), alanlar: {}, alanHata: {},
   dpKatilim: null, yukleniyor: false
 };
@@ -443,7 +448,7 @@ function iskelet(kok) {
       <div>
         <div class="ed-etiket"><i data-lucide="list-x" style="width:14px;height:14px"></i> EĞİTİM TAKİP · YÖNETİM</div>
         <h2>Eksik Ders Görünümü</h2>
-        <p>Hangi çalışmanın hangi çocuk için sunum kaydı olduğunu, her çocuğun kendi S/T/U durumunu ve son kayıt tarihini görün. Çocuklar birbiriyle karşılaştırılmaz ve sıralanmaz.</p>
+        <p>Hangi çalışmanın hangi çocuk için sunum kaydı olduğunu, her çocuğun kendi S/T/U durumunu ve son kayıt tarihini görün. Amaç kıyas değil, her çocuğa ulaşmak.</p>
         <div class="ed-gizli"><i data-lucide="lock" style="width:13px;height:13px"></i> Yalnız yönetim ve eğitim koordinatörü görür; veliye gösterilmez.</div>
       </div>
       <div class="ed-sayilar" id="edSayilar"></div>
@@ -539,7 +544,7 @@ async function ciz(zorla = false) {
     <div><b>${a.ozet.okunamayan} öğrencinin gelişim kaydı okunamadı.</b> Bu öğrenciler tabloda ve sayılarda yok, "kayıt yok" olarak da sayılmadı; yıldızlı (*) sayılar eksik veriyle hesaplandı.
     <div class="ed-adlar" style="margin-top:8px">${a.okunamayanlar.map(o => `<span>${esc(o.ad)} · ${esc(o.sinif)}</span>`).join('')}</div></div>
     <button type="button" class="ed-btn" data-ed-tekrar><i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Okunamayanları tekrar dene</button></div>` : '';
-  ic.innerHTML = donemUyari + uyari + (D.sekme === 'ozet' ? sunumOzetiHtml(a, program.ad)
+  ic.innerHTML = donemUyari + uyari + (D.sekme === 'ozet' ? sunumOzetiHtml(a, program.ad, D.ozetSira)
     : D.sekme === 'tablo' ? tabloHtml(a, ogr)
     : D.sekme === 'ders' ? dersKartlariHtml(a, adlar)
     : D.sekme === 'cocuk' ? cocukKartlariHtml(a)
@@ -549,9 +554,11 @@ async function ciz(zorla = false) {
   if (yb) yb.onclick = () => {
     const w = window.open('', '_blank');
     if (!w) { P()?.toast?.('Yazdırma penceresi açılamadı; açılır pencere iznini kontrol edin.', 'error'); return; }
-    w.document.write(sunumOzetiYazdirHtml(a, { programAd: program.ad, sinif: D.sinif }));
+    w.document.write(sunumOzetiYazdirHtml(a, { programAd: program.ad, sinif: D.sinif, olcut: D.ozetSira }));
     w.document.close();
   };
+  const os = document.getElementById('edOzetSira');
+  if (os) os.onchange = e => { D.ozetSira = e.target.value; ciz(); };
   const cs = document.getElementById('edCocukSec');
   if (cs) cs.onchange = e => { D.secCocuk = e.target.value; ciz(); };
   tekrarBagla();
