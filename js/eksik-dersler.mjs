@@ -123,6 +123,19 @@ function tarihBilgisi(tarih, bugun) {
 
 const DURUMLAR = ['S', 'T', 'U'];
 
+// Doğum tarihinden ay cinsinden yaş ('YYYY-MM-DD' veya 'GG.AA.YYYY'); okunamazsa null.
+export function yasAy(dogum, bugun = new Date()) {
+  const t = String(dogum || '').trim();
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t), y, a, g;
+  if (m) [, y, a, g] = m.map(Number);
+  else if ((m = /^(\d{2})\.(\d{2})\.(\d{4})/.exec(t))) { [, g, a, y] = m.map(Number); }
+  else return null;
+  const b = new Date(bugun);
+  let ay = (b.getFullYear() - y) * 12 + (b.getMonth() + 1 - a);
+  if (b.getDate() < g) ay--;
+  return ay >= 0 && ay < 240 ? ay : null;
+}
+
 // Nötr sıra: sınıf, sonra ad (performans ölçütü kullanılmaz).
 export function notrSira(a, b) {
   return String(a.sinif || '').localeCompare(String(b.sinif || ''), 'tr') ||
@@ -135,7 +148,7 @@ export function notrSira(a, b) {
  * @param {Object} p
  * @param {string} p.disiplin
  * @param {Array}  p.alanlar     mufredatlar/{disiplin}.alanlar
- * @param {Array}  p.ogrenciler  [{ id, ad, sinif }] (aktif dönem öğrencileri)
+ * @param {Array}  p.ogrenciler  [{ id, ad, sinif, dogum? }] (aktif dönem öğrencileri)
  * @param {Object} p.gelisimler  { ogrenciId: ogrenciGelisim belgesi }
  * @param {Date|string|number} [p.bugun]
  * @param {Array}  [p.okunamayan]   gelişim kaydı okunamayan öğrenci id'leri. Bu öğrenciler
@@ -144,7 +157,7 @@ export function notrSira(a, b) {
  *
  * Dönüş: dersler müfredat sırasında; çocuklar sınıf + ad sırasında.
  *   ders:  { kayitYok:[id], sunuldu:[id], tekrar:[id], ustalasti:[id], kayitli, tarihler:{id:{tarih,gun}} }
- *   çocuk: { dersSayisi, kayitli, S, T, U, kayitYoklar:[anahtar], surenler:[{anahtar,durum,tarih,gun}],
+ *   çocuk: { yasAy, dersSayisi, kayitli, oran, S, T, U, kayitYoklar:[anahtar], surenler:[{anahtar,durum,tarih,gun}],
  *            sonKayit:{tarih,gun}|null, alanlar:[{alanId,ad,renk,toplam,kayitli}] }
  */
 export function eksikDersAnalizi({
@@ -165,7 +178,7 @@ export function eksikDersAnalizi({
   }));
 
   const cocuk = Object.fromEntries(ogrenciler.map(o => [o.id, {
-    id: o.id, ad: o.ad || o.id, sinif: o.sinif || '',
+    id: o.id, ad: o.ad || o.id, sinif: o.sinif || '', yasAy: yasAy(o.dogum, bugun),
     dersSayisi: 0, kayitli: 0, S: 0, T: 0, U: 0,
     kayitYoklar: [], surenler: [], sonKayit: null, alanlar: {}
   }]));
@@ -198,7 +211,9 @@ export function eksikDersAnalizi({
     return r;
   });
 
-  const cocuklar = Object.values(cocuk).map(c => ({ ...c, alanlar: Object.values(c.alanlar) }));
+  // oran: bu çocuğun listelenen derslerinin yüzde kaçında sunum kaydı var (yalnız kendi kaydı).
+  const cocuklar = Object.values(cocuk).map(c => ({ ...c, oran: c.dersSayisi ? Math.round(c.kayitli / c.dersSayisi * 100) : null,
+    alanlar: Object.values(c.alanlar) }));
 
   const alanBasliklari = [];
   const gorulen = new Set();

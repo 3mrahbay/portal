@@ -275,3 +275,41 @@ test('radar: en az üç alan ister, alan adını kaçırır, aylık programda g�
   assert.match(alanDagilimiHtml({ program: 'orman', alanlar: besAlan, ogr: [], gelisimler: {} }), /Aylık programlarda alanlar ay temalarıdır/);
   assert.match(oku('moduller/eksik-dersler.js'), /data-s="alan">Alan dağılımı/);
 });
+
+// ── Sunum özeti: her çocuğun sunum kaydı oranı (yalnız yönetim) ──────────
+test('sunum özeti: her çocuk için kayıtlı / ders ve oran; sınıf toplamı; yaş; nötr sıra', async () => {
+  const { sunumOzetiHtml, sunumOzetiSatirlari, sunumOzetiYazdirHtml } = await import('../moduller/eksik-dersler.js');
+  const ogr = [{ id: 'z', ad: 'Zeynep', sinif: 'Lavanta', dogum: '2022-06-01' }, { id: 'b', ad: 'Bulut', sinif: 'Mimoza', dogum: '12.03.2023' },
+    { id: 'c', ad: 'Can', sinif: 'Lavanta' }];
+  const g = { z: { montessori: { kayitlar: { 'pratik__Döküm__Kuru döküm': 'U', 'pratik__Döküm__Sulu döküm': 'T' } } },
+    b: { montessori: { kayitlar: { 'duyu__Görsel__Pembe kule': 'S' } } }, c: {} };
+  const a = eksikDersAnalizi({ disiplin: 'montessori', alanlar, ogrenciler: ogr, gelisimler: g, bugun: '2026-12-05' });
+  assert.deepEqual(a.cocuklar.map(c => [c.id, c.kayitli, c.dersSayisi, c.oran, c.yasAy]),
+    [['c', 0, 3, 0, null], ['z', 2, 3, 67, 54], ['b', 1, 3, 33, 44]], 'sınıf + ad sırası; orana göre sıralama yok');
+  const gr = sunumOzetiSatirlari(a);
+  assert.deepEqual(gr.map(x => [x.sinif, x.toplam]), [['Lavanta', { kayitli: 2, ders: 6, oran: 33 }], ['Mimoza', { kayitli: 1, ders: 3, oran: 33 }]]);
+  const html = sunumOzetiHtml(a, 'Montessori');
+  assert.match(html, /Zeynep<\/td><td>4 y 6 ay<\/td><td>2 \/ 3<\/td>/);
+  assert.match(html, />%67<\/span>/);
+  assert.match(html, /Lavanta · 2 öğrenci · sınıf toplamı 2 \/ 6 \(%33\)/);
+  assert.match(html, /Amaç çocukları kıyaslamak değil, her çocuğa ulaşmaktır/);
+  assert.doesNotMatch(html, /akran|geride|sıralama|#FBD5D5|#B42318/i, 'renk eşiği ve hüküm yok');
+  const yaz = sunumOzetiYazdirHtml(a, { programAd: 'Montessori', sinif: 'Lavanta', tarih: '2026-12-05' });
+  assert.match(yaz, /Okul içi çalışma belgesidir; veliyle paylaşılmaz/);
+  assert.match(yaz, /window\.print\(\)<\/script><\/body>/);
+});
+
+test('sunum özeti: başka çocuk eklenince oran değişmez; okunamayan çocuk oranla görünmez', () => {
+  const sonuc = n => eksikDersAnalizi({ disiplin: 'montessori', alanlar: tekDers, ogrenciler: sinif(n), gelisimler: sinifKaydi, bugun: '2026-12-05' })
+    .cocuklar.find(c => c.id === 'k1').oran;
+  assert.equal(sonuc(5), 100); assert.equal(sonuc(6), 100);
+  const a = eksikDersAnalizi({ disiplin: 'montessori', alanlar: tekDers, ogrenciler: sinif(3), gelisimler: sinifKaydi, okunamayan: ['k0'] });
+  assert.ok(!a.cocuklar.some(c => c.id === 'k0'));
+});
+
+test('sunum özeti ilk sekme; yalnız yönetim + eğitim koordinatörü ekranında', () => {
+  const m = oku('moduller/eksik-dersler.js');
+  assert.match(m, /sekme: 'ozet'/);
+  assert.match(m, /<button type="button" data-s="ozet">Sunum özeti<\/button>/);
+  for (const rol of ['ogretmen', 'yardimci_ogretmen', 'veli', 'muhasebe']) assert.ok(!yetkiliMi({ rol }), rol);
+});
