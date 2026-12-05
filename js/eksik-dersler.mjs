@@ -356,7 +356,7 @@ export function radarSvg(dagilim, { genislik = 360, baslik = '' } = {}) {
   const aci = i => -Math.PI / 2 + i * 2 * Math.PI / al.length;
   const nokta = (i, v) => [cx + Math.cos(aci(i)) * r * v / 100, cy + Math.sin(aci(i)) * r * v / 100];
   const yol = alan => al.map((a, i) => nokta(i, a[alan]).map(n => n.toFixed(1)).join(',')).join(' ');
-  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${svgKacis(baslik || 'Alan dağılımı grafiği')}" style="max-width:${W}px;font-family:inherit;overflow:visible">`;
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${svgKacis(baslik || 'Alan dağılımı grafiği')}" style="width:100%;height:auto;max-width:${W}px;font-family:inherit;overflow:visible">`;
   [25, 50, 75, 100].forEach(h => {
     s += `<polygon points="${al.map((_, i) => nokta(i, h).map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#E3E8E4" stroke-width="1"/>`;
   });
