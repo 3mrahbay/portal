@@ -13,7 +13,8 @@
 //
 // Kullanım: m.panelKur("eksikDersKok")
 // ═══════════════════════════════════════════════════════════════════
-import { eksikDersAnalizi, notrSira, EKSIK_DERS_ROLLERI, AYLIK_PROGRAMLAR } from '../js/eksik-dersler.mjs?v=3';
+import { eksikDersAnalizi, notrSira, EKSIK_DERS_ROLLERI, AYLIK_PROGRAMLAR,
+  alanDagilimi, sinifAlanDagilimi, alanOzetMetni, radarSvg } from '../js/eksik-dersler.mjs?v=3';
 
 const P = () => window.PortalAPI;
 
@@ -103,6 +104,17 @@ const STIL = `
 .ed-uyari>div{flex:1}
 .ed-uyari .ed-adlar span{background:#fff;color:#7A4E00}
 .ed-sayi sup{font-size:13px;opacity:.85}
+.ed-radar-izgara{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
+.ed-radar{padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.ed-radar h4{font-family:var(--font-display);font-size:15px;font-weight:650;color:var(--ink);margin:0}
+.ed-radar .alt{font-size:12px;color:var(--gray-500);margin-top:-6px}
+.ed-radar .grafik{display:flex;justify-content:center}
+.ed-radar .ozet{font-size:13px;line-height:1.6;color:var(--ink-soft);background:#F7F9F7;border-radius:12px;padding:10px 12px}
+.ed-radar table{width:100%;border-collapse:collapse;font-size:12px}
+.ed-radar th{font-size:10.5px;color:var(--gray-500);font-weight:700;text-align:right;padding:4px 6px;border-bottom:1px solid #EDEEF3}
+.ed-radar th:first-child,.ed-radar td:first-child{text-align:left}
+.ed-radar td{padding:5px 6px;text-align:right;border-bottom:1px dashed #F0F1F6;color:var(--ink-soft)}
+.ed-radar select{height:36px;border:1px solid #DDE1EC;border-radius:10px;padding:0 10px;font:inherit;font-size:13px;background:#fff;max-width:100%}
 .ed-bos{padding:40px 20px;text-align:center;color:var(--gray-500);font-size:13.5px}
 .ed-gizli{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:600;margin-top:10px}
 @media(max-width:700px){.ed-hero{padding:18px}.ed-hero h2{font-size:21px}.ed-sayi{min-width:0;flex:1}.ed-matris{max-height:none}.ed-matris td.ders,.ed-matris thead th.ders{min-width:180px}}
@@ -122,6 +134,38 @@ export function tarihYaz(tb) {
   const [y, a, g] = tb.tarih.split('-');
   const once = tb.gun === 0 ? 'bugün' : `${tb.gun} gün önce`;
   return `${g}.${a}.${y} · ${once}`;
+}
+
+function dagilimTablosu(d) {
+  return `<table><thead><tr><th>Alan</th><th>Ders</th><th>Sunum kaydı</th><th>Tekrar / Ustalaştı</th><th>Ustalaştı</th></tr></thead><tbody>` +
+    d.alanlar.filter(a => a.ders > 0).map(a => `<tr><td>${esc(a.ad)}</td><td>${a.ders}</td><td>%${a.kapsama}</td><td>%${a.pekisme}</td><td>%${a.ustalik}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+// Alan dağılımı: sınıf grafiği ve seçilen çocuğun kendi grafiği. Çocuk grafiğine
+// sınıf çizgisi eklenmez; iki grafik ayrı kartlardadır.
+export function alanDagilimiHtml({ program, sinif, alanlar, ogr, gelisimler, okunamayan = [], secCocuk = '', bugun = new Date() }) {
+  if (AYLIK_PROGRAMLAR.includes(program)) {
+    return '<div class="ed-kart"><div class="ed-bos">Aylık programlarda alanlar ay temalarıdır. Alan dağılımı grafiği Montessori ve Değerler+ gibi alanlara ayrılmış yıllık programlar için gösterilir.</div></div>';
+  }
+  const sd = sinifAlanDagilimi({ disiplin: program, alanlar, ogrenciler: ogr, gelisimler, bugun, okunamayan });
+  const sinifSvg = radarSvg(sd, { baslik: 'Sınıf alan dağılımı' });
+  const okunan = ogr.filter(o => !okunamayan.includes(o.id)).slice().sort(notrSira);
+  const secili = okunan.find(o => o.id === secCocuk);
+  const kart = (baslik, alt, d, svg, ad) => `<div class="ed-kart ed-radar"><h4>${baslik}</h4><div class="alt">${alt}</div>
+    ${svg ? `<div class="grafik">${svg}</div>` : '<div class="ed-bos" style="padding:16px">Grafik için en az üç alan gerekir.</div>'}
+    <div class="ozet">${esc(alanOzetMetni(d, { ad }))}</div>${dagilimTablosu(d)}</div>`;
+  const sinifKart = kart(`${esc(sinif || 'Tüm sınıflar')} · alan dağılımı`,
+    `${sd.ogrenci} öğrencinin toplamı · her eksen, o alandaki derslerin yüzde kaçında kayıt olduğunu gösterir`, sd, sinifSvg, '');
+  const secim = `<label class="ed-kutu">Öğrenci <select id="edCocukSec"><option value="">Öğrenci seçin</option>${okunan.map(o =>
+    `<option value="${esc(o.id)}"${o.id === secCocuk ? ' selected' : ''}>${esc(o.ad)} · ${esc(o.sinif)}</option>`).join('')}</select></label>`;
+  let cocukKart = `<div class="ed-kart ed-radar"><h4>Öğrenci alan dağılımı</h4>${secim}<div class="ed-bos" style="padding:20px">Çocuğun kendi grafiğini görmek için öğrenci seçin.</div></div>`;
+  if (secili) {
+    const cd = alanDagilimi({ disiplin: program, alanlar, gelisim: gelisimler[secili.id] || {}, bugun });
+    cocukKart = kart(esc(secili.ad), `${esc(secili.sinif)} · yalnız çocuğun kendi kayıtları`, cd, radarSvg(cd, { baslik: secili.ad + ' alan dağılımı' }), secili.ad)
+      .replace('<div class="alt">', `${secim}<div class="alt">`);
+  }
+  return `<div class="ed-radar-izgara">${sinifKart}${cocukKart}</div>`;
 }
 
 const DURUM_AD = { S: 'Sunuldu', T: 'Tekrar ediyor', U: 'Ustalaştı', yok: 'Henüz sunum kaydı yok' };
@@ -174,7 +218,7 @@ export function varsayilanKaynak(api = P()) {
 }
 
 const D = {
-  program: 'montessori', sinif: '', sekme: 'tablo', ara: '', sadeceEksik: true,
+  program: 'montessori', sinif: '', sekme: 'tablo', ara: '', sadeceEksik: true, secCocuk: '',
   kaynak: null, ogrenciler: null, gelisim: {}, okunamayan: new Set(), alanlar: {}, alanHata: {},
   dpKatilim: null, yukleniyor: false
 };
@@ -352,6 +396,7 @@ function iskelet(kok) {
       <button type="button" data-s="ders">Derslere göre</button>
       <button type="button" data-s="cocuk">Çocuklara göre</button>
       <button type="button" data-s="harita">Alan özeti</button>
+      <button type="button" data-s="alan">Alan dağılımı</button>
     </div>
     <div id="edIcerik"><div class="ed-bos">Yükleniyor…</div></div>
     <div class="ed-not" id="edNot"></div>`;
@@ -429,7 +474,11 @@ async function ciz(zorla = false) {
     <button type="button" class="ed-btn" data-ed-tekrar><i data-lucide="refresh-cw" style="width:14px;height:14px"></i> Okunamayanları tekrar dene</button></div>` : '';
   ic.innerHTML = donemUyari + uyari + (D.sekme === 'tablo' ? tabloHtml(a, ogr)
     : D.sekme === 'ders' ? dersKartlariHtml(a, adlar)
-    : D.sekme === 'cocuk' ? cocukKartlariHtml(a) : isiHaritasiHtml(a));
+    : D.sekme === 'cocuk' ? cocukKartlariHtml(a)
+    : D.sekme === 'alan' ? alanDagilimiHtml({ program: D.program, sinif: D.sinif, alanlar, ogr: tumu, gelisimler: D.gelisim, okunamayan, secCocuk: D.secCocuk })
+    : isiHaritasiHtml(a));
+  const cs = document.getElementById('edCocukSec');
+  if (cs) cs.onchange = e => { D.secCocuk = e.target.value; ciz(); };
   tekrarBagla();
 }
 

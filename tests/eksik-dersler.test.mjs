@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { eksikDersAnalizi } from '../js/eksik-dersler.mjs';
-import { tabloHtml, dersKartlariHtml, cocukKartlariHtml, isiHaritasiHtml, yetkiliMi, analizHazirla, varsayilanKaynak } from '../moduller/eksik-dersler.js';
+import { tabloHtml, dersKartlariHtml, cocukKartlariHtml, isiHaritasiHtml, alanDagilimiHtml, yetkiliMi, analizHazirla, varsayilanKaynak } from '../moduller/eksik-dersler.js';
 
 const oku = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const alanlar = [
@@ -215,4 +215,63 @@ test('ekran ve çekirdekte akran eşiği, akran etiketi ve "ilerlemiyor" hükmü
     assert.doesNotMatch(kod, /akranEsik|akrandanGeri|Akranından|akranından|İlerlemiyor|ilerlemiyor|durgunGun|0\.6\b|%60/, f);
   }
   assert.doesNotMatch(oku('moduller/eksik-dersler.js'), /edGun|Bekleme süresi/);
+});
+
+// ── Alan dağılımı (örümcek ağı) ─────────────────────────────────────────
+const besAlan = ['Pratik Yaşam', 'Duyu', 'Dil', 'Matematik', 'Kültür'].map((ad, i) => ({
+  id: 'a' + i, ad, gruplar: [{ ad: 'G', dersler: i === 0 ? ['1', '2', '3', '4'] : ['1', '2'] }] }));
+const ka = (i, d) => `a${i}__G__${d}`;
+
+test('alan dağılımı oranları alan ders sayısına göre hesaplanır; sınıf toplamı okunamayanı dışarıda bırakır', async () => {
+  const { alanDagilimi, sinifAlanDagilimi } = await import('../js/eksik-dersler.mjs');
+  const g = { montessori: { kayitlar: { [ka(0, '1')]: 'U', [ka(0, '2')]: 'T', [ka(0, '3')]: 'S', [ka(1, '1')]: 'S', [ka(2, '1')]: 'T' } } };
+  const d = alanDagilimi({ disiplin: 'montessori', alanlar: besAlan, gelisim: g });
+  assert.deepEqual(d.alanlar.map(a => [a.ad, a.kapsama, a.pekisme, a.ustalik]),
+    [['Pratik Yaşam', 75, 50, 25], ['Duyu', 50, 0, 0], ['Dil', 50, 50, 0], ['Matematik', 0, 0, 0], ['Kültür', 0, 0, 0]]);
+  assert.equal(d.toplamKayit, 5);
+  const s = sinifAlanDagilimi({ disiplin: 'montessori', alanlar: besAlan, ogrenciler: [{ id: 'x' }, { id: 'y' }, { id: 'z' }],
+    gelisimler: { x: g, y: {} }, okunamayan: ['z'] });
+  assert.equal(s.ogrenci, 2);
+  assert.equal(s.okunamayan, 1);
+  assert.equal(s.alanlar[0].kapsama, 38, '3 kayıt / (2 öğrenci × 4 ders)');
+});
+
+test('çocuk grafiği yalnız kendi kaydına bağlı; sınıfa çocuk eklenmesi değiştirmez', async () => {
+  const { alanDagilimi } = await import('../js/eksik-dersler.mjs');
+  const g = { montessori: { kayitlar: { [ka(1, '1')]: 'S' } } };
+  const once = alanDagilimi({ disiplin: 'montessori', alanlar: besAlan, gelisim: g });
+  const html1 = alanDagilimiHtml({ program: 'montessori', sinif: 'Lavanta', alanlar: besAlan, secCocuk: 'k',
+    ogr: [{ id: 'k', ad: 'Deneme', sinif: 'Lavanta' }], gelisimler: { k: g } });
+  const html2 = alanDagilimiHtml({ program: 'montessori', sinif: 'Lavanta', alanlar: besAlan, secCocuk: 'k',
+    ogr: [{ id: 'k', ad: 'Deneme', sinif: 'Lavanta' }, { id: 'm', ad: 'Başka', sinif: 'Lavanta' }],
+    gelisimler: { k: g, m: { montessori: { kayitlar: { [ka(0, '1')]: 'U' } } } } });
+  const cocukKarti = h => h.split('<div class="ed-kart ed-radar">')[2];
+  assert.equal(cocukKarti(html1).replace(/<select[\s\S]*?<\/select>/, ''), cocukKarti(html2).replace(/<select[\s\S]*?<\/select>/, ''));
+  assert.deepEqual(alanDagilimi({ disiplin: 'montessori', alanlar: besAlan, gelisim: g }), once);
+  assert.equal((cocukKarti(html1).match(/<polygon[^>]*fill-opacity/g) || []).length, 3, 'yalnız çocuğun üç katmanı; sınıf çizgisi yok');
+});
+
+test('özet metni nötr: hüküm üretmez, az kaydı zorlanma saymaz', async () => {
+  const { alanDagilimi, sinifAlanDagilimi, alanOzetMetni } = await import('../js/eksik-dersler.mjs');
+  const g = { montessori: { kayitlar: { [ka(0, '1')]: 'U', [ka(0, '2')]: 'T', [ka(0, '3')]: 'S', [ka(1, '1')]: 'S' } } };
+  const c = alanOzetMetni(alanDagilimi({ disiplin: 'montessori', alanlar: besAlan, gelisim: g }), { ad: 'Deneme' });
+  assert.match(c, /^Deneme için sunum kayıtları en çok Pratik Yaşam \(%75\) alanında\./);
+  assert.match(c, /tek başına zorlanma anlamına gelmez/);
+  assert.match(c, /öğretmen değerlendirmesi esas alınır/);
+  const s = alanOzetMetni(sinifAlanDagilimi({ disiplin: 'montessori', alanlar: besAlan, ogrenciler: [{ id: 'x' }], gelisimler: { x: g } }));
+  assert.match(s, /^Sınıfta sunum kayıtları en çok/);
+  for (const t of [c, s]) assert.doesNotMatch(t, /zorlanıyor|geride|akran|başarısız|yetersiz|ilerlemiyor/i);
+  assert.equal(alanOzetMetni(alanDagilimi({ disiplin: 'montessori', alanlar: besAlan, gelisim: {} })), 'Bu program için henüz sunum kaydı bulunmuyor.');
+});
+
+test('radar: en az üç alan ister, alan adını kaçırır, aylık programda gösterilmez', async () => {
+  const { alanDagilimi, radarSvg } = await import('../js/eksik-dersler.mjs');
+  assert.equal(radarSvg(alanDagilimi({ disiplin: 'montessori', alanlar: besAlan.slice(0, 2), gelisim: {} })), null);
+  const svg = radarSvg(alanDagilimi({ disiplin: 'montessori', gelisim: {},
+    alanlar: besAlan.slice(0, 2).concat([{ id: 'x', ad: '<Duyu&Dil>', gruplar: [{ ad: 'G', dersler: ['1'] }] }]) }));
+  assert.match(svg, /^<svg[\s\S]*<\/svg>$/);
+  assert.match(svg, /&lt;Duyu&amp;Dil&gt;/);
+  assert.doesNotMatch(svg, /<Duyu/);
+  assert.match(alanDagilimiHtml({ program: 'orman', alanlar: besAlan, ogr: [], gelisimler: {} }), /Aylık programlarda alanlar ay temalarıdır/);
+  assert.match(oku('moduller/eksik-dersler.js'), /data-s="alan">Alan dağılımı/);
 });

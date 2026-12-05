@@ -27,6 +27,11 @@ export const EKSIK_DERS_ROLLERI = [
 
 export const AYLIK_PROGRAMLAR = ['orman', 'degerler', 'ingilizce'];
 
+// Alan dağılımı (sınıf ve öğrenci grafiği): yönetim + koordinatör + sınıf öğretmenleri.
+// Öğretmen yalnız kendi sınıf(lar)ını görür; veli bu ekrana erişemez.
+export const SINIF_OGRETMENI_ROLLERI = ['ogretmen', 'yardimci_ogretmen'];
+export const ALAN_DAGILIMI_ROLLERI = [...EKSIK_DERS_ROLLERI, ...SINIF_OGRETMENI_ROLLERI];
+
 const AYLAR = ['ocak', 'subat', 'mart', 'nisan', 'mayis', 'haziran',
   'temmuz', 'agustos', 'eylul', 'ekim', 'kasim', 'aralik'];
 
@@ -217,4 +222,153 @@ export function eksikDersAnalizi({
       kimsedeKaydiYokDers: dersSonuc.filter(d => ogrenciler.length && d.kayitYok.length === ogrenciler.length).length
     }
   };
+}
+
+// ══════════════════════════════════════════════════════════════
+// ALAN DAĞILIMI · örümcek ağı (radar) grafiği ve nötr özet (5 Ara 2026)
+// ──────────────────────────────────────────────────────────────
+// Her eksen bir müfredat alanıdır. Alanların ders sayısı farklı olduğundan ham sayı
+// değil oran kullanılır: o alandaki listelenen derslerin yüzde kaçında
+//   kapsama = sunum kaydı (S/T/U), pekisme = Tekrar veya Ustalaştı, ustalik = Ustalaştı.
+// Sınıf grafiği sınıfın toplamıdır (öğrenci × ders); çocuk grafiği yalnız kendi kaydıdır.
+// Çocuk grafiğine sınıf çizgisi EKLENMEZ: karşılaştırma yapılmaz.
+// Az kayıt "zorlanma" değildir; çoğu zaman o alan henüz sunulmamıştır.
+// ══════════════════════════════════════════════════════════════
+
+const oran = (a, b) => (b ? Math.round(a / b * 100) : 0);
+
+function alanSayaclari(disiplin, alanlar, bugun) {
+  const dersler = dersListesi(alanlar).filter(d => zamaniGeldiMi(disiplin, d.alan, d.grupAd, bugun));
+  const sayac = new Map();
+  dersler.forEach(d => {
+    if (!sayac.has(d.alanId)) sayac.set(d.alanId, { id: d.alanId, ad: d.alanAd, renk: d.renk, ders: 0, kayitli: 0, pekisen: 0, ustalasti: 0 });
+    sayac.get(d.alanId).ders++;
+  });
+  return { dersler, sayac };
+}
+
+function kayitlariIsle(dersler, sayac, kayitlar) {
+  dersler.forEach(d => {
+    const v = kayitlar[d.anahtar];
+    if (!DURUMLAR.includes(v)) return;
+    const a = sayac.get(d.alanId);
+    a.kayitli++;
+    if (v === 'T' || v === 'U') a.pekisen++;
+    if (v === 'U') a.ustalasti++;
+  });
+}
+
+function oranla(sayac, ogrenciSayisi) {
+  return [...sayac.values()].map(a => {
+    const payda = a.ders * ogrenciSayisi;
+    return { ...a, kapsama: oran(a.kayitli, payda), pekisme: oran(a.pekisen, payda), ustalik: oran(a.ustalasti, payda) };
+  });
+}
+
+/** Tek çocuğun alan dağılımı. gelisim = ogrenciGelisim belgesi. */
+export function alanDagilimi({ disiplin, alanlar = [], gelisim = {}, bugun = new Date() } = {}) {
+  const { dersler, sayac } = alanSayaclari(disiplin, alanlar, bugun);
+  kayitlariIsle(dersler, sayac, ((gelisim || {})[disiplin] || {}).kayitlar || {});
+  const alanlarSonuc = oranla(sayac, 1);
+  return { disiplin, kapsam: 'cocuk', ogrenci: 1, alanlar: alanlarSonuc,
+    toplamKayit: alanlarSonuc.reduce((t, a) => t + a.kayitli, 0) };
+}
+
+/** Sınıfın (seçili öğrencilerin) toplam alan dağılımı. Okunamayan kayıtlar hesaba girmez. */
+export function sinifAlanDagilimi({ disiplin, alanlar = [], ogrenciler = [], gelisimler = {}, bugun = new Date(), okunamayan = [] } = {}) {
+  const atla = new Set(okunamayan || []);
+  const okunan = (ogrenciler || []).filter(o => !atla.has(o.id));
+  const { dersler, sayac } = alanSayaclari(disiplin, alanlar, bugun);
+  okunan.forEach(o => kayitlariIsle(dersler, sayac, ((gelisimler[o.id] || {})[disiplin] || {}).kayitlar || {}));
+  const alanlarSonuc = oranla(sayac, okunan.length);
+  return { disiplin, kapsam: 'sinif', ogrenci: okunan.length, okunamayan: (ogrenciler || []).length - okunan.length,
+    alanlar: alanlarSonuc, toplamKayit: alanlarSonuc.reduce((t, a) => t + a.kayitli, 0) };
+}
+
+function adListe(liste) {
+  const adlar = liste.map(a => a.ad);
+  return adlar.length > 1 ? adlar.slice(0, -1).join(', ') + ' ve ' + adlar[adlar.length - 1] : adlar[0];
+}
+const alanEki = liste => (liste.length > 1 ? 'alanlarında' : 'alanında');
+
+/** Kayıtları anlatan nötr özet. Hüküm (zorlanıyor, geride vb.) üretmez. */
+export function alanOzetMetni(dagilim, { ad = '' } = {}) {
+  const al = (dagilim?.alanlar || []).filter(a => a.ders > 0);
+  const sinif = dagilim?.kapsam === 'sinif';
+  if (!al.length) return 'Bu program için listelenecek ders bulunmuyor.';
+  if (!dagilim.toplamKayit) return sinif ? 'Bu seçimde henüz sunum kaydı bulunmuyor.' : 'Bu program için henüz sunum kaydı bulunmuyor.';
+  const sirali = al.slice().sort((x, y) => y.kapsama - x.kapsama || x.ad.localeCompare(y.ad, 'tr'));
+  const enYuksek = sirali[0].kapsama;
+  const one = sirali.filter(a => a.kapsama > 0 && a.kapsama >= enYuksek - 5).slice(0, 2);
+  const az = sirali.filter(a => a.kapsama < enYuksek / 2).reverse().slice(0, 2)
+    .sort((x, y) => x.kapsama - y.kapsama || x.ad.localeCompare(y.ad, 'tr'));
+  const yuzdeli = liste => adListe(liste.map(a => ({ ad: `${a.ad} (%${a.kapsama})` })));
+  const cumleler = [];
+  if (sinif) {
+    cumleler.push(`Sınıfta sunum kayıtları en çok ${yuzdeli(one)} ${alanEki(one)} yoğunlaşıyor.`);
+    const pek = al.filter(a => a.pekisme > 0).sort((x, y) => y.pekisme - x.pekisme)[0];
+    if (pek) cumleler.push(`Tekrar ve ustalaşma en çok ${pek.ad} alanında görülüyor.`);
+    if (az.length) cumleler.push(`${adListe(az)} ${alanEki(az)} daha az sunum kaydı var; önümüzdeki planlamada bu ${az.length > 1 ? 'alanlar' : 'alan'} gözden geçirilebilir.`);
+  } else {
+    const kim = ad ? `${ad} için ` : '';
+    cumleler.push(`${kim}sunum kayıtları en çok ${yuzdeli(one)} ${alanEki(one)}.`);
+    const pek = al.filter(a => a.pekisme > 0).sort((x, y) => y.pekisme - x.pekisme || y.ustalik - x.ustalik)[0];
+    if (pek) cumleler.push(`Tekrar ve ustalaşma en çok ${pek.ad} alanında görülüyor; bu, çocuğun bu alandaki çalışmalara sık döndüğünü gösterebilir.`);
+    if (az.length) cumleler.push(`${adListe(az)} ${alanEki(az)} henüz daha az kayıt var. Bu çoğunlukla o alandaki çalışmaların henüz sunulmamış olmasından kaynaklanır ve tek başına zorlanma anlamına gelmez.`);
+    cumleler.push('Çocuğun ilgisi ve desteklenecek alanlar için öğretmen değerlendirmesi esas alınır.');
+  }
+  return cumleler.join(' ');
+}
+
+function svgKacis(t) {
+  return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+export const RADAR_KATMANLARI = [
+  { alan: 'kapsama', ad: 'Sunum kaydı', renk: '#7CB97C', dolgu: 0.28 },
+  { alan: 'pekisme', ad: 'Tekrar / Ustalaştı', renk: '#D9963A', dolgu: 0.32 },
+  { alan: 'ustalik', ad: 'Ustalaştı', renk: '#2D5E3E', dolgu: 0.42 }
+];
+
+/**
+ * Örümcek ağı grafiği (SVG metni). En az 3 alan gerekir; yoksa null döner.
+ * Eksenler %0–100; iç içe üç katman: sunum kaydı ⊇ tekrar/ustalaştı ⊇ ustalaştı.
+ */
+export function radarSvg(dagilim, { genislik = 360, baslik = '' } = {}) {
+  const al = (dagilim?.alanlar || []).filter(a => a.ders > 0);
+  if (al.length < 3) return null;
+  const W = genislik, r = Math.round(W * 0.27), cx = W / 2, cy = r + 40, H = cy + r + 70;
+  const aci = i => -Math.PI / 2 + i * 2 * Math.PI / al.length;
+  const nokta = (i, v) => [cx + Math.cos(aci(i)) * r * v / 100, cy + Math.sin(aci(i)) * r * v / 100];
+  const yol = alan => al.map((a, i) => nokta(i, a[alan]).map(n => n.toFixed(1)).join(',')).join(' ');
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${svgKacis(baslik || 'Alan dağılımı grafiği')}" style="max-width:${W}px;font-family:inherit;overflow:visible">`;
+  [25, 50, 75, 100].forEach(h => {
+    s += `<polygon points="${al.map((_, i) => nokta(i, h).map(n => n.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="#E3E8E4" stroke-width="1"/>`;
+  });
+  al.forEach((_, i) => { const [x, y] = nokta(i, 100); s += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#E3E8E4" stroke-width="1"/>`; });
+  [50, 100].forEach(h => { s += `<text x="${cx + 3}" y="${(cy - r * h / 100 + 9).toFixed(1)}" font-size="8" fill="#9AA6A0">%${h}</text>`; });
+  RADAR_KATMANLARI.forEach(k => {
+    s += `<polygon points="${yol(k.alan)}" fill="${k.renk}" fill-opacity="${k.dolgu}" stroke="${k.renk}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  });
+  al.forEach((a, i) => {
+    const [x, y] = nokta(i, 100 + 16);
+    const cos = Math.cos(aci(i));
+    const hiza = Math.abs(cos) < 0.25 ? 'middle' : cos > 0 ? 'start' : 'end';
+    const sozcuk = String(a.ad).split(/\s+/);
+    const satirlar = sozcuk.length > 1 && String(a.ad).length > 12
+      ? [sozcuk.slice(0, Math.ceil(sozcuk.length / 2)).join(' '), sozcuk.slice(Math.ceil(sozcuk.length / 2)).join(' ')] : [String(a.ad)];
+    const ust = y - (satirlar.length - 1) * 6 + (Math.sin(aci(i)) > 0.5 ? 6 : 0);
+    s += `<text x="${x.toFixed(1)}" y="${ust.toFixed(1)}" font-size="10.5" font-weight="600" fill="#2D3B34" text-anchor="${hiza}">` +
+      satirlar.map((t, j) => `<tspan x="${x.toFixed(1)}" dy="${j ? 12 : 0}">${svgKacis(t)}</tspan>`).join('') +
+      `<tspan x="${x.toFixed(1)}" dy="12" font-size="9.5" font-weight="700" fill="#4A7C59">%${a.kapsama}</tspan></text>`;
+  });
+  const ly = H - 18;
+  const lg = RADAR_KATMANLARI.map(k => k.ad.length * 5.6 + 26);
+  let lx = (W - lg.reduce((t, v) => t + v, 0)) / 2;
+  RADAR_KATMANLARI.forEach((k, i) => {
+    s += `<rect x="${lx.toFixed(1)}" y="${ly - 8}" width="11" height="11" rx="3" fill="${k.renk}" fill-opacity="${Math.min(1, k.dolgu + 0.3)}" stroke="${k.renk}"/>` +
+      `<text x="${(lx + 15).toFixed(1)}" y="${ly + 1}" font-size="9.5" fill="#5C6B63">${svgKacis(k.ad)}</text>`;
+    lx += lg[i];
+  });
+  return s + '</svg>';
 }
