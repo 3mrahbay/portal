@@ -1,8 +1,8 @@
 import {DIRECTORY_ENABLED} from './member-directory.mjs';
 import {createPortalReport} from './portal-report.mjs';
 import { auth, db, fb, onAuthStateChanged,callPoll,callDirectory} from "./adapter.mjs";
-import { createStore } from "./store.mjs?v=261";
-import { mountClub } from "./ui.mjs?v=261";
+import { createStore } from "./store.mjs?v=262";
+import { mountClub } from "./ui.mjs?v=262";
 const host = document.getElementById("club");
 const geri = document.querySelector("[data-kc-back]");
 geri?.addEventListener("click", () => {
