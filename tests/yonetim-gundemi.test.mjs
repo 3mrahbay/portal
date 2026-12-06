@@ -82,11 +82,11 @@ test("özetin modülü, stil dosyası ve PWA önbelleği aynı sürümü kullan�
 test("Özet yerleşimi, öğrenci detayı ve seçilen tarihe hızlı ekleme ortak ekranları kullanır", async () => {
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
   const overview=html.slice(html.indexOf("function yonetimHomeHTML"),html.indexOf("function danismaHomeHTML"));
-  assert.match(overview,/ozet-gunplan[\s\S]*id="yonetimGundemi" class="ozet-panel ozet-takvim-panel/);
+  assert.match(overview,/class="ozet-sag-yigin">\s*<div class="ozet-gunplan">[\s\S]*id="yonetimGundemi" class="ozet-panel ozet-takvim-panel[\s\S]*?<\/section>`\}\s*<\/div>\s*<div class="ozet-alt-kartlar">/);
   assert.match(overview,/ozet-kayit-panel[\s\S]*ozetSonKayitBaslik[\s\S]*ozet-personel-panel[\s\S]*id="hbOgretmenListe"/);
-  assert.match(html,/\.ozet-orta-grid\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\) minmax\(0, 33\.333333%\);\s*grid-template-areas: "gelir gelir hizli" "kayit personel takvim"/);
+  assert.match(html,/\.ozet-orta-grid\s*\{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\);\s*grid-template-rows: auto 1fr;\s*grid-template-areas: "gelir sag" "kartlar sag"/);
   assert.doesNotMatch(overview,/yonetimTakibiOzet/);
-  assert.doesNotMatch(html,/\.ozet-orta-grid > \.ozet-gunplan\s*\{[^}]*align-self:\s*stretch/);
+  assert.match(html,/\.ozet-sag-yigin\s*\{[^}]*grid-area: sag;[^}]*gap: 12px;/);
   assert.match(overview,/onclick="hizliIslem\('galeriOnay'\)"[^>]*>\s*<svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span>Galeri Onay<\/span>/);
   assert.match(overview,/\.slice\(0, 5\);[\s\S]*ozetOgrenciAc\(this\.dataset\.ogrenciId\)/);
   assert.doesNotMatch(overview,/ozet-donut/);
