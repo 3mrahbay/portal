@@ -1,3 +1,4 @@
+import {createPrivateNotes} from './private-notes.mjs';
 import {createPollStore} from './polls-store.mjs';
 import { createInteractionsStore } from "./interactions-store.mjs";
 import { readWelcomeStatus } from "./mail-status.mjs";
@@ -92,6 +93,7 @@ export function createStore(fb, db, auth, callPoll) {
   return {
     ...createInteractionsStore(fb, db, auth),
     ...createPollStore(fb, db, auth, callPoll),
+    privateNotes: createPrivateNotes(fb, db, auth),
     identity,
     postById: (bookId, postId, next, error) => onSnapshot(
       doc(db, 'kitapKulubu', bookId, 'paylasimlar', postId),
