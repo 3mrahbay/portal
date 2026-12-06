@@ -56,10 +56,10 @@ const ITEMS = [
   ]
 ];
 const READY = new Set(["sohbet","bulusmalar","kitaplik","anilar"]);
-export function clubMenuMarkup({polls=false, notificationsHref=""}={}) {
+export function clubMenuMarkup({polls=false, notificationsHref="", privateNotes=false}={}) {
   const safeNotice = notificationsHref === "duyurular.html" ? notificationsHref : "";
   return '<nav class="kc-visual-menu" aria-label="Kitap Kulübü menüsü">' + ITEMS.map(([key,title,tone,path])=>{
-    const enabled = READY.has(key) || (key==="anketler" && polls) || (key==="bildirimler" && safeNotice);
+    const enabled = READY.has(key) || (key==="notlar" && privateNotes) || (key==="anketler" && polls) || (key==="bildirimler" && safeNotice);
     const content = '<span class="kc-menu-icon kc-menu-'+tone+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></span><span class="kc-menu-title">'+title+'</span>' + (enabled?'':'<span class="kc-menu-soon">Hazırlanıyor</span>');
     return key==="bildirimler" && safeNotice
       ? '<a class="kc-menu-tile" href="'+safeNotice+'">'+content+'</a>'
