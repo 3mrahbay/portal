@@ -20,7 +20,18 @@ export const SECOND_BOOK = Object.freeze({
   purpose: "Annelere özel ikinci buluşmamızda, günlük telaşın içinde hem kendimizi hem çocuğumuzu duymaya alan açıyoruz. Ebeveynliği Hissetmek eşliğinde, çocuğumuzun yanında tüm dikkatimizi vererek bulunmayı ve kendi iç sesimize kulak vermeyi birlikte keşfedeceğiz.",
   place: "Buluşma yeri için okul ekibinden bilgi alabilirsiniz.",
 });
-export function eventDetails(id) {
+export const THIRD_ID = "2026-12-beni-odulle-cezalandirma";
+export function eventDetails(id, book = {}) {
+  if (id === THIRD_ID || (book.title === "Beni Ödülle Cezalandırma" && String(book.date || "").startsWith("2026-12-30"))) return {
+  "why": "Çocuklarımızın bir davranışı ödül kazanmak için değil, kendi isteğiyle ve anlamını kavrayarak yapmalarını nasıl destekleyebiliriz? Bu buluşmada birbirimizin deneyimlerinden ilham alarak günlük yaşamda deneyebileceğimiz yaklaşımlar üzerine konuşacağız.",
+  "topics": [
+    "Ödül ve ceza, çocuğun davranışlarını ve motivasyonunu nasıl etkileyebilir?",
+    "Çocuklarımızın içsel motivasyonunu nasıl destekleyebiliriz?",
+    "Övgü, takdir ve geri bildirim arasında ne gibi farklar var?",
+    "Ödüle başvurmadan sınır koymak ve sorumluluk kazandırmak için neler deneyebiliriz?"
+  ],
+  "preparation": "Kitabınızı okurken sizi düşündüren bir cümleyi işaretleyin. Günlük hayatınızda ödül veya ceza kullandığınız bir anı düşünün. Dilerseniz bir sorunuzla gelin; kitabı bitirmemiş olsanız da buluşmamıza katılabilirsiniz."
+};
   if (id === SECOND_ID) return {
     why: "Her şeyi doğru yapmaya çalışırken kendimizi nasıl hissediyoruz? Bir fincan çay eşliğinde durup soluklanmak, başka annelerle ortak duygularımızı keşfetmek ve çocuğumuzla bağ kurduğumuz küçük anları çoğaltmak için buluşalım. Dilerseniz paylaşın, dilerseniz yalnızca dinleyin.",
     topics: [
