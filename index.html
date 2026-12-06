@@ -9269,6 +9269,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 </style>
 <!-- Arayüz düzeltmeleri: pencere başlıkları, logo, üst menü — stil/arayuz-duzeltmeleri.css -->
 <link rel="stylesheet" href="stil/arayuz-duzeltmeleri.css?v=5">
+<link rel="stylesheet" href="stil/yonetim-gundemi.css?v=1">
 <link rel="stylesheet" href="js/kitap-kulubu.css?v=2">
 <script src="js/kitap-kulubu.js?v=1"></script>
 <style>
@@ -14355,7 +14356,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v257";
+window.PORTAL_SURUM = "v264";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -22378,6 +22379,38 @@ function adminHomeVeriYuklemesiTamamlandi() {
   if (adminHomeSekmesiAktifMi()) renderAdminHome();
 }
 
+function yonetimGundemiGorebilirMi() {
+  return !!currentUser && (isAdmin || YONETIM_ROLLERI.includes(aktifKullaniciRol)) && sekmeyeErisim("etkinlik");
+}
+
+async function yonetimGundeminiYukle(kok) {
+  const kullanici = currentUser;
+  const guncel = () => currentUser === kullanici && yonetimGundemiGorebilirMi() &&
+    !!kok?.isConnected && adminHomeSekmesiAktifMi();
+  if (!guncel()) return;
+  try {
+    const { yonetimGundemiKur } = await import("./moduller/yonetim-gundemi.mjs?v=1");
+    if (!guncel()) return;
+    yonetimGundemiKur(kok, {
+      oku: async aralik => {
+        if (!guncel()) throw new Error("Yönetim gündemi oturumu kapandı.");
+        const { liste, hataSayisi } = await takvimKaynaklariniOku(aralik);
+        return { kayitlar: [...takvimResmiTatilleri(), ...liste], hataSayisi };
+      },
+      takvimiAc: gun => {
+        if (!guncel()) return;
+        const [yil, ay, tarih] = gun.split("-").map(Number);
+        takvimAktifAy = new Date(yil, ay - 1, tarih, 12);
+        aktifEtkinlikAlt = "takvim";
+        modulSec("etkinlik");
+      }
+    });
+  } catch (e) {
+    if (guncel()) kok.textContent = "Yönetim gündemi yüklenemedi. Sayfayı yenileyip tekrar deneyebilirsiniz.";
+    console.warn("Yönetim gündemi:", e);
+  }
+}
+
 function renderAdminHome() {
   const root = document.getElementById("adminHomeRoot");
   if (!root) return;
@@ -22418,6 +22451,10 @@ function renderAdminHome() {
   // güncellemelerini aynı ana iş parçacığı dilimine yığıyordu. Kartları sırayla
   // doldur; her biri arasında tarayıcıya çizim fırsatı bırak.
   if (!ogretmenMi && !danismaMi) {
+    const gundemKoku = root.querySelector("#yonetimGundemi");
+    if (gundemKoku && yonetimGundemiGorebilirMi()) {
+      adminHomeGorevPlanla(() => yonetimGundeminiYukle(gundemKoku), 0, renderSurumu, "yönetim gündemi");
+    }
     adminHomeGorevleriSirala([
       ["doğum günleri", async () => { if (typeof dogumGunleriDoldur === "function") dogumGunleriDoldur(); }],
       ["özet rozetleri", async () => {
@@ -23052,6 +23089,7 @@ window.caGozlemKaydet = async function() {
 };
 
 function yonetimHomeHTML(ad) {
+  const gundemGorunur = yonetimGundemiGorebilirMi();
   // ===== GERÇEK VERİ HESABI (AKTIF_DONEM = 2026-2027) =====
   const donem = (typeof AKTIF_DONEM !== "undefined") ? AKTIF_DONEM : "2026-2027";
   // Sadece aktif dönemde (AKTIF_DONEM) dönem kaydı olan VE durumu aktif olan öğrenciler
@@ -23464,6 +23502,10 @@ function yonetimHomeHTML(ad) {
         </div>
       </div>
 
+      ${gundemGorunur ? `<section id="yonetimGundemi" class="ozet-panel yg-panel" aria-label="Yönetim gündemi">
+        <p class="yg-durum">Yönetim gündemi yükleniyor…</p>
+      </section>` : ""}
+
       <!-- ORTA SATIR: Gelir grafiği + Takvim -->
       <div class="ozet-orta-grid">
 
@@ -23543,15 +23585,15 @@ function yonetimHomeHTML(ad) {
         <div class="ozet-panel">
           <div class="ozet-gunplan">
             <div id="ozetDevamKart" style="margin-bottom:12px;"></div>
-            <div class="ozet-gunplan-baslik">${bugunD.getDate()} ${ayNoIsim[bugunD.getMonth()]} · Gün Planı</div>
+            <div class="ozet-gunplan-baslik">${gundemGorunur ? "Bugünkü randevular" : `${bugunD.getDate()} ${ayNoIsim[bugunD.getMonth()]} · Gün Planı`}</div>
             ${bugunkuRandevular.length ? bugunkuRandevular.map(r=>`
               <div class="ozet-gunplan-satir">
                 <span>● ${(r.baslik||r.tur||"Randevu").replace(/</g,"&lt;")}${r.ad?" · "+r.ad.replace(/</g,"&lt;"):""}</span>
                 <span class="ozet-gunplan-saat">${r.saat||""}</span>
-              </div>`).join("") : yaklasanEtkinlik ? `
+              </div>`).join("") : !gundemGorunur && yaklasanEtkinlik ? `
               <div class="ozet-gunplan-satir"><span>● ${(yaklasanEtkinlik.baslik||"Etkinlik").replace(/</g,"&lt;")}</span><span class="ozet-gunplan-saat">${yaklasanEtkinlik.baslangicSaat||""}</span></div>
               <div style="font-size:11.5px; color:rgba(255,255,255,0.6); margin-top:4px;">${etkTarihStr}</div>
-            ` : `<div style="font-size:12.5px; color:rgba(255,255,255,0.65);">Bugün için planlı etkinlik yok.</div>`}
+            ` : `<div style="font-size:12.5px; color:rgba(255,255,255,0.65);">${gundemGorunur ? "Bugün için listelenen randevu yok." : "Bugün için planlı etkinlik yok."}</div>`}
             <div id="ozetYemekBugun"></div>
             <div id="ozetDogumGunleri"></div>
 
@@ -23587,13 +23629,13 @@ function yonetimHomeHTML(ad) {
             </div>
           </div>
 
-          <!-- Takvim (hızlı erişimin altında) -->
+          ${gundemGorunur ? "" : `
           <div class="ozet-takvim-head" style="margin-top:16px;">
             <button class="ozet-tk-nav">‹</button>
             <span class="ozet-panel-baslik">${buAyIsim}</span>
             <button class="ozet-tk-nav">›</button>
           </div>
-          ${miniTakvimHTML}
+          ${miniTakvimHTML}`}
         </div>
       </div>
 
@@ -26166,42 +26208,46 @@ const TAKVIM_TIP_LABEL = {
 let takvimEtkinlikler = [];
 let takvimAktifAy = new Date();
 
-async function takvimEtkinlikleriYukle(force = false) {
-  if (takvimEtkinlikler.length > 0 && !force) return takvimEtkinlikler;
-
-  // ═══ İKİ KOLEKSİYON BİRDEN OKUNUR (ZEKY app ile ortak) ═══
-  // Etkinlik Yönetimi modülü "etkinlikler"e yazıyor, eski okul takvimi
-  // ise "takvim"de duruyordu. Sadece "takvim" okunduğu için Etkinlik
-  // Yönetimi'nden eklenen etkinlikler veli takviminde GÖRÜNMÜYORDU.
-  // Artık ikisi birleştirilip tekrarlar eleniyor.
+async function takvimKaynaklariniOku(aralik) {
+  const kaynaklar = ["etkinlikler", "takvim"];
+  const sonuclar = await Promise.allSettled(kaynaklar.map(kaynak => {
+    const ref = collection(db, kaynak);
+    return getDocs(aralik ? query(ref, where("tarih", ">=", aralik.baslangic),
+      where("tarih", "<=", aralik.bitis)) : ref);
+  }));
   const liste = [];
   const gorulen = new Set();
-
-  const oku = async (koleksiyonAdi) => {
-    try {
-      const snap = await getDocs(collection(db, koleksiyonAdi));
-      snap.forEach(d => {
-        const v = d.data() || {};
-        if (v.arsiv === true) return;
-        const imza = (v.baslik || "") + "|" + (v.tarih || "") + "|" + (v.baslangicSaat || "");
-        if (gorulen.has(imza)) return;
-        gorulen.add(imza);
-        liste.push({ id: d.id, kaynak: koleksiyonAdi, ...v });
-      });
-    } catch (e) {
-      console.warn("Takvim okuma (" + koleksiyonAdi + "):", e?.message);
+  let hataSayisi = 0;
+  sonuclar.forEach((sonuc, i) => {
+    const kaynak = kaynaklar[i];
+    if (sonuc.status === "rejected") {
+      hataSayisi++;
+      console.warn("Takvim okuma (" + kaynak + "):", sonuc.reason?.message);
+      return;
     }
-  };
+    sonuc.value.forEach(d => {
+      const veri = d.data() || {};
+      if (veri.arsiv === true || (aralik && veri.hedefTur === "ogrenci")) return;
+      const imza = [veri.baslik || "", veri.tarih || "", veri.baslangicSaat || ""];
+      if (aralik) imza.push(veri.hedefTur || "tumOkul", veri.hedefDeger || "");
+      const anahtar = JSON.stringify(imza);
+      if (gorulen.has(anahtar)) return;
+      gorulen.add(anahtar);
+      liste.push({ id: d.id, kaynak, ...veri });
+    });
+  });
+  return { liste, hataSayisi };
+}
 
-  await oku("etkinlikler");   // önce Etkinlik Yönetimi kayıtları
-  await oku("takvim");        // sonra eski okul takvimi
-
+async function takvimEtkinlikleriYukle(force = false) {
+  if (takvimEtkinlikler.length > 0 && !force) return takvimEtkinlikler;
+  const { liste } = await takvimKaynaklariniOku();
   takvimEtkinlikler = liste;
   return liste;
 }
 
-function takvimTumEtkinlikler() {
-  const tatiller = RESMI_TATILLER.map((t, i) => ({
+function takvimResmiTatilleri() {
+  return RESMI_TATILLER.map((t, i) => ({
     id: `tatil_${i}`,
     baslik: t.baslik,
     aciklama: t.aciklama || "",
@@ -26211,8 +26257,11 @@ function takvimTumEtkinlikler() {
     hedefTur: "tumOkul",
     sabit: true
   }));
+}
+
+function takvimTumEtkinlikler() {
   const aktifFirestore = takvimEtkinlikler.filter(e => !e.arsiv);
-  return [...tatiller, ...aktifFirestore].sort((a, b) => {
+  return [...takvimResmiTatilleri(), ...aktifFirestore].sort((a, b) => {
     const t1 = a.tarih + (a.baslangicSaat || "00:00");
     const t2 = b.tarih + (b.baslangicSaat || "00:00");
     return t1.localeCompare(t2);
@@ -49801,13 +49850,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=252");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=264");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v252";
+          const anahtar = "portalSwReload_v264";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

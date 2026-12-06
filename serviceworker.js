@@ -10,10 +10,12 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v263-kitap-kulubu-kompakt";
+const CACHE_VERSION = "v264-yonetim-gundemi";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
+  "./moduller/yonetim-gundemi.mjs?v=1",
+  "./stil/yonetim-gundemi.css?v=1",
   "./js/veli-arsiv-erisim.mjs",
   "./js/kitap-kulubu/notices.mjs",
   "./js/kitap-kulubu/polls-store.mjs",
@@ -110,7 +112,7 @@ const PRECACHE = [
   "./randevu-talepleri-callable.html",
   "./randevu-ayarlar.html",
   "./moduller/randevu-kayit-esitleme.js?v=2",
-  "./moduller/eksik-dersler.js?v=v257",
+  "./moduller/eksik-dersler.js?v=v264",
   "./js/eksik-dersler.mjs?v=2",
   "./js/zeky-randevu-cutover-config.js",
   "./js/zeky-randevu-cutover-runtime.js",
@@ -183,7 +185,7 @@ self.addEventListener("fetch", (event) => {
   // CDN photos, attachments and remote API responses can contain private data.
   // Cache only this app's shell/code; authentication does not clear Cache Storage.
   if (url.origin !== self.location.origin) return;
-  const isShellAsset = /\.(?:html|js|css|woff2?|ttf)$/.test(url.pathname) ||
+  const isShellAsset = /\.(?:html|m?js|css|woff2?|ttf)$/.test(url.pathname) ||
     /\/(?:okul_logo\.png|logo-daire\.png|manifest\.json)$/.test(url.pathname);
   if (req.mode !== 'navigate' && !isShellAsset) return;
 
