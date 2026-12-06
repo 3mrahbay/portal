@@ -9269,8 +9269,8 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 </style>
 <!-- Arayüz düzeltmeleri: pencere başlıkları, logo, üst menü — stil/arayuz-duzeltmeleri.css -->
 <link rel="stylesheet" href="stil/arayuz-duzeltmeleri.css?v=5">
-<link rel="stylesheet" href="stil/yonetim-gundemi.css?v=3">
-<link rel="stylesheet" href="stil/yonetim-takibi.css?v=1">
+<link rel="stylesheet" href="stil/yonetim-gundemi.css?v=4">
+<link rel="stylesheet" href="stil/yonetim-takibi.css?v=2">
 <link rel="stylesheet" href="js/kitap-kulubu.css?v=2">
 <script src="js/kitap-kulubu.js?v=1"></script>
 <style>
@@ -14364,7 +14364,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v267";
+window.PORTAL_SURUM = "v268";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -22398,16 +22398,17 @@ async function yonetimGundeminiYukle(kok) {
     !!kok?.isConnected && adminHomeSekmesiAktifMi();
   if (!guncel()) return;
   try {
-    const { yonetimGundemiKur } = await import("./moduller/yonetim-gundemi.mjs?v=3");
+    const { yonetimGundemiKur } = await import("./moduller/yonetim-gundemi.mjs?v=4");
     if (!guncel()) return;
     yonetimGundemiKur(kok, {
       oku: async aralik => {
         if (!guncel()) throw new Error("Yönetim gündemi oturumu kapandı.");
-        const [{ liste, hataSayisi }, kitaplar, randevular] = await Promise.all([
-          takvimKaynaklariniOku(aralik), yonetimTakvimKitaplariniOku(aralik), yonetimTakvimRandevulariniOku(aralik)
+        const [{ liste, hataSayisi }, kitaplar, randevular, resmi] = await Promise.all([
+          takvimKaynaklariniOku(aralik), yonetimTakvimKitaplariniOku(aralik), yonetimTakvimRandevulariniOku(aralik),
+          yonetimTakvimResmiIsleriniOku(kullanici)
         ]);
         if (!guncel()) return { kayitlar: [] };
-        return { kayitlar: [...takvimResmiTatilleri(), ...kitaplar.birlestir(liste), ...randevular.liste],
+        return { kayitlar: [...takvimResmiTatilleri(), ...kitaplar.birlestir(liste), ...randevular.liste, ...resmi],
           hataSayisi, kitapHatasi: kitaplar.hata, randevuHatasi: randevular.hatalar };
       },
       duyuruOku: async () => {
@@ -22416,7 +22417,7 @@ async function yonetimGundeminiYukle(kok) {
         return guncel() ? duyuru : null;
       },
       duyurulariAc: () => { if (guncel() && modulErisim("duyurular")) modulSec("duyurular"); },
-      kaynagiAc: kaynak => { if (guncel()) yonetimTakvimKaynaginiAc(kaynak); },
+      kaynagiAc: (kaynak, id) => { if (guncel()) yonetimTakvimKaynaginiAc(kaynak, id); },
       takvimiAc: gun => {
         if (!guncel()) return;
         const [yil, ay, tarih] = gun.split("-").map(Number);
@@ -22433,6 +22434,22 @@ async function yonetimGundeminiYukle(kok) {
 }
 
 let yonetimTakibiIlkGorunum = "";
+
+function yonetimTakibiniAc(ekran) {
+  if (!yonetimGundemiGorebilirMi() || !modulErisim("yonetimTakibi")) return;
+  yonetimTakibiIlkGorunum = ekran;
+  modulSec("yonetimTakibi");
+}
+
+async function yonetimTakvimResmiIsleriniOku(kullanici) {
+  try {
+    const m = await import("./moduller/yonetim-takibi/model.mjs?v=2");
+    return currentUser === kullanici && kullanici?.uid && yonetimGundemiGorebilirMi()
+      ? m.yonetimMebTakvimKayitlari(kullanici.uid) : [];
+  } catch {
+    return [];
+  }
+}
 
 function yonetimTakibiSekmesiniAc() {
   const alan = document.getElementById("yonetimTakibiAlan");
@@ -22455,7 +22472,7 @@ async function yonetimTakibiniYukle(kok, tamGorunum = false) {
       : adminHomeSekmesiAktifMi());
   if (!guncel()) return;
   try {
-    const m = await import("./moduller/yonetim-takibi/panel.mjs?v=1");
+    const m = await import("./moduller/yonetim-takibi/panel.mjs?v=2");
     if (!guncel()) return;
     if (tamGorunum) {
       m.yonetimTakibiKur(kok, {
@@ -22475,8 +22492,7 @@ async function yonetimTakibiniYukle(kok, tamGorunum = false) {
         uid: kullanici.uid,
         ac: ekran => {
           if (!guncel()) return;
-          yonetimTakibiIlkGorunum = ekran;
-          modulSec("yonetimTakibi");
+          yonetimTakibiniAc(ekran);
         }
       });
     }
@@ -26331,7 +26347,7 @@ async function takvimEtkinlikleriYukle(force = false) {
 
 async function yonetimTakvimKitaplariniOku(aralik) {
   try {
-    const m = await import("./moduller/yonetim-gundemi-kaynaklari.mjs?v=2");
+    const m = await import("./moduller/yonetim-gundemi-kaynaklari.mjs?v=3");
     const kapsam = typeof aralik === "string" ? m.gundemAralik(aralik) : aralik;
     const ref = collection(db, "kitapKulubu");
     // Eski bir kayıt farklı UTC ofsetiyle saklandıysa mahallî gününü dönüşüm belirler.
@@ -26380,7 +26396,7 @@ async function yonetimTakvimRandevulariniOku(aralik) {
   const bos = { liste: [], hatalar: [] };
   if (!guncel()) return bos;
   try {
-    const m = await import("./moduller/yonetim-gundemi-kaynaklari.mjs?v=2");
+    const m = await import("./moduller/yonetim-gundemi-kaynaklari.mjs?v=3");
     if (!guncel()) return bos;
     const kapsam = typeof aralik === "string" ? m.gundemAralik(aralik) : aralik;
     const [okul, aday] = await Promise.allSettled([
@@ -26405,8 +26421,9 @@ async function yonetimTakvimRandevulariniOku(aralik) {
   }
 }
 
-function yonetimTakvimKaynaginiAc(kaynak) {
+function yonetimTakvimKaynaginiAc(kaynak, id) {
   if (!yonetimGundemiGorebilirMi()) return;
+  if (kaynak === "resmiIsler" && id) yonetimTakibiniAc("record/" + id);
   if (kaynak === "kitapKulubu") location.href = "kitap-kulubu-yonetim.html";
   if (kaynak === "randevuV3" && modulErisim("randevular")) {
     if (window.zekyPersonelRandevuAc) window.zekyPersonelRandevuAc();
@@ -26416,7 +26433,7 @@ function yonetimTakvimKaynaginiAc(kaynak) {
 }
 
 async function yonetimSonDuyurusunuOku() {
-  const { sonOkulDuyurusu } = await import("./moduller/yonetim-gundemi-kaynaklari.mjs?v=2");
+  const { sonOkulDuyurusu } = await import("./moduller/yonetim-gundemi-kaynaklari.mjs?v=3");
   const ref = collection(db, "duyurular");
   const okul = where("hedefTur", "==", "tumOkul");
   let snap;
@@ -26564,13 +26581,13 @@ async function takvimYonetimRender() {
   renkler?.replaceChildren();
   grid?.setAttribute("aria-busy", "true");
   const guncel = () => kullanici === currentUser && surum === yonetimTakvimSurumu;
-  let kitaplar, randevular, m;
+  let kitaplar, randevular, m, resmi;
   const ay = takvimAktifAy;
   const ilk = ay.getFullYear() + "-" + String(ay.getMonth() + 1).padStart(2, "0") + "-01";
   if (yonetimGundemiGorebilirMi()) {
-    [, kitaplar, randevular, m] = await Promise.all([
+    [, kitaplar, randevular, m, resmi] = await Promise.all([
       takvimEtkinlikleriYukle(), yonetimTakvimKitaplariniOku(ilk), yonetimTakvimRandevulariniOku(ilk),
-      import("./moduller/yonetim-gundemi.mjs?v=3").catch(() => null)
+      import("./moduller/yonetim-gundemi.mjs?v=4").catch(() => null), yonetimTakvimResmiIsleriniOku(kullanici)
     ]);
   } else {
     await takvimEtkinlikleriYukle();
@@ -26585,7 +26602,7 @@ async function takvimYonetimRender() {
   }
   if (m && yonetimGundemiGorebilirMi()) {
     const aralik = m.gundemAralik(ilk);
-    const kayitlar = m.gundemTakvimKayitlari([...tum, ...randevular.liste], aralik.baslangic, aralik.bitis);
+    const kayitlar = m.gundemTakvimKayitlari([...tum, ...randevular.liste, ...resmi], aralik.baslangic, aralik.bitis);
     const secili = yonetimTakvimSeciliGun;
     yonetimTakvimSeciliGun = secili >= aralik.baslangic && secili <= aralik.bitis
       ? secili : (m.gundemBugun().slice(0, 7) === ilk.slice(0, 7) ? m.gundemBugun() : ilk);
@@ -50144,13 +50161,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=267");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=268");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v267";
+          const anahtar = "portalSwReload_v268";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

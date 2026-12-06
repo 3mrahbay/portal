@@ -4,6 +4,8 @@ export const STATUS = {
   pending: "Bekliyor", active: "Devam ediyor", verify: "Doğrulanacak", done: "Tamamlandı"
 };
 export const PRIORITY = { critical: "Kritik", high: "Yüksek", normal: "Orta", low: "Düşük" };
+export const MEB_SYSTEMS = {mebbis:"MEBBİS", eokul:"e-Okul"};
+export const OFFICIAL_MODULES = ["law", "mebCalendar", "mebTasks"];
 export const IMPACT = { registration: "Kayıt", staffing: "Personel görevlendirme", operations: "Okul işleyişi" };
 export const SCOPES = {
   toddler: "24–72 ay programı", montessori: "Montessori", forest: "Orman Okulu", bcdm: "BCDM® modülleri",
@@ -12,6 +14,8 @@ export const SCOPES = {
 export const MODULES = {
   agenda: {title:"Yönetim gündemi", icon:"clipboard", color:"green", intro:"Haftalık yönetim kayıtları ve kurum içi takip."},
   law: {title:"Mevzuat takibi", icon:"scale", color:"purple", intro:"Günlük kontrol kayıtları, resmî belgeler ve okul için değerlendirilecek etkiler."},
+  mebCalendar: {title:"Yıllık MEB takvimi", icon:"calendar", color:"green", intro:"Resmî tarihleri, okul etkinliği gününü ve hazırlık tarihini izleyin."},
+  mebTasks: {title:"MEBBİS ve e-Okul", icon:"clipboard", color:"blue", intro:"Resmî sistem görevleri, süreler ve işlem doğrulaması."},
   registration: {title:"Kayıt hedefleri", icon:"target", color:"green", intro:"Toplam hedef, yaş grupları ve dönem başvuru hazırlıkları."},
   staff: {title:"Personel planlaması", icon:"users", color:"blue", intro:"Öğretmen kadrosu, açık pozisyonlar ve görev dağılımı."},
   decisions: {title:"Bekleyen kararlar", icon:"flag", color:"amber", intro:"Yönetim kararı gerektiren açık kayıtlar."},
@@ -22,6 +26,11 @@ export const MODULES = {
   tech: {title:"Teknik projeler", icon:"code", color:"blue", intro:"ZEKY / Portal testleri, SEO ve fatura entegrasyonu."}
 };
 export const OFFICIAL = {
+  annual:"https://istanbul.meb.gov.tr/www/2026-2027-egitim-ogretim-yili-calisma-takvimi/icerik/6380/tr",
+  national:"https://www.meb.gov.tr/2026-2027-egitim-ogretim-yili-takvimi-aciklandi/haber/41057/tr",
+  specialDays:"https://www.meb.gov.tr/belirli-gun-ve-haftalar-cizelgesi/duyuru/11814",
+  mebbis:"https://mebbis.meb.gov.tr/",
+  eokul:"https://e-okul.meb.gov.tr/",
   meb:"https://ookgm.meb.gov.tr/",
   directory:"https://ookgm.meb.gov.tr/www/2026-yili-genelge-ve-yazilar/icerik/2260/tr",
   rg:"https://www.resmigazete.gov.tr/",
@@ -75,4 +84,37 @@ export const SEED = [
   sample("TEK-02","tech","Portal rol ve arşiv erişimi testi","active","high","2026-12-10","Teknik ekip","Örnek veli rolleri için aktif çocuk bulunan ve bulunmayan sentetik senaryolar.","Rol matrisi ve beklenen ekran durumlarını tamamla.",{scope:"portal"}),
   sample("TEK-03","tech","SEO · canonical ve yönlendirme kontrolü","active","normal","2026-12-10","Dijital içerik ekibi","Tuzla Montessori ve Orman Okulu sayfaları için örnek URL listesi kullanılıyor.","Demo URL tablosunda yönlendirme zincirlerini işaretle.",{scope:"seo"}),
   sample("TEK-04","tech","LOG İşbaşı API erişimi ve test planı","pending","high","2026-12-11","Muhasebe ve teknik ekip","Muhasebe ekranındaki örnek Faturayı kes akışı için yalnızca sentetik ödeme ve fatura durumları kullanılıyor.","API erişimi durumunu teyit et ve deneme senaryolarını sırala.",{scope:"billing",decision:true,source:"https://developers.isbasi.com/",sourceName:"LOG İşbaşı geliştirici portalı",sourceStatus:"unchecked"})
+];
+
+function annual(id, title, start, end, source, schoolDate = "", followup = "") {
+  const sourceName = source === OFFICIAL.specialDays ? "MEB · EK-8" : "MEB · 2026–2027 çalışma takvimi";
+  return sample(id,"mebCalendar",title,"pending","normal",start,"Eğitim koordinatörü",
+    schoolDate ? "Okul uygulama günü ve hazırlık tarihi ön izleme örneğidir." : "",
+    "Okul planına alınacaksa uygulama gününü ve hazırlık tarihini belirle.",
+    {dateEnd:end,schoolDate,followup,source,sourceName,sourceStatus:"verified",example:Boolean(schoolDate)});
+}
+
+export const MEB_SEED = [
+  annual("MEB-TAK-01","Okul öncesi uyum eğitimi","2026-09-07","2026-09-11",OFFICIAL.national),
+  annual("MEB-TAK-09","Birinci dönemin başlangıcı","2026-09-14","2026-09-14",OFFICIAL.national),
+  annual("MEB-TAK-02","Birinci ara tatil","2026-11-16","2026-11-20",OFFICIAL.national),
+  annual("MEB-TAK-03","Tutum, Yatırım ve Türk Malları Haftası","2026-12-12","2026-12-18",OFFICIAL.specialDays,"2026-12-15","2026-12-11"),
+  annual("MEB-TAK-10","Birinci dönemin son günü","2027-01-22","2027-01-22",OFFICIAL.national),
+  annual("MEB-TAK-04","Yarıyıl tatili","2027-01-25","2027-02-05",OFFICIAL.national),
+  annual("MEB-TAK-05","İkinci dönemin başlangıcı","2027-02-08","2027-02-08",OFFICIAL.national),
+  annual("MEB-TAK-06","İkinci ara tatil","2027-03-08","2027-03-12",OFFICIAL.national),
+  annual("MEB-TAK-07","Orman Haftası","2027-03-21","2027-03-26",OFFICIAL.specialDays),
+  annual("MEB-TAK-08","Eğitim yılının son günü","2027-06-25","2027-06-25",OFFICIAL.national),
+  sample("MEB-IS-01","mebTasks","e-Okul kayıt bilgisi kontrolü","pending","high","2026-12-06","Okul müdürü",
+    "Örnek görev. Bu, MEB tarafından verilmiş bir son tarih değildir.",
+    "Yetkili hesapla e-Okul’da kontrol et ve sonucu Portal’a işle.",
+    {system:"eokul",deadline:"2026-12-09",example:true,source:OFFICIAL.eokul,sourceName:"e-Okul · resmî giriş",sourceStatus:"sample"}),
+  sample("MEB-IS-02","mebTasks","MEBBİS çalışma izni kontrolü","verify","high","2026-12-01","Personel sorumlusu",
+    "Örnek geciken görev. Kaynak, işlem ekranına yönlendirir.",
+    "MEBBİS’te çalışma iznini kontrol et ve işlem teyidini kaydet.",
+    {system:"mebbis",deadline:"2026-12-04",example:true,source:OFFICIAL.mebbis,sourceName:"MEBBİS · resmî giriş",sourceStatus:"sample"}),
+  sample("MEB-IS-03","mebTasks","e-Okul dönem sonu kontrolü","pending","normal","2026-12-06","Okul müdürü",
+    "İşlem kapsamı ve resmî süre okul için teyit edilecek.",
+    "İlçe MEM yazısının tarih ve sayısını kayda ekle.",
+    {system:"eokul",source:OFFICIAL.eokul,sourceName:"e-Okul · resmî giriş",sourceStatus:"unchecked"})
 ];

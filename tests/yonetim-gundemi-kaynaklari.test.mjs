@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { gundemGunNoktalari, gundemOzetSatiri, gundemTakvimKayitlari } from "../moduller/yonetim-gundemi.mjs?v=3";
+import { gundemGunNoktalari, gundemOzetSatiri, gundemTakvimKayitlari } from "../moduller/yonetim-gundemi.mjs?v=4";
 import { danismaRandevulariTakvimKayitlari, kitapKulubuTakvimKayitlari, okulRandevulariTakvimKayitlari, sonOkulDuyurusu, takvimVeKitapKayitlariniBirlestir } from "../moduller/yonetim-gundemi-kaynaklari.mjs";
 import { installedPwa, assertPrecachedImport } from "./helpers/portal-pwa.mjs";
 

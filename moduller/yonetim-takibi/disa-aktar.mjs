@@ -1,5 +1,5 @@
-import {STATUS, PRIORITY, MODULES, IMPACT} from "./veri.mjs?v=1";
-import {fmt, dateOf, scopeLabel, sourceLabels} from "./model.mjs?v=1";
+import {STATUS, PRIORITY, MODULES, IMPACT, MEB_SYSTEMS} from "./veri.mjs?v=2";
+import {fmt, dateOf, scopeLabel, sourceLabels, activeDeadline} from "./model.mjs?v=2";
 
 const sourceText = source => source?.startsWith("#") ? "Portal demo çalışma notu · " + source.slice(8) : (source || "");
 const csvValue = value => {
@@ -19,10 +19,14 @@ function download(blob, filename) {
   setTimeout(()=>URL.revokeObjectURL(href),30000);
 }
 
-const columns = ["Kimlik","Başlık","Modül","Çalışma alanı","Durum","Öncelik","Olay / belge tarihi","Saat (TSİ)","Yürürlük tarihi","Planlanan takip","Sorumlu","Son kontrol","Kaynak durumu","Kaynak adı","Kaynak bağlantısı","Ek kaynak adı","Ek kaynak bağlantısı","Not","Sonraki adım","Karar gerektiriyor","Operasyonel risk","Kayıt etkisi","Görevlendirme etkisi","Okul işleyişi etkisi","Mevcut","Hedef"];
+const columns = ["Kimlik","Başlık","Modül","Çalışma alanı","Durum","Öncelik","Olay / belge tarihi","Saat (TSİ)","Yürürlük tarihi","Planlanan takip","Sorumlu","Son kontrol","Kaynak durumu","Kaynak adı","Kaynak bağlantısı","Ek kaynak adı","Ek kaynak bağlantısı","Not","Sonraki adım","Karar gerektiriyor","Operasyonel risk","Kayıt etkisi","Görevlendirme etkisi","Okul işleyişi etkisi","Mevcut","Hedef","Resmî bitiş","Okul etkinliği","MEB sistemi","İşlem son tarihi","Son tarih durumu","Dayanak yazı","Doğrulayan","İşlem teyit tarihi"];
 
+function deadlineLabel(r) {
+  if (!r.deadline) return "";
+  return r.example?"Örnek":activeDeadline(r)?"Doğrulandı":"Teyit bekliyor";
+}
 function row(r) {
-  return [r.id,r.title,MODULES[r.module].title,scopeLabel(r),STATUS[r.status],PRIORITY[r.priority],r.date,r.time,r.effective,r.followup,r.owner,r.checked,sourceLabels[r.sourceStatus],r.sourceName,sourceText(r.source),r.extraSourceName,sourceText(r.extraSource),r.note,r.next,r.decision?"Evet":"Hayır",r.risk?"Evet":"Hayır",r.impact.registration,r.impact.staffing,r.impact.operations,r.current,r.target];
+  return [r.id,r.title,MODULES[r.module].title,scopeLabel(r),STATUS[r.status],PRIORITY[r.priority],r.date,r.time,r.effective,r.followup,r.owner,r.checked,sourceLabels[r.sourceStatus],r.sourceName,sourceText(r.source),r.extraSourceName,sourceText(r.extraSource),r.note,r.next,r.decision?"Evet":"Hayır",r.risk?"Evet":"Hayır",r.impact.registration,r.impact.staffing,r.impact.operations,r.current,r.target,r.dateEnd,r.schoolDate,MEB_SYSTEMS[r.system],r.deadline,deadlineLabel(r),r.sourceReference,r.verifier,r.completedOn];
 }
 export function exportCSV(records) {
   const lines = [columns,...records.map(row)].map(values=>values.map(csvValue).join(";"));
@@ -128,6 +132,11 @@ export function exportPDF(title, records, summary = null) {
     line("Sorumlu "+r.owner+"  ·  Son kontrol "+fmt(r.checked,{dateStyle:"medium"}),24);
     line("Kaynak  "+r.sourceName+"  ·  "+sourceLabels[r.sourceStatus],23);
     line(sourceText(r.source),21,"#386655");
+    if(r.dateEnd) line("Resmî bitiş  "+fmt(r.dateEnd),23);
+    if(r.schoolDate) line("Okul etkinliği  "+fmt(r.schoolDate),23);
+    if(r.system) line(MEB_SYSTEMS[r.system]+(r.deadline?" · Son tarih "+fmt(r.deadline)+" ("+deadlineLabel(r)+")":""),23);
+    if(r.sourceReference) line("Dayanak yazı  "+r.sourceReference,23);
+    if(r.verifier && r.completedOn) line("Doğrulayan  "+r.verifier+" · "+fmt(r.completedOn),23);
     if(r.extraSource) {line(r.extraSourceName,23);line(sourceText(r.extraSource),21,"#386655");}
     if(r.note) line("Not  "+r.note,24);
     line("Sonraki adım  "+r.next,24,"#315842","bold");

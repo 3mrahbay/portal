@@ -75,5 +75,5 @@ test("özetin modülü, stil dosyası ve PWA önbelleği aynı sürümü kullan�
   const pwa = await installedPwa();
   await assertPwaBootstrap(pwa);
   assertPrecachedImport(pwa, "index.html", "moduller/yonetim-gundemi.mjs");
-  assert.ok(pwa.precache.includes("./stil/yonetim-gundemi.css?v=3"));
+  assert.ok(pwa.precache.includes("./stil/yonetim-gundemi.css?v=4"));
 });

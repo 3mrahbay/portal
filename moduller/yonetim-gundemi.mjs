@@ -7,15 +7,18 @@ const turler = {
   etkinlik: "Etkinlik", toplanti: "Toplantı", randevu: "Randevu", gezi: "Gezi",
   duyuru: "Duyuru", tatil: "Tatil", kitapKulubu: "Kitap Kulübü",
   pdrRandevu: "PDR randevusu", ogretmenGorusmesi: "Öğretmen–veli görüşmesi",
-  yonetimGorusmesi: "Yönetim–veli görüşmesi", adayVeliGorusmesi: "Aday veli / Danışma"
+  yonetimGorusmesi: "Yönetim–veli görüşmesi", adayVeliGorusmesi: "Aday veli / Danışma",
+  mebEtkinligi: "MEB etkinliği", resmiSonTarih: "Resmî işlem son tarihi"
 };
 const renkTurleri = {
   etkinlik: "Okul etkinliği", kitapKulubu: "Kitap Kulübü", pdrRandevu: "PDR",
   ogretmenGorusmesi: "Öğretmen–veli", yonetimGorusmesi: "Yönetim–veli",
-  adayVeliGorusmesi: "Aday veli / Danışma", tatil: "Resmî tatil"
+  adayVeliGorusmesi: "Aday veli / Danışma", tatil: "Resmî tatil",
+  mebEtkinligi: "MEB etkinliği", resmiSonTarih: "Resmî işlem son tarihi"
 };
 const kaynaklar = {
-  kitapKulubu: "Kulüpte aç", randevuV3: "Randevuları aç", danismaRandevulari: "Aday randevularını aç"
+  kitapKulubu: "Kulüpte aç", randevuV3: "Randevuları aç", danismaRandevulari: "Aday randevularını aç",
+  resmiIsler: "Takip kaydını aç"
 };
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
 const SAAT = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -73,6 +76,7 @@ export function gundemTakvimKayitlari(kayitlar, baslangic, bitis) {
       baslangic: typeof k.baslangicSaat === "string" && SAAT.test(k.baslangicSaat) ? k.baslangicSaat : "",
       bitis: typeof k.bitisSaat === "string" && SAAT.test(k.bitisSaat) ? k.bitisSaat : "",
       kaynak: Object.hasOwn(kaynaklar, k.kaynak) ? k.kaynak : "",
+      kaynakId: typeof k.kaynakId === "string" ? k.kaynakId : "",
       durum: typeof k.durumEtiketi === "string" ? k.durumEtiketi : "",
       rol: typeof k.gorusecekRol === "string" ? k.gorusecekRol : "",
       etkinlikId: !k.sabit && typeof k.id === "string" ? k.id : ""
@@ -95,7 +99,7 @@ export function gundemGunNoktalari(kayitlar) {
     if (sayi) tekrarlar.push(renk);
     sayilar.set(renk, sayi + 1);
   }
-  const gorunen = [...sayilar.keys(), ...tekrarlar].slice(0, 7);
+  const gorunen = [...sayilar.keys(), ...tekrarlar].slice(0, Math.max(7, sayilar.size));
   const adlar = [...sayilar].map(([renk, sayi]) => sayi + " " + renkTurleri[renk]);
   return { gorunen, fazla: kayitlar.length - gorunen.length, aciklama: adlar.join(", ") };
 }
@@ -149,7 +153,7 @@ export function gundemKayitListesi(liste, { haftalik = false, kaynagiAc, etkinli
     metin.append(oge("strong", "", k.baslik));
     if (ayrinti) metin.append(oge("span", "", ayrinti));
     satir.append(metin);
-    if (k.kaynak && kaynagiAc) satir.append(dugme(kaynaklar[k.kaynak], () => kaynagiAc(k.kaynak), "yg-link"));
+    if (k.kaynak && kaynagiAc) satir.append(dugme(kaynaklar[k.kaynak], () => kaynagiAc(k.kaynak, k.kaynakId), "yg-link"));
     else if (k.etkinlikId && etkinligiAc) satir.append(dugme("Etkinliği aç", () => etkinligiAc(k.etkinlikId), "yg-link"));
     ul.append(satir);
   }

@@ -1,4 +1,4 @@
-import {SEED, SCENARIO, MODULES, SCOPES, PRIORITY, STATUS} from "./veri.mjs?v=1";
+import {SEED, MEB_SEED, MEB_SYSTEMS, SCENARIO, MODULES, SCOPES, PRIORITY, STATUS} from "./veri.mjs?v=2";
 
 const STORE = "portal-yonetim-demo-v1";
 export const fmt = (date, options = {day:"numeric", month:"short"}) =>
@@ -16,7 +16,11 @@ export const monthStep = (date, n) => {
   return day.toISOString().slice(0, 10);
 };
 export const fold = text => String(text).toLocaleLowerCase("tr-TR").replaceAll("ı","i").normalize("NFD").replace(/\p{Diacritic}/gu,"");
-export const dateOf = r => r.followup || r.date;
+export function activeDeadline(r) {
+  return r.module === "mebTasks" && validDay(r.deadline) &&
+    (r.example || (r.sourceReference?.trim() && r.sourceStatus === "verified" && externalSource(r.source,true))) ? r.deadline : "";
+}
+export const dateOf = r => activeDeadline(r) || r.followup || r.schoolDate || r.date;
 export const sourceLabels = {verified:"Kaynak doğrulandı", unchecked:"Kaynak kontrolü bekliyor", sample:"Sentetik kaynak"};
 
 const priorities = Object.keys(PRIORITY);
@@ -25,19 +29,22 @@ export const sortDay = (a,b) => a.date.localeCompare(b.date) || (a.time||"99:99"
 export const scopeLabel = r => SCOPES[r.scope] || MODULES[r.module].title;
 
 export function newStore() {
-  return {records:structuredClone(SEED).map(r=>({...r,followup:({ "MEB-01":"2026-12-08","MEB-02":"2026-12-11" })[r.id]||""})),
+  return {records:structuredClone([...SEED,...MEB_SEED]).map(r=>({...r,followup:({ "MEB-01":"2026-12-08","MEB-02":"2026-12-11" })[r.id]||r.followup||""})),
     versions:[{id:"seed", when:"2026-12-06T08:00:00+03:00", action:"Demo veri seti oluşturuldu", title:"Başlangıç sürümü", before:null, after:null}]};
 }
 export function readStore(uid) {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey(uid)));
-    if (saved && Array.isArray(saved.records) && Array.isArray(saved.versions)) return saved;
+    if (saved && Array.isArray(saved.records) && Array.isArray(saved.versions)) {
+      const ids = new Set(saved.records.map(r=>r.id));
+      return {...saved,records:[...saved.records,...structuredClone(MEB_SEED.filter(r=>!ids.has(r.id)))]};
+    }
   } catch { /* The in-memory demo still works. */ }
   return null;
 }
 export function matches(r, q) {
   const terms = fold(q.trim()).split(/\s+/);
-  const value = fold([r.id,r.title,r.owner,r.note,r.next,r.sourceName,r.source,r.extraSourceName,r.date,r.effective,r.checked,r.followup,scopeLabel(r),MODULES[r.module].title,STATUS[r.status],PRIORITY[r.priority],...Object.values(r.impact)].join(" "));
+  const value = fold([r.id,r.title,r.owner,r.note,r.next,r.sourceName,r.source,r.extraSourceName,r.date,r.effective,r.checked,r.followup,r.deadline,r.schoolDate,r.dateEnd,r.verifier,r.sourceReference,MEB_SYSTEMS[r.system],scopeLabel(r),MODULES[r.module].title,STATUS[r.status],PRIORITY[r.priority],...Object.values(r.impact)].join(" "));
   return terms.every(term=>value.includes(term));
 }
 export const isOpenDecision = r => r.decision && r.status !== "done";
@@ -47,7 +54,10 @@ export const needsVerification = r => r.status === "verify" || r.sourceStatus===
 export function weekReport(records, start) {
   const end = shift(start,6);
   const scheduled = records.filter(r=>dateOf(r)>=start && dateOf(r)<=end).sort(rank);
-  const open = records.filter(r=>r.status!=="done" && dateOf(r)<=end && (r.module!=="law" || r.followup || r.id==="MEB-04" || r.date>=start));
+  const open = records.filter(r=>r.status!=="done" && dateOf(r)<=end &&
+    (r.module!=="law" || r.followup || r.id==="MEB-04" || r.date>=start) &&
+    (r.module!=="mebCalendar" || r.schoolDate || r.followup) &&
+    (r.module!=="mebTasks" || activeDeadline(r) || r.followup));
   const decisions = open.filter(isOpenDecision).sort(rank);
   const risks = open.filter(isRisk).sort(rank);
   const top = open.filter(r=>r.next.trim()).sort(rank).slice(0,5);
@@ -89,19 +99,52 @@ export function externalSource(value, official = false) {
 }
 
 export function validDay(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T12:00:00Z");
   return Number.isFinite(date.valueOf()) && date.toISOString().slice(0,10) === value;
 }
 
 export function findRecords(records, filters) {
-  const { mode, module, status, priority, owner, scope, date, impact, q } = filters;
+  const { mode, module, status, priority, owner, scope, date, impact, system, year, q } = filters;
   return records.filter(r =>
     (!module || (module === "decisions" ? isOpenDecision(r) : r.module === module)) &&
     (mode !== "verify" || needsVerification(r)) &&
     (!status || r.status === status) && (!priority || r.priority === priority) &&
     (!owner || r.owner === owner) && (!scope || r.scope === scope) &&
-    (!date || r.date === date || r.effective === date || r.followup === date || (module === "law" && r.checked === date)) &&
+    (!system || r.system === system) &&
+    (!year || schoolYear(r.date) === year) &&
+    (!date || [r.date,r.effective,r.followup,r.schoolDate,r.deadline].includes(date) ||
+      (r.module === "mebCalendar" && r.date <= date && date <= r.dateEnd) ||
+      (module === "law" && r.checked === date)) &&
     (!impact || Boolean(r.impact[impact])) && matches(r, q || "")
   ).sort(rank);
+}
+
+export function schoolYear(date) {
+  const year = Number(date.slice(0,4)) - (date.slice(5,7) < "09" ? 1 : 0);
+  return String(year);
+}
+
+export function mebDeadlineSummary(records, today) {
+  const due = records.filter(r=>r.status!=="done" && activeDeadline(r))
+    .sort((a,b)=>a.deadline.localeCompare(b.deadline) || rank(a,b));
+  return {
+    overdue:due.filter(r=>r.deadline<today),
+    upcoming:due.filter(r=>r.deadline>=today && r.deadline<=shift(today,7))
+  };
+}
+
+export function yonetimMebTakvimKayitlari(uid) {
+  const {records} = readStore(uid) || newStore();
+  return records.flatMap(r=>{
+    const event = r.module === "mebCalendar" && r.sourceStatus === "verified";
+    const deadline = activeDeadline(r);
+    const tarih = event ? r.schoolDate : deadline;
+    if (!validDay(tarih)) return [];
+    const qualifier = r.example ? "Örnek · " : "";
+    const rol = event ? r.owner : [MEB_SYSTEMS[r.system],r.owner].filter(Boolean).join(" · ");
+    return [{baslik:qualifier+r.title,tarih,tumGun:!event||!r.time,baslangicSaat:event?r.time:"",
+      tip:event?"mebEtkinligi":"resmiSonTarih",kaynak:"resmiIsler",kaynakId:r.id,
+      durumEtiketi:STATUS[r.status],gorusecekRol:rol,sabit:true}];
+  });
 }
