@@ -1,3 +1,4 @@
+import {createClubNoticeStore} from "./club-notice-panel.mjs";
 import {createPrivateNotes} from './private-notes.mjs';
 import {createPollStore} from './polls-store.mjs';
 import { createInteractionsStore } from "./interactions-store.mjs";
@@ -94,6 +95,7 @@ export function createStore(fb, db, auth, callPoll) {
     ...createInteractionsStore(fb, db, auth),
     ...createPollStore(fb, db, auth, callPoll),
     privateNotes: createPrivateNotes(fb, db, auth),
+    clubNotices: createClubNoticeStore(fb, db, auth),
     identity,
     postById: (bookId, postId, next, error) => onSnapshot(
       doc(db, 'kitapKulubu', bookId, 'paylasimlar', postId),
