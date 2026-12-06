@@ -8079,18 +8079,26 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 /* PANELLER */
 .ozet-orta-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 33.333333%);
-  grid-template-areas: "gelir gelir hizli" "kayit personel takvim";
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  grid-template-areas: "gelir sag" "kartlar sag";
   gap: 16px;
   align-items: start;
 }
 .ozet-orta-grid > * { min-width: 0; }
 .ozet-gelir-panel { grid-area: gelir; }
-.ozet-orta-grid > .ozet-gunplan { grid-area: hizli; margin: 0; }
-.ozet-kayit-panel { grid-area: kayit; }
+.ozet-sag-yigin { grid-area: sag; display: grid; align-content: start; gap: 12px; }
+.ozet-sag-yigin > * { min-width: 0; }
+.ozet-sag-yigin > .ozet-gunplan { margin: 0; }
+.ozet-alt-kartlar {
+  grid-area: kartlar;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.ozet-alt-kartlar > * { min-width: 0; }
 .ozet-kayit-panel .ozet-panel-head { flex-wrap: wrap; gap: 6px; }
-.ozet-personel-panel { grid-area: personel; }
-.ozet-takvim-panel { grid-area: takvim; }
 .ozet-son-kayit-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .ozet-son-kayit-kart {
   display: grid; justify-items: start; align-content: start; gap: 5px; min-width: 0;
@@ -8111,10 +8119,12 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 @media (max-width: 1000px) {
   .ozet-orta-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "gelir" "hizli" "takvim" "kayit" "personel";
+    grid-template-rows: auto auto auto;
+    grid-template-areas: "gelir" "sag" "kartlar";
   }
 }
 @media (max-width: 640px) {
+  .ozet-alt-kartlar { grid-template-columns: minmax(0, 1fr); }
   .ozet-son-kayit-kart { gap: 4px; }
   .ozet-son-kayit-kart strong, .ozet-son-kayit-kart small { font-size: .7rem; }
 }
@@ -14398,7 +14408,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v273";
+window.PORTAL_SURUM = "v274";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -23625,6 +23635,7 @@ function yonetimHomeHTML(ad) {
           </div>
         </div>
 
+        <div class="ozet-sag-yigin">
           <div class="ozet-gunplan">
             <div id="ozetDevamKart" style="margin-bottom:12px;"></div>
             <div class="ozet-gunplan-baslik">${gundemGorunur ? "Bugünkü randevular" : `${bugunD.getDate()} ${ayNoIsim[bugunD.getMonth()]} · Gün Planı`}</div>
@@ -23679,7 +23690,9 @@ function yonetimHomeHTML(ad) {
             <div class="ozet-takvim-head"><span class="ozet-panel-baslik">${buAyIsim}</span></div>
             ${miniTakvimHTML}
           </section>`}
+        </div>
 
+        <div class="ozet-alt-kartlar">
           <section class="ozet-panel ozet-kayit-panel" aria-labelledby="ozetSonKayitBaslik">
             <div class="ozet-panel-head">
               <div><i data-lucide="user-plus" style="width:16px;height:16px;"></i><span id="ozetSonKayitBaslik" class="ozet-panel-baslik">Son Kayıt Olan Öğrenciler</span></div>
@@ -23688,20 +23701,21 @@ function yonetimHomeHTML(ad) {
             ${sonKayitlarHTML}
           </section>
 
-        <!-- Personel Durumu (anlık) -->
-        <div class="ozet-panel ozet-personel-panel">
-          <div class="ozet-panel-head">
-            <div><span style="font-size:16px; display:inline-flex;"><i data-lucide="users-round" style="width:16px;height:16px;"></i></span><span class="ozet-panel-baslik">Personel Durumu</span></div>
-            <span class="kpi-more">···</span>
+          <!-- Personel Durumu (anlık) -->
+          <div class="ozet-panel ozet-personel-panel">
+            <div class="ozet-panel-head">
+              <div><span style="font-size:16px; display:inline-flex;"><i data-lucide="users-round" style="width:16px;height:16px;"></i></span><span class="ozet-panel-baslik">Personel Durumu</span></div>
+              <span class="kpi-more">···</span>
+            </div>
+            <div class="ozet-ogr-durum" id="hbOgretmenSayac">
+              <div class="ozet-ogr-stat"><span class="v" style="color:#087252">—</span><span class="l">Çalışıyor</span></div>
+              <div class="ozet-ogr-stat"><span class="v" style="color:#95500a">—</span><span class="l">Molada</span></div>
+              <div class="ozet-ogr-stat"><span class="v">—</span><span class="l">Dışarıda</span></div>
+            </div>
+            <div class="personel-sure-anahtar" aria-label="Süre renkleri"><span class="calisma">Çalışma</span><span class="mola">Mola</span></div>
+            <div id="hbOgretmenListe" class="ozet-personel-liste" tabindex="0" aria-label="Bugünkü personel süreleri"><p class="yg-durum">Yükleniyor…</p></div>
+            <button type="button" class="kpi-mini-btn" onclick="modulSec('ozlukM'); ozlukSekme('durum')">Özlük ve Puantaj</button>
           </div>
-          <div class="ozet-ogr-durum" id="hbOgretmenSayac">
-            <div class="ozet-ogr-stat"><span class="v" style="color:#087252">—</span><span class="l">Çalışıyor</span></div>
-            <div class="ozet-ogr-stat"><span class="v" style="color:#95500a">—</span><span class="l">Molada</span></div>
-            <div class="ozet-ogr-stat"><span class="v">—</span><span class="l">Dışarıda</span></div>
-          </div>
-          <div class="personel-sure-anahtar" aria-label="Süre renkleri"><span class="calisma">Çalışma</span><span class="mola">Mola</span></div>
-          <div id="hbOgretmenListe" class="ozet-personel-liste" tabindex="0" aria-label="Bugünkü personel süreleri"><p class="yg-durum">Yükleniyor…</p></div>
-          <button type="button" class="kpi-mini-btn" onclick="modulSec('ozlukM'); ozlukSekme('durum')">Özlük ve Puantaj</button>
         </div>
       </div>
     </div>
@@ -50065,13 +50079,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=273");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=274");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v273";
+          const anahtar = "portalSwReload_v274";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();
