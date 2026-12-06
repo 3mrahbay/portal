@@ -5,7 +5,17 @@ const istanbulGunu = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanb
 const gunAdlari = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const turler = {
   etkinlik: "Etkinlik", toplanti: "Toplantı", randevu: "Randevu", gezi: "Gezi",
-  duyuru: "Duyuru", tatil: "Tatil", kitapKulubu: "Kitap Kulübü"
+  duyuru: "Duyuru", tatil: "Tatil", kitapKulubu: "Kitap Kulübü",
+  pdrRandevu: "PDR randevusu", ogretmenGorusmesi: "Öğretmen–veli görüşmesi",
+  yonetimGorusmesi: "Yönetim–veli görüşmesi", adayVeliGorusmesi: "Aday veli / Danışma"
+};
+const renkTurleri = {
+  etkinlik: "Okul etkinliği", kitapKulubu: "Kitap Kulübü", pdrRandevu: "PDR",
+  ogretmenGorusmesi: "Öğretmen–veli", yonetimGorusmesi: "Yönetim–veli",
+  adayVeliGorusmesi: "Aday veli / Danışma", tatil: "Resmî tatil"
+};
+const kaynaklar = {
+  kitapKulubu: "Kulüpte aç", randevuV3: "Randevuları aç", danismaRandevulari: "Aday randevularını aç"
 };
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
 const SAAT = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -53,7 +63,7 @@ export function gundemAralik(gun) {
 
 export function gundemTakvimKayitlari(kayitlar, baslangic, bitis) {
   return kayitlar
-    .filter(k => k && !k.arsiv && k.hedefTur !== "ogrenci" && typeof k.tarih === "string" &&
+    .filter(k => k && !k.arsiv && k.hedefTur !== "ogrenci" && k.hedefTip !== "ogrenci" && typeof k.tarih === "string" &&
       TARIH.test(k.tarih) && k.tarih >= baslangic && k.tarih <= bitis)
     .map(k => ({
       tarih: k.tarih,
@@ -61,11 +71,89 @@ export function gundemTakvimKayitlari(kayitlar, baslangic, bitis) {
       tip: turler[k.tip] && Object.hasOwn(turler, k.tip) ? k.tip : "etkinlik",
       tumGun: k.tumGun === true,
       baslangic: typeof k.baslangicSaat === "string" && SAAT.test(k.baslangicSaat) ? k.baslangicSaat : "",
-      bitis: typeof k.bitisSaat === "string" && SAAT.test(k.bitisSaat) ? k.bitisSaat : ""
+      bitis: typeof k.bitisSaat === "string" && SAAT.test(k.bitisSaat) ? k.bitisSaat : "",
+      kaynak: Object.hasOwn(kaynaklar, k.kaynak) ? k.kaynak : "",
+      durum: typeof k.durumEtiketi === "string" ? k.durumEtiketi : "",
+      rol: typeof k.gorusecekRol === "string" ? k.gorusecekRol : "",
+      etkinlikId: !k.sabit && typeof k.id === "string" ? k.id : ""
     }))
     .sort((a, b) => a.tarih.localeCompare(b.tarih) || Number(b.tumGun) - Number(a.tumGun) ||
       (a.baslangic || "99:99").localeCompare(b.baslangic || "99:99") ||
       a.baslik.localeCompare(b.baslik, "tr"));
+}
+
+function renkTuru(tip) {
+  return Object.hasOwn(renkTurleri, tip) ? tip : "etkinlik";
+}
+
+export function gundemGunNoktalari(kayitlar) {
+  const sayilar = new Map();
+  const tekrarlar = [];
+  for (const k of kayitlar) {
+    const renk = renkTuru(k.tip);
+    const sayi = sayilar.get(renk) || 0;
+    if (sayi) tekrarlar.push(renk);
+    sayilar.set(renk, sayi + 1);
+  }
+  const gorunen = [...sayilar.keys(), ...tekrarlar].slice(0, 7);
+  const adlar = [...sayilar].map(([renk, sayi]) => sayi + " " + renkTurleri[renk]);
+  return { gorunen, fazla: kayitlar.length - gorunen.length, aciklama: adlar.join(", ") };
+}
+
+export function gundemNoktaHTML(kayitlar) {
+  const { gorunen, fazla } = gundemGunNoktalari(kayitlar);
+  if (!gorunen.length) return "";
+  return '<span class="yg-noktalar" aria-hidden="true">' +
+    gorunen.map(tip => '<i class="yg-nokta" data-yg-tip="' + tip + '"></i>').join("") +
+    (fazla ? '<small>+' + fazla + '</small>' : "") + '</span>';
+}
+
+export function gundemRenkAnahtari(kayitlar) {
+  const anahtar = oge("div", "yg-renk-anahtari");
+  anahtar.setAttribute("aria-label", "Takvim renkleri");
+  const turler = new Set(kayitlar.map(k => renkTuru(k.tip)));
+  for (const [tip, ad] of Object.entries(renkTurleri)) {
+    if (!turler.has(tip)) continue;
+    const etiket = oge("span");
+    const nokta = oge("i", "yg-nokta");
+    nokta.dataset.ygTip = tip;
+    nokta.setAttribute("aria-hidden","true");
+    etiket.append(nokta, document.createTextNode(ad));
+    anahtar.append(etiket);
+  }
+  return anahtar;
+}
+
+export function gundemKayitListesi(liste, { haftalik = false, kaynagiAc, etkinligiAc } = {}) {
+  const ul = oge("ul", "yg-kayitlar");
+  let oncekiGun = "";
+  for (const k of liste) {
+    if (haftalik && k.tarih !== oncekiGun) {
+      const gun = oge("li", "yg-kayit-gun");
+      const time = oge("time", "", gunBicimi.format(tarihNesnesi(k.tarih)));
+      time.dateTime = k.tarih;
+      gun.append(time);
+      ul.append(gun);
+      oncekiGun = k.tarih;
+    }
+    const satir = oge("li", "yg-kayit");
+    const nokta = oge("i", "yg-nokta");
+    nokta.dataset.ygTip = renkTuru(k.tip);
+    nokta.setAttribute("aria-hidden", "true");
+    satir.append(nokta);
+    const saat = oge("span", "yg-kayit-tarih", saatYaz(k) || "Saat belirtilmedi");
+    satir.append(saat);
+    const metin = oge("div", "yg-kayit-metin");
+    const tur = k.kaynak === "danismaRandevulari" || k.baslik === turler[k.tip] ? "" : turler[k.tip];
+    const ayrinti = [tur, k.rol, k.durum].filter(Boolean).join(" · ");
+    metin.append(oge("strong", "", k.baslik));
+    if (ayrinti) metin.append(oge("span", "", ayrinti));
+    satir.append(metin);
+    if (k.kaynak && kaynagiAc) satir.append(dugme(kaynaklar[k.kaynak], () => kaynagiAc(k.kaynak), "yg-link"));
+    else if (k.etkinlikId && etkinligiAc) satir.append(dugme("Etkinliği aç", () => etkinligiAc(k.etkinlikId), "yg-link"));
+    ul.append(satir);
+  }
+  return ul;
 }
 
 function oge(etiket, sinif, metin) {
@@ -98,7 +186,7 @@ export function gundemOzetSatiri(liste, duyuru, seciliGun, bugun) {
   return siradaki ? [siradaki.tarih === seciliGun ? "" : "Sonraki kayıt", kisaGun.format(tarihNesnesi(siradaki.tarih)), saatYaz(siradaki), siradaki.baslik].filter(Boolean).join(" · ") : "";
 }
 
-export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc, kitapKulubunuAc }) {
+export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc, kaynagiAc }) {
   let seciliGun = gundemBugun();
   let gorunum = "gun";
   let tumunuGoster = false;
@@ -149,7 +237,8 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc
       veri = {
         kayitlar: gundemTakvimKayitlari(sonuc.kayitlar, aralik.baslangic, aralik.bitis),
         hataSayisi: sonuc.hataSayisi || 0,
-        kitapHatasi: Boolean(sonuc.kitapHatasi)
+        kitapHatasi: Boolean(sonuc.kitapHatasi),
+        randevuHatasi: Array.isArray(sonuc.randevuHatasi) ? sonuc.randevuHatasi : []
       };
     } catch {
       if (surum !== yukleme || !kok.isConnected) return;
@@ -166,13 +255,17 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc
     const bugun = gundemBugun();
     bugunEtiketi.textContent = gunBicimi.format(tarihNesnesi(bugun));
     const kayitlar = veri?.kayitlar || [];
-    const gunSayilari = new Map();
-    kayitlar.forEach(k => gunSayilari.set(k.tarih, (gunSayilari.get(k.tarih) || 0) + 1));
+    const gunKayitlari = new Map();
+    kayitlar.forEach(k => {
+      const ayniGun = gunKayitlari.get(k.tarih) || [];
+      ayniGun.push(k);
+      gunKayitlari.set(k.tarih, ayniGun);
+    });
     const haftalik = gorunum === "hafta";
     const liste = kayitlar.filter(k => haftalik ? k.tarih >= hafta && k.tarih <= haftaSonu : k.tarih === seciliGun);
     birSatir.textContent = yukleniyor ? "Yükleniyor…" :
       gundemOzetSatiri(kayitlar, sonDuyuru, seciliGun, bugun) ||
-      (veri?.hataSayisi || veri?.kitapHatasi ? "Takvim kontrolü gerekiyor" : "Bu görünümde kayıt yok");
+      (veri?.hataSayisi || veri?.kitapHatasi || veri?.randevuHatasi?.length ? "Takvim kontrolü gerekiyor" : "Bu görünümde kayıt yok");
 
     const bas = oge("div", "yg-liste-baslik");
     const modlar = oge("div", "yg-secim");
@@ -205,36 +298,20 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc
     const sonuc = oge("div", "yg-sonuc");
     sonuc.setAttribute("aria-busy", String(yukleniyor));
     if (yukleniyor) sonuc.append(oge("p", "yg-durum", "Takvim yükleniyor…"));
-    if (!yukleniyor && veri?.hataSayisi) {
-      sonuc.append(oge("p", "yg-durum yg-uyari", veri.hataSayisi === 1
-        ? "Bir takvim kaynağı yüklenemedi. Liste kısmi olabilir." : "Okul takvimi yüklenemedi."),
-      dugme("Yeniden dene", () => yukle(gundemAralik(seciliGun)), "yg-link"));
+    const hatalar = [];
+    if (veri?.hataSayisi) hatalar.push(veri.hataSayisi === 1 ? "Bir okul takvimi kaynağı yüklenemedi." : "Okul takvimi yüklenemedi.");
+    if (veri?.kitapHatasi) hatalar.push("Kitap Kulübü buluşmaları yüklenemedi.");
+    hatalar.push(...(veri?.randevuHatasi || []));
+    if (hatalar.length) {
+      sonuc.append(oge("p", "yg-durum yg-uyari", hatalar.join(" ")),
+        dugme("Yeniden dene", () => yukle(gundemAralik(seciliGun)), "yg-link"));
     }
-    if (veri?.kitapHatasi) {
-      sonuc.append(oge("p", "yg-durum yg-uyari", "Kitap Kulübü buluşmaları yüklenemedi."));
-      if (!veri.hataSayisi) sonuc.append(dugme("Yeniden dene", () => yukle(gundemAralik(seciliGun)), "yg-link"));
-    }
-    if (!yukleniyor && !veri?.hataSayisi && !veri?.kitapHatasi && !liste.length) {
+    if (!yukleniyor && !hatalar.length && !liste.length) {
       sonuc.append(oge("p", "yg-durum", haftalik ? "Bu hafta için takvim kaydı yok." : "Bu gün için takvim kaydı yok."));
     }
     if (liste.length) {
-      const ul = oge("ul", "yg-kayitlar");
-      for (const k of tumunuGoster ? liste : liste.slice(0, ILK_KAYIT_SAYISI)) {
-        const satir = oge("li", "yg-kayit");
-        const gun = tarihNesnesi(k.tarih);
-        const zaman = saatYaz(k);
-        satir.append(oge("time", "yg-kayit-tarih", kisaGun.format(gun)));
-        satir.firstChild.dateTime = k.tarih;
-        const metin = oge("div", "yg-kayit-metin");
-        metin.append(oge("strong", "", k.baslik), oge("span", "", [turler[k.tip], zaman].filter(Boolean).join(" · ")));
-        satir.append(metin);
-        if (k.tip === "kitapKulubu" && kitapKulubunuAc) {
-          satir.append(dugme("Kulüpte aç", kitapKulubunuAc, "yg-link"));
-        }
-        ul.append(satir);
-      }
-      sonuc.append(ul);
-      if (liste.length > ILK_KAYIT_SAYISI) {
+      sonuc.append(gundemKayitListesi(haftalik && !tumunuGoster ? liste.slice(0, ILK_KAYIT_SAYISI) : liste, { haftalik, kaynagiAc }));
+      if (haftalik && liste.length > ILK_KAYIT_SAYISI) {
         const ac = dugme(tumunuGoster ? "İlk 5 kaydı göster" : "Tüm " + liste.length + " kaydı göster", () => {
           tumunuGoster = !tumunuGoster;
           ciz();
@@ -258,9 +335,12 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc
     grid.setAttribute("aria-label", "Takvim günleri");
     gunAdlari.forEach(gun => grid.append(oge("span", "yg-hafta-gun", gun)));
     for (let gun = baslangic; gun <= bitis; gun = gundemGunKaydir(gun, 1)) {
-      const sayi = gunSayilari.get(gun);
-      const gunDugmesi = dugme(String(Number(gun.slice(8))), () => gez(gun, "gun", gun), "yg-gun",
-        gunBicimi.format(tarihNesnesi(gun)) + (sayi ? ", " + sayi + " kayıt" : ""));
+      const gunListesi = gunKayitlari.get(gun) || [];
+      const nokta = gundemGunNoktalari(gunListesi);
+      const gunDugmesi = dugme("", () => gez(gun, "gun", gun), "yg-gun",
+        gunBicimi.format(tarihNesnesi(gun)) + (gunListesi.length ? ", " + gunListesi.length + " kayıt · " + nokta.aciklama : ""));
+      gunDugmesi.append(oge("span", "yg-gun-numara", String(Number(gun.slice(8)))));
+      if (gunListesi.length) gunDugmesi.insertAdjacentHTML("beforeend", gundemNoktaHTML(gunListesi));
       gunDugmesi.dataset.ygOdak = gun;
       gunDugmesi.tabIndex = gun === seciliGun ? 0 : -1;
       gunDugmesi.addEventListener("keydown", olay => {
@@ -271,12 +351,12 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc
         gez(hedef, "gun", hedef);
       });
       gunDugmesi.classList.toggle("yg-baska-ay", gun.slice(0, 7) !== ilk.slice(0, 7));
-      gunDugmesi.classList.toggle("yg-dolu", Boolean(sayi));
+      gunDugmesi.classList.toggle("yg-dolu", Boolean(gunListesi.length));
       if (gun === bugun) gunDugmesi.setAttribute("aria-current", "date");
       gunDugmesi.setAttribute("aria-pressed", String(!haftalik && gun === seciliGun));
       grid.append(gunDugmesi);
     }
-    takvim.replaceChildren(ay, grid);
+    takvim.replaceChildren(ay, grid, gundemRenkAnahtari(kayitlar));
   }
 
   yukle(gundemAralik(seciliGun));

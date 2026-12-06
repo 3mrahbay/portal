@@ -64,6 +64,9 @@ test("Özet, Portal izinleri, yönetim çalışma alanı ve PWA bağlantıları 
   const html=await read("index.html");
   assert.match(html,/currentUser === kullanici && !!kullanici\?\.uid && yonetimGundemiGorebilirMi\(\)/);
   assert.match(html,/if \(!guncel\(\) \|\| !modulErisim\(key\)\) return;/);
+  assert.match(html, /data-modul="yonetimTakibi"/);
+  assert.match(html, /yonetimTakibi: YONETIM_ROLLERI/);
+  assert.match(html, /id="tab-yonetimTakibi"/);
   assert.match(html,/\$\{gundemGorunur \? `<section id="yonetimTakibiOzet"/);
   const pwa=await installedPwa();
   await assertPwaBootstrap(pwa);

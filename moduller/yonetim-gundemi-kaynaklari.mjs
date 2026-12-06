@@ -1,4 +1,4 @@
-import { gundemAralik, gundemBugun, gundemGunKaydir } from "./yonetim-gundemi.mjs?v=2";
+import { gundemAralik, gundemBugun, gundemGunKaydir } from "./yonetim-gundemi.mjs?v=3";
 
 export { gundemAralik, gundemGunKaydir };
 
@@ -59,4 +59,67 @@ export function sonOkulDuyurusu(duyurular) {
     return [{ baslik, zaman, tarih: gundemBugun(new Date(zaman)) }];
   });
   return liste.sort((a, b) => b.zaman - a.zaman)[0] || null;
+}
+
+const RANDEVU_TIPLERI = {
+  pdr: ["pdrRandevu", "PDR randevusu"],
+  ogretmen_veli: ["ogretmenGorusmesi", "Öğretmen–veli görüşmesi"],
+  idare: ["yonetimGorusmesi", "Yönetim–veli görüşmesi"]
+};
+const RANDEVU_DURUMLARI = {
+  talep: "Onay bekliyor", dolu: "Onaylandı", alternatif_teklif: "Veli yanıtı bekleniyor"
+};
+const DANISMA_DURUMLARI = {
+  bekliyor: "Bekliyor", onaylandi: "Onaylandı", geldi: "Geldi", gelmedi: "Gelmedi", kayit_oldu: "Kayıt oldu"
+};
+const DANISMA_ROLLERI = new Set(["Kurucu Müdür", "Müdür", "Koordinatör", "Danışma"]);
+const gunDeseni = /^\d{4}-\d{2}-\d{2}$/;
+const saatDeseni = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+function guvenliAn(value) {
+  if (typeof value !== "number" && (typeof value !== "string" || !/^\d+$/.test(value))) return null;
+  const ms = Number(value);
+  if (!Number.isSafeInteger(ms) || ms <= 0) return null;
+  const an = new Date(ms);
+  return Number.isFinite(an.getTime()) ? an : null;
+}
+
+export function okulRandevulariTakvimKayitlari(randevular) {
+  const kayitlar = [];
+  const gorulen = new Set();
+  for (const r of randevular) {
+    if (!r || r.arsiv || !Object.hasOwn(RANDEVU_TIPLERI, r.tip) ||
+        !Object.hasOwn(RANDEVU_DURUMLARI, r.durum) ||
+        typeof r.id !== "string" || !r.id || gorulen.has(r.id)) continue;
+    const teklif = r.durum === "alternatif_teklif";
+    const an = guvenliAn(teklif ? r.teklifBaslangicMillis : r.baslangicMillis);
+    if (!an) continue;
+    const [tip, baslik] = RANDEVU_TIPLERI[r.tip];
+    const minutes = Number(r.sureDakika);
+    const bitis = new Date(an.getTime() + (Number.isInteger(minutes) && minutes > 0 && minutes <= 240 ? minutes : 30) * 60_000);
+    if (!Number.isFinite(bitis.getTime())) continue;
+    gorulen.add(r.id);
+    kayitlar.push({
+      tip, baslik, tarih: gundemBugun(an), baslangicSaat: istanbulSaat.format(an),
+      bitisSaat: istanbulSaat.format(bitis), durumEtiketi: RANDEVU_DURUMLARI[r.durum],
+      kaynak: "randevuV3", sabit: true
+    });
+  }
+  return kayitlar;
+}
+
+export function danismaRandevulariTakvimKayitlari(randevular) {
+  return randevular.flatMap(r => {
+    if (!r || r.arsiv || !Object.hasOwn(DANISMA_DURUMLARI, r.durum) ||
+        typeof r.tarih !== "string" || !gunDeseni.test(r.tarih) ||
+        typeof r.saat !== "string" || !saatDeseni.test(r.saat)) return [];
+    const tarih = new Date(r.tarih + "T12:00:00Z");
+    if (!Number.isFinite(tarih.getTime()) || tarih.toISOString().slice(0, 10) !== r.tarih) return [];
+    const rol = DANISMA_ROLLERI.has(r.gorusecek) ? r.gorusecek : "";
+    return [{
+      tip: "adayVeliGorusmesi", baslik: "Aday veli görüşmesi", tarih: r.tarih,
+      baslangicSaat: r.saat, durumEtiketi: DANISMA_DURUMLARI[r.durum],
+      gorusecekRol: rol, kaynak: "danismaRandevulari", sabit: true
+    }];
+  });
 }
