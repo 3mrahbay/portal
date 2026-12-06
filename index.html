@@ -8079,14 +8079,14 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 /* PANELLER */
 .ozet-orta-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 33.333333%);
   grid-template-areas: "gelir gelir hizli" "kayit personel takvim";
   gap: 16px;
   align-items: start;
 }
 .ozet-orta-grid > * { min-width: 0; }
 .ozet-gelir-panel { grid-area: gelir; }
-.ozet-orta-grid > .ozet-gunplan { grid-area: hizli; margin: 0; align-self: stretch; }
+.ozet-orta-grid > .ozet-gunplan { grid-area: hizli; margin: 0; }
 .ozet-kayit-panel { grid-area: kayit; }
 .ozet-kayit-panel .ozet-panel-head { flex-wrap: wrap; gap: 6px; }
 .ozet-personel-panel { grid-area: personel; }
@@ -14398,7 +14398,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v272";
+window.PORTAL_SURUM = "v273";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -23663,7 +23663,9 @@ function yonetimHomeHTML(ad) {
               <button class="ozet-hizli-btn yonetim-only" onclick="adminGotoTab('ozluk'); setTimeout(() => ozlukSekme('qrayar'), 80)" title="Okul giriş çıkış QR kodunu indir veya yazdır">
                 <i data-lucide="qr-code"></i><span>Okul QR</span></button>
               <button class="ozet-hizli-btn yonetim-only" onclick="hizliIslem('galeriOnay')" title="Onay bekleyen fotoğraflar">
-                <i data-lucide="image-check"></i><span>Galeri Onay</span><em class="ozet-hb-rozet uyari" id="hbRozetGaleri"></em></button>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M12 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M3 17l4.5-4.5a2 2 0 0 1 3 0L13 15m2 3 2 2 4-4"></path><circle cx="15" cy="8" r="1.5"></circle>
+                </svg><span>Galeri Onay</span><em class="ozet-hb-rozet uyari" id="hbRozetGaleri"></em></button>
               <button class="ozet-hizli-btn" onclick="modulSec('profilim')" title="Özlük, puantaj, izin">
                 <i data-lucide="user-circle"></i><span>Profilim</span></button>
               <button class="ozet-hizli-btn" onclick="hizliIslem('tahsilat')" title="Geciken ödemeler">
@@ -50063,13 +50065,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=272");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=273");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v272";
+          const anahtar = "portalSwReload_v273";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();
