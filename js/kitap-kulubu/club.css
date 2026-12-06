@@ -479,3 +479,25 @@ body[data-surface="portal"] .kc-book-choice small {
 @media(max-width:360px){.kc-visual-menu{gap:7px;}.kc-menu-tile{padding:8px 3px;min-height:99px;}.kc-menu-title{font-size:12px;}}
 
 .kc-admin-visual-menu .kc-menu-tile[aria-pressed="true"] {border:2px solid #477650;background:#F0F5E9;}
+
+/* Selected book club panel: headings and colors, only one content group visible. */
+.kc-menu-tile[aria-pressed="true"]{border:2px solid #477650;box-shadow:0 0 0 2px #E5F0E2;}
+.kc-section-heading{margin:8px 0 16px;padding:17px 18px;border-radius:18px;border:1px solid #DDE5DC;scroll-margin-top:76px;}
+.kc-section-heading h2{margin:0 0 5px;font-size:21px;line-height:1.3;color:inherit;}
+.kc-section-heading p{margin:0;font-size:13px;line-height:1.5;color:inherit;}
+.kc-section-heading[data-tone="green"]{background:#E5F0E2;color:#294E3B;}
+.kc-section-heading[data-tone="yellow"]{background:#FFF0D5;color:#805C1E;}
+.kc-section-heading[data-tone="pink"]{background:#F9E4E7;color:#934A62;}
+.kc-section-heading[data-tone="purple"]{background:#EDE6F6;color:#684E8D;}
+.kc-section-heading[data-tone="blue"]{background:#E5EDF8;color:#365F96;}
+[data-club-section] [data-club-polls],[data-club-section] [data-club-notice-panel],[data-club-section] .kc-tabs,[data-club-section] [data-library],[data-club-section] [data-book],[data-club-section] [data-management],[data-club-section] [data-private-notes]{display:none!important;}
+[data-club-section="anketler"] [data-club-polls]:not([hidden]),[data-club-section="bildirimler"] [data-club-notice-panel]:not([hidden]),[data-club-section="notlar"] [data-private-notes]:not([hidden]),[data-club-section="yonetim"] [data-management]:not([hidden]){display:block!important;}
+[data-club-section="bulusmalar"] .kc-tabs,[data-club-section="kitaplik"] .kc-tabs,[data-club-section="sohbet"] .kc-tabs,[data-club-section="anilar"] .kc-tabs{display:flex!important;}
+[data-club-section="bulusmalar"] [data-library],[data-club-section="kitaplik"] [data-library],[data-club-section="sohbet"] [data-library],[data-club-section="anilar"] [data-library]{display:grid!important;}
+[data-club-section="bulusmalar"] [data-book]:not([hidden]),[data-club-section="kitaplik"] [data-book]:not([hidden]),[data-club-section="sohbet"] [data-book]:not([hidden]),[data-club-section="anilar"] [data-book]:not([hidden]){display:block!important;}
+[data-club-section="bulusmalar"] [data-book]>:not(.kc-event),[data-club-section="kitaplik"] [data-book]>:not(.kc-event){display:none!important;}
+[data-club-section="anilar"] [data-book]>.kc-event,[data-club-section="sohbet"] [data-book]>.kc-event{display:none!important;}
+[data-club-section="anilar"] [data-tab="active"],[data-club-section="sohbet"] [data-tab="archive"],[data-club-section="bulusmalar"] [data-tab="archive"]{display:none!important;}
+.kc-section-admin{display:flex;justify-content:flex-end;margin:8px 0;}
+.kc-section-admin:empty{display:none;}
+.kc-notice-state{padding:12px 0;}

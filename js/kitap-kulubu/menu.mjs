@@ -56,12 +56,12 @@ const ITEMS = [
   ]
 ];
 const READY = new Set(["sohbet","bulusmalar","kitaplik","anilar"]);
-export function clubMenuMarkup({polls=false, notificationsHref="", privateNotes=false}={}) {
+export function clubMenuMarkup({polls=false, notificationsHref="", privateNotes=false, notices=false}={}) {
   const safeNotice = notificationsHref === "duyurular.html" ? notificationsHref : "";
   return '<nav class="kc-visual-menu" aria-label="Kitap Kulübü menüsü">' + ITEMS.map(([key,title,tone,path])=>{
-    const enabled = READY.has(key) || (key==="notlar" && privateNotes) || (key==="anketler" && polls) || (key==="bildirimler" && safeNotice);
+    const enabled = READY.has(key) || (key==="notlar" && privateNotes) || (key==="anketler" && polls) || (key==="bildirimler" && (notices || safeNotice));
     const content = '<span class="kc-menu-icon kc-menu-'+tone+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg></span><span class="kc-menu-title">'+title+'</span>' + (enabled?'':'<span class="kc-menu-soon">Hazırlanıyor</span>');
-    return key==="bildirimler" && safeNotice
+    return key==="bildirimler" && safeNotice && !notices
       ? '<a class="kc-menu-tile" href="'+safeNotice+'">'+content+'</a>'
       : '<button type="button" class="kc-menu-tile" data-kc-menu="'+key+'"'+(enabled?'':' disabled')+'>'+content+'</button>';
   }).join('')+'</nav>';
@@ -78,4 +78,31 @@ export function openClubMenu(root,key) {
   if(!target)return false;
   target.scrollIntoView?.({block:"start",behavior:"auto"});
   return true;
+}
+
+const SECTION_INFO={
+ sohbet:["Sohbet Çemberi","Okuduklarımızı ve düşüncelerimizi paylaşalım.","green"],
+ notlar:["Kitap Notlarım","Kişisel notlarınız ve okuma yolculuğunuz.","yellow"],
+ bulusmalar:["Buluşmalar","Buluşmalarımızın zamanı, yeri ve içeriği.","pink"],
+ anketler:["Anketler","Sıradaki kitabımızı ve buluşma zamanımızı birlikte seçelim.","purple"],
+ kitaplik:["Kitaplığımız","Aktif ve geçmiş okumalarımız.","green"],
+ anilar:["Anılarımız","Geçmiş okumalarımızdan paylaşımlar ve fotoğraflar.","pink"],
+ bildirimler:["Bildirimler","Kitap kulübüne ait kişisel bildirimleriniz.","blue"],
+ yonetim:["Kulüp Yönetimi","Üyelikleri ve okumaları yönetin.","green"]
+};
+export function initialClubSection(params){
+ return params.get("poll")?"anketler":params.get("post")?"sohbet":params.get("book")?"kitaplik":"bulusmalar";
+}
+export function showClubSection(root,key,{scroll=false,selectTab=false}={}){
+ if(!Object.hasOwn(SECTION_INFO,key))return false;
+ if(selectTab&&["sohbet","bulusmalar","anilar"].includes(key)){
+  const tab=root.querySelector('[data-tab="'+(key==="anilar"?"archive":"active")+'"]');
+  if(tab&&tab.getAttribute("aria-pressed")!=="true")tab.click();
+ }
+ root.setAttribute("data-club-section",key);
+ const h=root.querySelector("[data-kc-section-heading]");
+ if(h){const [title,desc,tone]=SECTION_INFO[key];h.setAttribute("data-tone",tone);h.querySelector("h2").textContent=title;h.querySelector("p").textContent=desc;}
+ root.querySelectorAll("[data-kc-menu]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.kcMenu===key)));
+ if(scroll)h?.scrollIntoView?.({block:"start"});
+ return true;
 }
