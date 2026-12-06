@@ -74,8 +74,7 @@ test("Özet, Portal izinleri, yönetim çalışma alanı ve PWA bağlantıları 
   assert.match(html, /id="tab-yonetimTakibi"/);
   assert.match(html, /yonetimMebTakvimKayitlari\(kullanici.uid,\{ demo: false \}\)/);
   assert.match(html, /yonetimTakibiKur\(kok, \{\s*uid: kullanici.uid,\s*demo: false/);
-  assert.match(html, /yonetimTakibiOzet\(kok, \{\s*uid: kullanici.uid,\s*demo: false/);
-  assert.match(html,/\$\{gundemGorunur \? `<section id="yonetimTakibiOzet"/);
+  assert.doesNotMatch(html, /id="yonetimTakibiOzet"|yonetimTakibiOzet\(kok/);
   const pwa=await installedPwa();
   await assertPwaBootstrap(pwa);
   assertPrecachedImport(pwa,"index.html","moduller/yonetim-takibi/panel.mjs");
