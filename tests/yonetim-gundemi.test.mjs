@@ -82,8 +82,10 @@ test("özetin modülü, stil dosyası ve PWA önbelleği aynı sürümü kullan�
 test("Özet yerleşimi, öğrenci detayı ve seçilen tarihe hızlı ekleme ortak ekranları kullanır", async () => {
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
   const overview=html.slice(html.indexOf("function yonetimHomeHTML"),html.indexOf("function danismaHomeHTML"));
-  assert.match(overview,/ozet-sag-yigin[\s\S]*ozet-gunplan[\s\S]*id="yonetimGundemi"/);
-  assert.match(overview,/ozetSonKayitBaslik[\s\S]*ozet-alt-grid[\s\S]*id="yonetimTakibiOzet"[\s\S]*id="hbOgretmenListe"/);
+  assert.match(overview,/ozet-gunplan[\s\S]*id="yonetimGundemi" class="ozet-panel ozet-takvim-panel/);
+  assert.match(overview,/ozet-kayit-panel[\s\S]*ozetSonKayitBaslik[\s\S]*ozet-personel-panel[\s\S]*id="hbOgretmenListe"/);
+  assert.match(html,/grid-template-areas: "gelir gelir hizli" "kayit personel takvim"/);
+  assert.doesNotMatch(overview,/yonetimTakibiOzet/);
   assert.match(overview,/\.slice\(0, 5\);[\s\S]*ozetOgrenciAc\(this\.dataset\.ogrenciId\)/);
   assert.doesNotMatch(overview,/ozet-donut/);
   assert.match(html,/etkinlikEkle: gun => \{[\s\S]*?takvimEtkinlikModalAc\(null, gun\)/);
