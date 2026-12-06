@@ -9270,6 +9270,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 <!-- Arayüz düzeltmeleri: pencere başlıkları, logo, üst menü — stil/arayuz-duzeltmeleri.css -->
 <link rel="stylesheet" href="stil/arayuz-duzeltmeleri.css?v=5">
 <link rel="stylesheet" href="stil/yonetim-gundemi.css?v=1">
+<link rel="stylesheet" href="stil/yonetim-takibi.css?v=1">
 <link rel="stylesheet" href="js/kitap-kulubu.css?v=2">
 <script src="js/kitap-kulubu.js?v=1"></script>
 <style>
@@ -14356,7 +14357,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v264";
+window.PORTAL_SURUM = "v265";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -22411,6 +22412,45 @@ async function yonetimGundeminiYukle(kok) {
   }
 }
 
+let yonetimTakibiIlkGorunum = "";
+
+async function yonetimTakibiniYukle(kok, tamGorunum = false) {
+  const kullanici = currentUser;
+  const guncel = () => currentUser === kullanici && !!kullanici?.uid && yonetimGundemiGorebilirMi() &&
+    !!kok?.isConnected && adminHomeSekmesiAktifMi();
+  if (!guncel()) return;
+  try {
+    const m = await import("./moduller/yonetim-takibi/panel.mjs?v=1");
+    if (!guncel()) return;
+    if (tamGorunum) {
+      m.yonetimTakibiKur(kok, {
+        uid: kullanici.uid,
+        ilkGorunum: yonetimTakibiIlkGorunum,
+        geri: () => { if (guncel()) caAdminGo("home"); },
+        portalErisebilir: key => modulErisim(key),
+        portalAc: key => {
+          if (!guncel() || !modulErisim(key)) return;
+          caAdminEkran = "home";
+          if (key === "etkinlik") aktifEtkinlikAlt = "takvim";
+          modulSec(key);
+        }
+      });
+    } else {
+      m.yonetimTakibiOzet(kok, {
+        uid: kullanici.uid,
+        ac: ekran => {
+          if (!guncel()) return;
+          yonetimTakibiIlkGorunum = ekran;
+          caAdminGo("yonetimTakibi");
+        }
+      });
+    }
+  } catch (e) {
+    if (guncel()) kok.textContent = "Yönetim takibi yüklenemedi. Sayfayı yenileyip tekrar deneyebilirsiniz.";
+    console.warn("Yönetim takibi:", e);
+  }
+}
+
 function renderAdminHome() {
   const root = document.getElementById("adminHomeRoot");
   if (!root) return;
@@ -22428,6 +22468,15 @@ function renderAdminHome() {
   }
   const danismaMi = danismaRolMu();
   if (danismaMi) caAdminEkran = "home";
+  if (caAdminEkran === "yonetimTakibi") {
+    if (yonetimGundemiGorebilirMi()) {
+      root.innerHTML = '<section id="yonetimTakibiKok" class="yt-panel" aria-label="Yönetim takibi">Yönetim takibi yükleniyor…</section>';
+      if (typeof caTemaUygula === "function") caTemaUygula();
+      yonetimTakibiniYukle(root.querySelector("#yonetimTakibiKok"), true);
+      return;
+    }
+    caAdminEkran = "home";
+  }
   // Faz 1b: admin iç-navigasyon (eğitim takibi gerçek veri)
   if (caAdminEkran === "egitim") {
     root.innerHTML = `<div class="ca-page ca-stack"><div class="ca-draft-banner"><i data-lucide="book-open" style="width:14px;height:14px;vertical-align:-2px;"></i> Sınıf eğitim verileri yükleniyor…</div></div>`;
@@ -22454,6 +22503,10 @@ function renderAdminHome() {
     const gundemKoku = root.querySelector("#yonetimGundemi");
     if (gundemKoku && yonetimGundemiGorebilirMi()) {
       adminHomeGorevPlanla(() => yonetimGundeminiYukle(gundemKoku), 0, renderSurumu, "yönetim gündemi");
+    }
+    const takipKoku = root.querySelector("#yonetimTakibiOzet");
+    if (takipKoku && yonetimGundemiGorebilirMi()) {
+      adminHomeGorevPlanla(() => yonetimTakibiniYukle(takipKoku), 0, renderSurumu, "yönetim takibi");
     }
     adminHomeGorevleriSirala([
       ["doğum günleri", async () => { if (typeof dogumGunleriDoldur === "function") dogumGunleriDoldur(); }],
@@ -23502,7 +23555,10 @@ function yonetimHomeHTML(ad) {
         </div>
       </div>
 
-      ${gundemGorunur ? `<section id="yonetimGundemi" class="ozet-panel yg-panel" aria-label="Yönetim gündemi">
+      ${gundemGorunur ? `<section id="yonetimTakibiOzet" class="ozet-panel yt-strip" aria-label="Yönetim takibi özeti">
+        <p>Yönetim takibi yükleniyor…</p>
+      </section>
+      <section id="yonetimGundemi" class="ozet-panel yg-panel" aria-label="Yönetim gündemi">
         <p class="yg-durum">Yönetim gündemi yükleniyor…</p>
       </section>` : ""}
 
@@ -49850,13 +49906,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=264");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=265");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v264";
+          const anahtar = "portalSwReload_v265";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

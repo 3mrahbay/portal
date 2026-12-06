@@ -1,0 +1,107 @@
+import {SEED, SCENARIO, MODULES, SCOPES, PRIORITY, STATUS} from "./veri.mjs?v=1";
+
+const STORE = "portal-yonetim-demo-v1";
+export const fmt = (date, options = {day:"numeric", month:"short"}) =>
+  new Intl.DateTimeFormat("tr-TR", {...options, timeZone:"UTC"}).format(new Date(date.slice(0,10) + "T12:00:00Z"));
+export const localDay = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
+export const shift = (date, n) => {
+  const day = new Date(date + "T12:00:00Z");
+  day.setUTCDate(day.getUTCDate() + n);
+  return day.toISOString().slice(0, 10);
+};
+export const monday = date => shift(date,-((new Date(date+"T12:00:00Z").getUTCDay()+6)%7));
+export const monthStep = (date, n) => {
+  const day = new Date(date.slice(0,7)+"-01T12:00:00Z");
+  day.setUTCMonth(day.getUTCMonth()+n);
+  return day.toISOString().slice(0, 10);
+};
+export const fold = text => String(text).toLocaleLowerCase("tr-TR").replaceAll("ı","i").normalize("NFD").replace(/\p{Diacritic}/gu,"");
+export const dateOf = r => r.followup || r.date;
+export const sourceLabels = {verified:"Kaynak doğrulandı", unchecked:"Kaynak kontrolü bekliyor", sample:"Sentetik kaynak"};
+
+const priorities = Object.keys(PRIORITY);
+export const rank = (a,b) => priorities.indexOf(a.priority)-priorities.indexOf(b.priority) || dateOf(a).localeCompare(dateOf(b)) || a.title.localeCompare(b.title,"tr");
+export const sortDay = (a,b) => a.date.localeCompare(b.date) || (a.time||"99:99").localeCompare(b.time||"99:99") || rank(a,b);
+export const scopeLabel = r => SCOPES[r.scope] || MODULES[r.module].title;
+
+export function newStore() {
+  return {records:structuredClone(SEED).map(r=>({...r,followup:({ "MEB-01":"2026-12-08","MEB-02":"2026-12-11" })[r.id]||""})),
+    versions:[{id:"seed", when:"2026-12-06T08:00:00+03:00", action:"Demo veri seti oluşturuldu", title:"Başlangıç sürümü", before:null, after:null}]};
+}
+export function readStore(uid) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey(uid)));
+    if (saved && Array.isArray(saved.records) && Array.isArray(saved.versions)) return saved;
+  } catch { /* The in-memory demo still works. */ }
+  return null;
+}
+export function matches(r, q) {
+  const terms = fold(q.trim()).split(/\s+/);
+  const value = fold([r.id,r.title,r.owner,r.note,r.next,r.sourceName,r.source,r.extraSourceName,r.date,r.effective,r.checked,r.followup,scopeLabel(r),MODULES[r.module].title,STATUS[r.status],PRIORITY[r.priority],...Object.values(r.impact)].join(" "));
+  return terms.every(term=>value.includes(term));
+}
+export const isOpenDecision = r => r.decision && r.status !== "done";
+export const isRisk = r => r.risk && r.priority === "critical" && r.status !== "done";
+export const needsVerification = r => r.status === "verify" || r.sourceStatus==="unchecked";
+
+export function weekReport(records, start) {
+  const end = shift(start,6);
+  const scheduled = records.filter(r=>dateOf(r)>=start && dateOf(r)<=end).sort(rank);
+  const open = records.filter(r=>r.status!=="done" && dateOf(r)<=end && (r.module!=="law" || r.followup || r.id==="MEB-04" || r.date>=start));
+  const decisions = open.filter(isOpenDecision).sort(rank);
+  const risks = open.filter(isRisk).sort(rank);
+  const top = open.filter(r=>r.next.trim()).sort(rank).slice(0,5);
+  const overdue = open.filter(r=>dateOf(r)<start);
+  return {end,scheduled,decisions,risks,top,overdue,done:scheduled.filter(r=>r.status==="done").length};
+}
+export function defaultWeek() {
+  const next = shift(SCENARIO,1);
+  return monday(next);
+}
+
+function storageKey(uid) {
+  return STORE + ":" + encodeURIComponent(uid);
+}
+
+export function writeStore(uid, value) {
+  try {
+    localStorage.setItem(storageKey(uid), JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function saveRevision(db, record, before, action, id, when) {
+  const records = before ? db.records.map(r => r.id === record.id ? record : r) : [...db.records, record];
+  return { records, versions: [{ id, when, title: record.title, action, before, after: record }, ...db.versions] };
+}
+
+export function externalSource(value, official = false) {
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    if (official && !/(^|\.)gov\.tr$/.test(url.hostname)) return "";
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+export function validDay(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T12:00:00Z");
+  return Number.isFinite(date.valueOf()) && date.toISOString().slice(0,10) === value;
+}
+
+export function findRecords(records, filters) {
+  const { mode, module, status, priority, owner, scope, date, impact, q } = filters;
+  return records.filter(r =>
+    (!module || (module === "decisions" ? isOpenDecision(r) : r.module === module)) &&
+    (mode !== "verify" || needsVerification(r)) &&
+    (!status || r.status === status) && (!priority || r.priority === priority) &&
+    (!owner || r.owner === owner) && (!scope || r.scope === scope) &&
+    (!date || r.date === date || r.effective === date || r.followup === date || (module === "law" && r.checked === date)) &&
+    (!impact || Boolean(r.impact[impact])) && matches(r, q || "")
+  ).sort(rank);
+}
