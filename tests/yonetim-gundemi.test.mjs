@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { gundemAralik, gundemBugun, gundemTakvimKayitlari } from "../moduller/yonetim-gundemi.mjs";
+import { assertPrecachedImport, installedPwa, assertPwaBootstrap } from "./helpers/portal-pwa.mjs";
+
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+
+test("gündem İstanbul gününü ve Pazartesi–Pazar aralığını kullanır", () => {
+  assert.equal(gundemBugun(new Date("2026-12-06T21:00:00Z")), "2026-12-07");
+  assert.deepEqual(gundemAralik("2026-12-31"), {
+    ilk: "2026-12-01", hafta: "2026-12-28", haftaSonu: "2027-01-03",
+    baslangic: "2026-11-30", bitis: "2027-01-03"
+  });
+});
+
+test("takvim özeti arşivi, öğrenci hedefli ve görünüm dışı kayıtları dışarıda bırakır", () => {
+  const kayit = (baslik, ek = {}) => ({ baslik, tarih: "2026-12-16", ...ek });
+  const liste = gundemTakvimKayitlari([
+    kayit("Toplantı", { baslangicSaat: "09:00", bitisSaat: "10:00", tip: "toplanti" }),
+    kayit("Örnek tatil", { tip: "tatil", tumGun: true }),
+    kayit("Kişiye özel", { hedefTur: "ogrenci" }),
+    kayit("Arşiv", { arsiv: true }),
+    kayit("Ocak", { tarih: "2027-01-10" }),
+    kayit("Sınıf etkinliği", { hedefTur: "sinif", baslangicSaat: "14:00", hedefOgrenciAd: "Sentetik veri" })
+  ], "2026-11-30", "2027-01-03");
+  assert.deepEqual(liste.map(k => k.baslik), ["Örnek tatil", "Toplantı", "Sınıf etkinliği"]);
+  assert.equal(liste[1].bitis, "10:00");
+  assert.equal(liste[2].hedefOgrenciAd, undefined);
+});
+
+test("iki takvim kaynağı birleştirilir, eksik kaynak durumu korunur ve gizli kayıt ortak etkinliği elemez", async () => {
+  const tanim = html.match(/async function takvimKaynaklariniOku[\s\S]*?(?=\nasync function takvimEtkinlikleriYukle)/)[0];
+  const dokuman = (id, v = {}) => ({ id, data: () => ({ baslik: "Atölye", tarih: "2026-12-16", ...v }) });
+  const veri = {
+    etkinlikler: [dokuman("ozel", { hedefTur: "ogrenci" }), dokuman("ortak", { hedefTur: "tumOkul" })],
+    takvim: [dokuman("ayni", { hedefTur: "tumOkul" }), dokuman("sinif", { hedefTur: "sinif", hedefDeger: "Örnek sınıf" })]
+  };
+  const aralik = { baslangic: "2026-11-30", bitis: "2027-01-03" };
+  const sorgular = [];
+  const oku = new Function("collection", "db", "getDocs", "query", "where", "console",
+    tanim + "\nreturn takvimKaynaklariniOku;")(
+    (_, ad) => ad, {}, async ad => {
+      if (!veri[ad]) throw new Error("Sentetik kaynak hatası");
+      return veri[ad];
+    }, (ad, ...kosullar) => { sorgular.push(kosullar); return ad; }, (...kosul) => kosul, { warn() {} }
+  );
+  const sonuc = await oku(aralik);
+  assert.deepEqual(sonuc.liste.map(k => k.id), ["ortak", "sinif"]);
+  assert.equal(sonuc.hataSayisi, 0);
+  assert.deepEqual(sorgular, [
+    [["tarih", ">=", aralik.baslangic], ["tarih", "<=", aralik.bitis]],
+    [["tarih", ">=", aralik.baslangic], ["tarih", "<=", aralik.bitis]]
+  ]);
+  delete veri.takvim;
+  assert.deepEqual((await oku(aralik)).liste.map(k => k.id), ["ortak"]);
+  assert.equal((await oku(aralik)).hataSayisi, 1);
+});
+
+test("Özet gündemi yalnız yönetim ve mevcut takvim yetkisiyle açılır", () => {
+  const fonksiyon = html.match(/function yonetimGundemiGorebilirMi\(\) \{[\s\S]*?\n\}/)[0];
+  const erisim = (kullanici, admin, rol, izin) => new Function(
+    "currentUser", "isAdmin", "YONETIM_ROLLERI", "aktifKullaniciRol", "sekmeyeErisim",
+    fonksiyon + "\nreturn yonetimGundemiGorebilirMi();"
+  )(kullanici, admin, ["kurucu_mudur", "mudur"], rol, sekme => izin && sekme === "etkinlik");
+  assert.equal(erisim({}, false, "mudur", true), true);
+  assert.equal(erisim({}, true, null, true), true);
+  assert.equal(erisim({}, false, "ogretmen", true), false);
+  assert.equal(erisim({}, false, "mudur", false), false);
+  assert.equal(erisim(null, true, null, true), false);
+  assert.match(html, /adminHomeGorevPlanla\(\(\) => yonetimGundeminiYukle\(gundemKoku\)/);
+});
+
+test("özetin modülü, stil dosyası ve PWA önbelleği aynı sürümü kullanır", async () => {
+  const pwa = await installedPwa();
+  await assertPwaBootstrap(pwa);
+  assertPrecachedImport(pwa, "index.html", "moduller/yonetim-gundemi.mjs");
+  assert.ok(pwa.precache.includes("./stil/yonetim-gundemi.css?v=4"));
+});

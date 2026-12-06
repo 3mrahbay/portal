@@ -10,10 +10,18 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v263-kitap-kulubu-kompakt";
+const CACHE_VERSION = "v269-yonetim-canli";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
+  "./stil/yonetim-takibi.css?v=2",
+  "./moduller/yonetim-takibi/panel.mjs?v=3",
+  "./moduller/yonetim-takibi/model.mjs?v=3",
+  "./moduller/yonetim-takibi/veri.mjs?v=2",
+  "./moduller/yonetim-takibi/disa-aktar.mjs?v=3",
+  "./moduller/yonetim-gundemi.mjs?v=4",
+  "./moduller/yonetim-gundemi-kaynaklari.mjs?v=3",
+  "./stil/yonetim-gundemi.css?v=4",
   "./js/veli-arsiv-erisim.mjs",
   "./js/kitap-kulubu/notices.mjs",
   "./js/kitap-kulubu/polls-store.mjs",
@@ -110,7 +118,7 @@ const PRECACHE = [
   "./randevu-talepleri-callable.html",
   "./randevu-ayarlar.html",
   "./moduller/randevu-kayit-esitleme.js?v=2",
-  "./moduller/eksik-dersler.js?v=v257",
+  "./moduller/eksik-dersler.js?v=v269",
   "./js/eksik-dersler.mjs?v=2",
   "./js/zeky-randevu-cutover-config.js",
   "./js/zeky-randevu-cutover-runtime.js",
@@ -183,7 +191,7 @@ self.addEventListener("fetch", (event) => {
   // CDN photos, attachments and remote API responses can contain private data.
   // Cache only this app's shell/code; authentication does not clear Cache Storage.
   if (url.origin !== self.location.origin) return;
-  const isShellAsset = /\.(?:html|js|css|woff2?|ttf)$/.test(url.pathname) ||
+  const isShellAsset = /\.(?:html|m?js|css|woff2?|ttf)$/.test(url.pathname) ||
     /\/(?:okul_logo\.png|logo-daire\.png|manifest\.json)$/.test(url.pathname);
   if (req.mode !== 'navigate' && !isShellAsset) return;
 
