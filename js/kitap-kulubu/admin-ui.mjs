@@ -35,7 +35,13 @@ export async function mountManagement(root, store) {
     <div class="kc-admin-toolbar"><a href="kitap-kulubu.html">← Kulüp alanı</a><button data-refresh>Verileri yenile</button></div>
     <p role="alert" data-error class="kc-error"></p><p role="status" data-status></p>
     <div data-summary class="kc-summary"></div><p class="kc-muted">Toplam paylaşım, kaldırılmamış paylaşımlardır. Sayılar son yenilemede okunan kayıtlara aittir.</p>
-    <nav class="kc-tabs kc-admin-tabs" aria-label="Kulüp yönetimi">${[['requests','Katılım Talepleri'],['members','Üyeler'],['posts','Paylaşımlar'],['books','Kitaplar & Buluşmalar'],...(store.polls?[["polls","Oylamalar"]]:[])].map(([id,label]) => `<button data-section="${id}" aria-pressed="${id === tab}">${label}</button>`).join('')}</nav>
+    <nav class="kc-visual-menu kc-admin-visual-menu" aria-label="Kulüp yönetimi">${[
+      ['requests','Katılım Talepleri','yellow','M4 4h16v16H4z M8 12l3 3 5-6'],
+      ['members','Üye Yönetimi','blue','M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M2 21v-3a7 7 0 0 1 14 0v3 M17 4a4 4 0 0 1 0 8 M18 15a5 5 0 0 1 4 5'],
+      ['posts','Paylaşım Yönetimi','pink','M4 5h16v12H9l-5 4z'],
+      ['books','Kitaplar ve Buluşmalar','green','M4 4h5v16H4z M9 4h5v16H9z M15 5l4-1 4 15-4 1z'],
+      ...(store.polls?[['polls','Oylamalar','purple','M4 20V10h3v10 M10 20V4h3v16 M16 20v-7h3v7 M3 21h18']]:[])
+    ].map(([id,label,tone,path]) => `<button type="button" class="kc-menu-tile" data-section="${id}" aria-pressed="${id === tab}"><span class="kc-menu-icon kc-menu-${tone}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg></span><span class="kc-menu-title">${label}</span></button>`).join('')}</nav>
     <section data-content></section><section data-poll-panel hidden></section>`;
   if(store.polls){pollPanel=mountPolls(root.querySelector('[data-poll-panel]'),store,{manage:true});pollPanel.setEnabled(true);}
   const content = () => root.querySelector('[data-content]');
