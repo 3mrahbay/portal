@@ -19,6 +19,7 @@
 import { izinMetrikleri, izinTurKodu, izinDurumKodu, IZIN_TURLERI, izinSureOzeti } from "../js/personel-izin-core.js?v=2";
 
 import { gunuHesapla, dakikaYaz, okulGunu } from "../js/personel-puantaj-core.js?v=1";
+import { bordroNet, bordroPara, bordroKalemleri } from "./personel-bordro.js?v=1";
 export { gunuHesapla };
 
 const P = () => window.PortalAPI;
@@ -435,6 +436,11 @@ function detayCiz() {
     detayKapat();
     window.ozlukSekme?.("duzeltme");
   });
+  cek.querySelector("[data-po-bordroya]")?.addEventListener("click", () => {
+    window._ozlukBordroAy = seciliAyKodu();
+    detayKapat();
+    window.ozlukSekme?.("bordro");
+  });
   cek.querySelector("[data-po-akisi-oynat]")?.addEventListener("click", () => {
     dty.akisCanlandir = true;
     detayCiz();
@@ -777,6 +783,10 @@ function izinHtml(p, izinler) {
 }
 
 // ── Hak ediş ──
+function seciliAyKodu() {
+  return gunKodu(dty.ay).slice(0, 7);
+}
+
 function hakedisHtml(p, gunler, izinler) {
   const ay = dty.ay;
   const liste = ayGunleri(ay), bugunKod = okulGunu();
@@ -792,9 +802,9 @@ function hakedisHtml(p, gunler, izinler) {
     else if (s.tur === "izin" && s.onayli) { if (s.gor.rapor) rapor++; else if (s.gor.ucretli) ucretli++; else ucretsiz++; }
     else if (s.tur === "kayityok") kayityok++;
   }
-  const donem = `${ay.getFullYear()}-${String(ay.getMonth() + 1).padStart(2, "0")}`;
-  const bordro = dty.bordro.find(b => String(b.donem || b.ay || "").startsWith(donem));
-  const para = (n) => Number(n) ? Number(n).toLocaleString("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }) : "—";
+  const donem = seciliAyKodu();
+  const bordrolar = dty.bordro.filter(b => String(b.donem || b.ay || "").startsWith(donem));
+  const bordro = bordrolar.length === 1 ? bordrolar[0] : null;
   const satir = (ad, deger, renk, ik) => `<div class="po-hd-satir"><span>${ik ? ikon(ik, 15) : ""}<i class="po-l" style="background:${renk}"></i>${ad}</span><strong>${deger}</strong></div>`;
   return `<section class="po-bolum">
       <div class="po-bolum-bas"><h4>${AYLAR[ay.getMonth()]} ${ay.getFullYear()} gün dökümü</h4>
@@ -815,12 +825,12 @@ function hakedisHtml(p, gunler, izinler) {
       <p class="po-dipnot">Sağlık raporu ve ücretsiz izin günleri bordroda ayrıca değerlendirilir. Resmî tatiller bu dökümde ayrıca işaretlenmez.</p>
     </section>
     <section class="po-bolum">
-      <div class="po-bolum-bas"><h4>Bordro</h4></div>
+      <div class="po-bolum-bas"><h4>Bordro</h4><button type="button" class="po-temizle" data-po-bordroya>Bordro ekranını aç ${ikon("arrow-right", 15)}</button></div>
       ${bordro ? `<div class="po-hd">
-          ${satir("Net ödeme", para(bordro.netMaas), CALISMA, "banknote")}
-          ${bordro.brutMaas ? satir("Brüt", para(bordro.brutMaas), "#94A3B8", "receipt") : ""}
+          ${satir("Dönemin kayıtlı neti", bordroPara(bordroNet(bordro)), CALISMA, "banknote")}
+          ${bordroKalemleri(bordro).map(([etiket, deger]) => satir(etiket, bordroPara(deger), "#94A3B8", "receipt")).join("")}
           ${satir("Durum", bordro.durum === "odendi" || bordro.odendi ? "Ödendi" : "Ödeme bekliyor", bordro.durum === "odendi" || bordro.odendi ? "#15803D" : "#D97706", "badge-check")}
-        </div>` : `<div class="po-bos po-bos-kucuk">${AYLAR[ay.getMonth()]} için bordro kaydı yok ya da görme yetkiniz yok.</div>`}
+        </div>` : `<div class="po-bos po-bos-kucuk">${bordrolar.length > 1 ? "Bu dönem için birden fazla bordro kaydı bulundu." : `${AYLAR[ay.getMonth()]} için bordro kaydı yok ya da görme yetkiniz yok.`}</div>`}
     </section>`;
 }
 
