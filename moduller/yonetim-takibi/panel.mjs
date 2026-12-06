@@ -1,6 +1,6 @@
 import { MODULES, STATUS, PRIORITY, OFFICIAL, IMPACT, SCOPES, MEB_SYSTEMS, OFFICIAL_MODULES } from "./veri.mjs?v=2";
 import { fmt, dateOf, scopeLabel, sourceLabels, weekReport, defaultWeek, localDay, shift, monday, readStore, newStore,
-  writeStore, saveRevision, externalSource, validDay, findRecords, needsVerification, activeDeadline, mebDeadlineSummary, schoolYear } from "./model.mjs?v=2";
+  writeStore, saveRevision, externalSource, validDay, findRecords, needsVerification, activeDeadline, mebDeadlineSummary, schoolYear } from "./model.mjs?v=3";
 
 const modules = Object.fromEntries(Object.entries(MODULES).map(([id, m]) => [id, m.title]));
 const screens = { summary:"Haftalık özet", official:"Mevzuat ve Resmî İşler", records:"Kayıtlar", board:"Görev panosu", verify:"Doğrulama", history:"Sürüm geçmişi" };
@@ -15,15 +15,15 @@ const tag = (value, set) => '<span class="yt-tag '+h(value)+'">'+h(set[value])+'
 const pretty = date => date && validDay(date) ? fmt(date,{ dateStyle:"medium" }) : "—";
 const anchor = (link,label) => '<a class="yt-link" href="'+h(link)+'" target="_blank" rel="noopener noreferrer">'+h(label)+'</a>';
 
-export function yonetimTakibiOzet(kok, { uid, ac }) {
-  const records = (readStore(uid) || newStore()).records;
-  const { decisions, risks, top } = weekReport(records, defaultWeek());
+export function yonetimTakibiOzet(kok, { uid, ac, demo = true }) {
+  const records = (readStore(uid,{demo}) || newStore({demo})).records;
+  const { decisions, risks, top } = weekReport(records, defaultWeek({demo}));
   const { overdue, upcoming } = mebDeadlineSummary(records,localDay());
   const official = [
     overdue.length ? button(overdue.length+" geciken resmî iş","open","official/overdue","yt-chip") : "",
     upcoming.length ? button(upcoming.length+" yaklaşan son tarih","open","official/upcoming","yt-chip") : ""
   ].join("");
-  kok.innerHTML = '<div><h2>Yönetim takibi</h2><p>Demo haftasının kayıtları</p></div><div class="yt-strip-items">'+
+  kok.innerHTML = '<div><h2>Yönetim takibi</h2><p>'+(demo?"Demo haftasının kayıtları":"Bu haftanın kayıtları")+'</p></div><div class="yt-strip-items">'+
     button(decisions.length+" bekleyen karar","open","decisions","yt-chip")+button(risks.length+" kritik risk","open","risks","yt-chip")+
     button(top.length+" öncelikli adım","open","summary","yt-chip")+official+button("Yönetim takibini aç","open","summary","yt-primary")+'</div>';
   kok.addEventListener("click", e => {
@@ -32,8 +32,9 @@ export function yonetimTakibiOzet(kok, { uid, ac }) {
   });
 }
 
-export function yonetimTakibiKur(kok, { uid, geri, portalAc, portalErisebilir, ilkGorunum }) {
-  let db = readStore(uid) || newStore();
+export function yonetimTakibiKur(kok, { uid, geri, portalAc, portalErisebilir, ilkGorunum, demo = true }) {
+  const options = {demo};
+  let db = readStore(uid,options) || newStore(options);
   const [initial, detail] = String(ilkGorunum || "").split("/");
   const initialRecord = initial === "record" ? db.records.find(r=>r.id===detail) : null;
   const officialMode = initial === "official" || OFFICIAL_MODULES.includes(initialRecord?.module);
@@ -41,7 +42,7 @@ export function yonetimTakibiKur(kok, { uid, geri, portalAc, portalErisebilir, i
   let filters = initial==="decisions"?{module:"decisions"}:initial==="risks"?{module:"operations",risk:true}:
     officialMode?{module:initialRecord?.module || (detail ? "mebTasks" : "law"),deadlineMode:!initialRecord && ["overdue","upcoming"].includes(detail)?detail:""}:{};
   const initialYear = () => schoolYear(localDay());
-  let week = defaultWeek();
+  let week = defaultWeek(options);
   let editing = null;
   let storageReady = true;
   let dialogOrigin;
@@ -55,7 +56,7 @@ export function yonetimTakibiKur(kok, { uid, geri, portalAc, portalErisebilir, i
   kok.replaceChildren(body, status, popup);
 
   function say(text) { status.textContent = text; }
-  function refresh() { if (storageReady) db = readStore(uid) || db; }
+  function refresh() { if (storageReady) db = readStore(uid,options) || db; }
   function result() {
     let records = findRecords(db.records,{...filters,mode});
     if (filters.deadlineMode) records = mebDeadlineSummary(records,localDay())[filters.deadlineMode];
@@ -171,7 +172,7 @@ export function yonetimTakibiKur(kok, { uid, geri, portalAc, portalErisebilir, i
   }
   function render() {
     body.innerHTML='<header class="yt-head yt-page-head"><div>'+button("Özete dön","back")+'<h1 tabindex="-1">Yönetim takibi</h1>'+
-      '<p>Sentetik okul kayıtları · Düzenlemeler bu tarayıcıda saklanır.</p></div><div class="yt-toolbar">'+
+      '<p>'+(demo?"Sentetik okul kayıtları · ":"")+'Düzenlemeler bu tarayıcıda saklanır.</p></div><div class="yt-toolbar">'+
       (mode==="history"?"":button("CSV","csv")+button("PDF","pdf"))+
       button(mode==="official" && filters.module==="law"?"Tarama bulgusu ekle":"Yeni kayıt","new","","yt-primary")+'</div></header>'+
       '<nav class="yt-nav" aria-label="Yönetim takibi görünümleri">'+Object.entries(screens).map(([key,label])=>
@@ -184,7 +185,7 @@ export function yonetimTakibiKur(kok, { uid, geri, portalAc, portalErisebilir, i
     const links=[[r.source,r.sourceName],[r.extraSource,r.extraSourceName]].filter(([link])=>externalSource(link,OFFICIAL_MODULES.includes(r.module)));
     return '<p>'+h(sourceLabels[r.sourceStatus])+'</p>'+
       (links.length?links.map(([link,label])=>anchor(externalSource(link,OFFICIAL_MODULES.includes(r.module)),label||"Kaynağı aç")).join(" "):
-      '<a class="yt-link" href="#yt-kaynak-notu" data-yt="source-note">Demo çalışma notu</a>');
+      (demo?'<a class="yt-link" href="#yt-kaynak-notu" data-yt="source-note">Demo çalışma notu</a>':""));
   }
   function details(r) {
     const fields=[
@@ -264,7 +265,7 @@ export function yonetimTakibiKur(kok, { uid, geri, portalAc, portalErisebilir, i
       return false;
     }
     db=saveRevision(db,r,before,action,crypto.randomUUID(),new Date().toISOString());
-    storageReady=writeStore(uid,db);
+    storageReady=writeStore(uid,db,options);
     say(storageReady?action:"Kayıt bu oturum için güncellendi. Tarayıcı depolaması kullanılamıyor.");
     render();
     return true;
@@ -311,9 +312,9 @@ export function yonetimTakibiKur(kok, { uid, geri, portalAc, portalErisebilir, i
     const existingLinks=source===previousSource && extraSource===externalSource(editing?.extraSource,official);
     const r={...editing,id,module,scope:v("scope"),title:v("title"),owner:v("owner"),status:v("status"),priority:v("priority"),
       date:v("date"),time:v("time"),effective:v("effective"),followup:v("followup"),checked:v("checked"),note:v("note"),next:v("next"),
-      source:source||"#kaynak/"+id,sourceName:source?(v("sourceName")||"Kaynak bağlantısı"):"Demo çalışma notu",
+      source:source||(demo?"#kaynak/"+id:""),sourceName:source?(v("sourceName")||"Kaynak bağlantısı"):demo?"Demo çalışma notu":"",
       extraSource,extraSourceName:extraSource?(v("extraSourceName")||"Ek kaynak"):"",
-      sourceStatus:existingLinks&&editing&&(!task || (v("deadline")===(editing.deadline||"") && v("sourceReference")===(editing.sourceReference||"")))?editing.sourceStatus:source?"unchecked":"sample",
+      sourceStatus:existingLinks&&editing&&(!task || (v("deadline")===(editing.deadline||"") && v("sourceReference")===(editing.sourceReference||"")))?editing.sourceStatus:source?"unchecked":demo?"sample":"none",
       dateEnd:calendar?v("dateEnd"):"", schoolDate:calendar?v("schoolDate"):"",
       system:task?v("system"):"", deadline:task?v("deadline"):"",
       sourceReference:task?v("sourceReference"):"",example:(task||calendar)&&Boolean(editing?.example),verifier:task&&v("status")==="done"?v("verifier"):"",
@@ -330,12 +331,12 @@ export function yonetimTakibiKur(kok, { uid, geri, portalAc, portalErisebilir, i
       '<footer class="yt-dialog-foot">'+button("Bu sürümü geri yükle","restore",v.id,"yt-primary")+'</footer>');
   }
   async function exportView(format) {
-    const { exportPDF, exportCSV } = await import("./disa-aktar.mjs?v=2");
+    const { exportPDF, exportCSV } = await import("./disa-aktar.mjs?v=3");
     const r=weekReport(db.records,week);
     const records=mode==="summary"?[...new Map([...r.scheduled,...r.overdue].map(row=>[row.id,row])).values()]:result();
     const title=mode==="summary"?"Haftalık yönetim özeti":modules[filters.module]||screens[mode];
     const summary=mode==="summary"?{...r,period:pretty(week)+" – "+pretty(r.end),stats:r.scheduled.length+" planlı · "+r.overdue.length+" devreden"}:null;
-    if(format==="pdf") exportPDF(title,records,summary);
+    if(format==="pdf") exportPDF(title,records,summary,options);
     else exportCSV(records);
     say(format.toUpperCase()+" hazırlandı.");
   }

@@ -10,15 +10,15 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v268-meb-resmi-isler";
+const CACHE_VERSION = "v269-yonetim-canli";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
   "./stil/yonetim-takibi.css?v=2",
-  "./moduller/yonetim-takibi/panel.mjs?v=2",
-  "./moduller/yonetim-takibi/model.mjs?v=2",
+  "./moduller/yonetim-takibi/panel.mjs?v=3",
+  "./moduller/yonetim-takibi/model.mjs?v=3",
   "./moduller/yonetim-takibi/veri.mjs?v=2",
-  "./moduller/yonetim-takibi/disa-aktar.mjs?v=2",
+  "./moduller/yonetim-takibi/disa-aktar.mjs?v=3",
   "./moduller/yonetim-gundemi.mjs?v=4",
   "./moduller/yonetim-gundemi-kaynaklari.mjs?v=3",
   "./stil/yonetim-gundemi.css?v=4",
@@ -118,7 +118,7 @@ const PRECACHE = [
   "./randevu-talepleri-callable.html",
   "./randevu-ayarlar.html",
   "./moduller/randevu-kayit-esitleme.js?v=2",
-  "./moduller/eksik-dersler.js?v=v268",
+  "./moduller/eksik-dersler.js?v=v269",
   "./js/eksik-dersler.mjs?v=2",
   "./js/zeky-randevu-cutover-config.js",
   "./js/zeky-randevu-cutover-runtime.js",

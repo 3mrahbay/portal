@@ -1,5 +1,5 @@
 import {STATUS, PRIORITY, MODULES, IMPACT, MEB_SYSTEMS} from "./veri.mjs?v=2";
-import {fmt, dateOf, scopeLabel, sourceLabels, activeDeadline} from "./model.mjs?v=2";
+import {fmt, dateOf, scopeLabel, sourceLabels, activeDeadline} from "./model.mjs?v=3";
 
 const sourceText = source => source?.startsWith("#") ? "Portal demo çalışma notu · " + source.slice(8) : (source || "");
 const csvValue = value => {
@@ -66,7 +66,7 @@ function pdfBlob(pages) {
   return new Blob(chunks,{type:"application/pdf"});
 }
 
-export function exportPDF(title, records, summary = null) {
+export function exportPDF(title, records, summary = null, {demo = true} = {}) {
   const canvas = document.createElement("canvas");
   canvas.width=1190; canvas.height=1684;
   const ctx=canvas.getContext("2d");
@@ -74,7 +74,7 @@ export function exportPDF(title, records, summary = null) {
   let y=0;
   function finish() {
     ctx.fillStyle="#53695e"; ctx.font="22px sans-serif";
-    ctx.fillText("Bir Çiçek Koleji Anaokulu · Demo  |  "+(pages.length+1),70,1626);
+    ctx.fillText("Bir Çiçek Koleji Anaokulu"+(demo?" · Demo":"")+"  |  "+(pages.length+1),70,1626);
     const encoded=canvas.toDataURL("image/jpeg",0.88).split(",")[1];
     pages.push(Uint8Array.from(atob(encoded),char=>char.charCodeAt(0)));
   }
@@ -114,7 +114,7 @@ export function exportPDF(title, records, summary = null) {
     }
   }
   page();
-  line("Sentetik okul verileri · "+records.length+" kayıt",24,"#52675b");
+  line((demo?"Sentetik okul verileri · ":"")+records.length+" kayıt",24,"#52675b");
   if(summary) {
     line(summary.period+"  |  "+summary.stats,26,"#265441","bold");
     for(const [label,items] of [["Karar bekleyenler",summary.decisions],["Kritik riskler",summary.risks],["Öncelikli adımlar",summary.top]]) {

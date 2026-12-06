@@ -72,6 +72,9 @@ test("Özet, Portal izinleri, yönetim çalışma alanı ve PWA bağlantıları 
   assert.match(html, /data-modul="yonetimTakibi"/);
   assert.match(html, /yonetimTakibi: YONETIM_ROLLERI/);
   assert.match(html, /id="tab-yonetimTakibi"/);
+  assert.match(html, /yonetimMebTakvimKayitlari\(kullanici.uid,\{ demo: false \}\)/);
+  assert.match(html, /yonetimTakibiKur\(kok, \{\s*uid: kullanici.uid,\s*demo: false/);
+  assert.match(html, /yonetimTakibiOzet\(kok, \{\s*uid: kullanici.uid,\s*demo: false/);
   assert.match(html,/\$\{gundemGorunur \? `<section id="yonetimTakibiOzet"/);
   const pwa=await installedPwa();
   await assertPwaBootstrap(pwa);
@@ -116,4 +119,30 @@ test("takvim işaretleri resmî aralık veya hazırlık yerine okul günü ve do
     ["resmiSonTarih","2026-12-04","MEB-IS-02"]
   ]);
   assert.ok(list.every(r=>r.baslik.startsWith("Örnek · ")));
+});
+
+
+test("canlı Portal örnek görevleri açmaz, resmî takvim referanslarını korur", () => {
+  const live={demo:false};
+  const records=newStore(live).records;
+  assert.ok(records.length > 0 && records.every(r=>r.module==="mebCalendar" && r.sourceStatus==="verified"));
+  assert.ok(records.every(r=>!r.example && !r.schoolDate && !r.followup));
+  assert.deepEqual(mebDeadlineSummary(records,"2026-12-06"),{overdue:[],upcoming:[]});
+  assert.deepEqual(yonetimMebTakvimKayitlari("sentetik-canli",live),[]);
+  const original=Object.getOwnPropertyDescriptor(globalThis,"localStorage");
+  const cache=new Map();
+  try {
+    Object.defineProperty(globalThis,"localStorage",{configurable:true,value:{setItem:(k,v)=>cache.set(k,v),getItem:k=>cache.get(k)??null}});
+    assert.equal(writeStore("yonetim-hesabi",newStore()),true);
+    assert.equal(readStore("yonetim-hesabi",live),null);
+    const schoolDate="2026-12-15";
+    const edit={...records.find(r=>r.id==="MEB-TAK-03"),schoolDate};
+    assert.equal(writeStore("yonetim-hesabi",{records:[edit],versions:[]},live),true);
+    assert.deepEqual(yonetimMebTakvimKayitlari("yonetim-hesabi",live).map(r=>[r.tarih,r.baslik]),
+      [[schoolDate,"Tutum, Yatırım ve Türk Malları Haftası"]]);
+    assert.ok(readStore("yonetim-hesabi").records.some(r=>r.id==="MEB-IS-01"));
+  } finally {
+    if(original) Object.defineProperty(globalThis,"localStorage",original);
+    else delete globalThis.localStorage;
+  }
 });

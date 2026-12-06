@@ -1,6 +1,7 @@
 import {SEED, MEB_SEED, MEB_SYSTEMS, SCENARIO, MODULES, SCOPES, PRIORITY, STATUS} from "./veri.mjs?v=2";
 
-const STORE = "portal-yonetim-demo-v1";
+const DEMO_STORE = "portal-yonetim-demo-v1";
+const PORTAL_STORE = "portal-yonetim-kayit-v1";
 export const fmt = (date, options = {day:"numeric", month:"short"}) =>
   new Intl.DateTimeFormat("tr-TR", {...options, timeZone:"UTC"}).format(new Date(date.slice(0,10) + "T12:00:00Z"));
 export const localDay = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
@@ -21,27 +22,39 @@ export function activeDeadline(r) {
     (r.example || (r.sourceReference?.trim() && r.sourceStatus === "verified" && externalSource(r.source,true))) ? r.deadline : "";
 }
 export const dateOf = r => activeDeadline(r) || r.followup || r.schoolDate || r.date;
-export const sourceLabels = {verified:"Kaynak doğrulandı", unchecked:"Kaynak kontrolü bekliyor", sample:"Sentetik kaynak"};
+export const sourceLabels = {verified:"Kaynak doğrulandı", unchecked:"Kaynak kontrolü bekliyor", sample:"Sentetik kaynak", none:"Kaynak eklenmedi"};
 
 const priorities = Object.keys(PRIORITY);
 export const rank = (a,b) => priorities.indexOf(a.priority)-priorities.indexOf(b.priority) || dateOf(a).localeCompare(dateOf(b)) || a.title.localeCompare(b.title,"tr");
 export const sortDay = (a,b) => a.date.localeCompare(b.date) || (a.time||"99:99").localeCompare(b.time||"99:99") || rank(a,b);
 export const scopeLabel = r => SCOPES[r.scope] || MODULES[r.module].title;
 
-export function newStore() {
-  return {records:structuredClone([...SEED,...MEB_SEED]).map(r=>({...r,followup:({ "MEB-01":"2026-12-08","MEB-02":"2026-12-11" })[r.id]||r.followup||""})),
+function officialSeed(demo) {
+  if (demo) return MEB_SEED;
+  return MEB_SEED.filter(r=>r.module==="mebCalendar").map(r=>({
+    ...r, example:false, schoolDate:"", followup:"", owner:"Okul yönetimi",
+    note:"", status:"pending"
+  }));
+}
+
+export function newStore({demo = true} = {}) {
+  const records = structuredClone([...(demo ? SEED : []), ...officialSeed(demo)]);
+  if (!demo) return {records,versions:[]};
+  return {records:records.map(r=>({...r,followup:({ "MEB-01":"2026-12-08","MEB-02":"2026-12-11" })[r.id]||r.followup||""})),
     versions:[{id:"seed", when:"2026-12-06T08:00:00+03:00", action:"Demo veri seti oluşturuldu", title:"Başlangıç sürümü", before:null, after:null}]};
 }
-export function readStore(uid) {
+
+export function readStore(uid, {demo = true} = {}) {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey(uid)));
+    const saved = JSON.parse(localStorage.getItem(storageKey(uid,demo)));
     if (saved && Array.isArray(saved.records) && Array.isArray(saved.versions)) {
       const ids = new Set(saved.records.map(r=>r.id));
-      return {...saved,records:[...saved.records,...structuredClone(MEB_SEED.filter(r=>!ids.has(r.id)))]};
+      return {...saved,records:[...saved.records,...structuredClone(officialSeed(demo).filter(r=>!ids.has(r.id)))]};
     }
-  } catch { /* The in-memory demo still works. */ }
+  } catch { /* Session state remains usable. */ }
   return null;
 }
+
 export function matches(r, q) {
   const terms = fold(q.trim()).split(/\s+/);
   const value = fold([r.id,r.title,r.owner,r.note,r.next,r.sourceName,r.source,r.extraSourceName,r.date,r.effective,r.checked,r.followup,r.deadline,r.schoolDate,r.dateEnd,r.verifier,r.sourceReference,MEB_SYSTEMS[r.system],scopeLabel(r),MODULES[r.module].title,STATUS[r.status],PRIORITY[r.priority],...Object.values(r.impact)].join(" "));
@@ -64,18 +77,17 @@ export function weekReport(records, start) {
   const overdue = open.filter(r=>dateOf(r)<start);
   return {end,scheduled,decisions,risks,top,overdue,done:scheduled.filter(r=>r.status==="done").length};
 }
-export function defaultWeek() {
-  const next = shift(SCENARIO,1);
-  return monday(next);
+export function defaultWeek({demo = true} = {}) {
+  return monday(demo ? shift(SCENARIO,1) : localDay());
 }
 
-function storageKey(uid) {
-  return STORE + ":" + encodeURIComponent(uid);
+function storageKey(uid,demo) {
+  return (demo ? DEMO_STORE : PORTAL_STORE) + ":" + encodeURIComponent(uid);
 }
 
-export function writeStore(uid, value) {
+export function writeStore(uid, value, {demo = true} = {}) {
   try {
-    localStorage.setItem(storageKey(uid), JSON.stringify(value));
+    localStorage.setItem(storageKey(uid,demo), JSON.stringify(value));
     return true;
   } catch {
     return false;
@@ -134,8 +146,8 @@ export function mebDeadlineSummary(records, today) {
   };
 }
 
-export function yonetimMebTakvimKayitlari(uid) {
-  const {records} = readStore(uid) || newStore();
+export function yonetimMebTakvimKayitlari(uid, options) {
+  const {records} = readStore(uid,options) || newStore(options);
   return records.flatMap(r=>{
     const event = r.module === "mebCalendar" && r.sourceStatus === "verified";
     const deadline = activeDeadline(r);
