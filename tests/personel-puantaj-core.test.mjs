@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {gunuHesapla, okulGunu, aylikOzet, dakikaYaz, csvHucre} from '../js/personel-puantaj-core.js';
+import {personelSureCubugu} from '../js/personel-sure-cubugu.js';
 import {izinGunSayisi, izinSaatSayisi, izinMetrikleri, izinTalebiDogrula} from '../js/personel-izin-core.js';
 const record=(tip,time)=>({tip,zaman:`2026-11-27T${time}:00+03:00`,tarih:'2026-11-27'});
 test('molada çıkış, iki mesai ve tekrarlı giriş net süreyi bozmaz',()=>{
@@ -32,4 +33,14 @@ test('izinlerde null onay günü, sıfır hak ve geçersiz tarih/saat',()=>{
  assert.equal(izinMetrikleri([],0).toplam,0);
  assert.equal(izinGunSayisi('2026-02-30'),0);assert.equal(izinSaatSayisi('09:75','11:00'),0);
  assert.throws(()=>izinTalebiDogrula({tur:'saatlik',baslangic:'2026-02-30',baslangicSaat:'09:00',bitisSaat:'10:00'}));
+});
+
+test('çalışma ve mola çubukları hareket sırasını ve süre oranını korur',()=>{
+ const r=gunuHesapla([record('giris','08:00'),record('mola-basla','10:00'),record('mola-bitir','10:30')],
+   true,new Date('2026-11-27T12:00:00+03:00'));
+ const html=personelSureCubugu(r.dilimler,240);
+ assert.deepEqual([...html.matchAll(/personel-sure-dilim (\w+)" style="width:([\d.]+)%"/g)].map(([,tur,yuzde])=>[tur,Number(yuzde)]),
+   [['calisma',50],['mola',12.5],['calisma',37.5]]);
+ assert.match(html,/10:00–10:30 · 30 dk/);
+ assert.equal(personelSureCubugu([],240),'');
 });

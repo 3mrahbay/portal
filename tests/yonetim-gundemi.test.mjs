@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -75,5 +76,30 @@ test("özetin modülü, stil dosyası ve PWA önbelleği aynı sürümü kullan�
   const pwa = await installedPwa();
   await assertPwaBootstrap(pwa);
   assertPrecachedImport(pwa, "index.html", "moduller/yonetim-gundemi.mjs");
-  assert.ok(pwa.precache.includes("./stil/yonetim-gundemi.css?v=4"));
+  assert.ok(pwa.precache.includes("./stil/yonetim-gundemi.css?v=5"));
+});
+
+test("Özet yerleşimi, öğrenci detayı ve seçilen tarihe hızlı ekleme ortak ekranları kullanır", async () => {
+  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const overview=html.slice(html.indexOf("function yonetimHomeHTML"),html.indexOf("function danismaHomeHTML"));
+  assert.match(overview,/ozet-sag-yigin[\s\S]*ozet-gunplan[\s\S]*id="yonetimGundemi"/);
+  assert.match(overview,/ozetSonKayitBaslik[\s\S]*ozet-alt-grid[\s\S]*id="yonetimTakibiOzet"[\s\S]*id="hbOgretmenListe"/);
+  assert.match(overview,/\.slice\(0, 5\);[\s\S]*ozetOgrenciAc\(this\.dataset\.ogrenciId\)/);
+  assert.doesNotMatch(overview,/ozet-donut/);
+  assert.match(html,/etkinlikEkle: gun => \{[\s\S]*?takvimEtkinlikModalAc\(null, gun\)/);
+  assert.match(html,/await setDoc\(ref, data\);[\s\S]*?yonetimGundemiYenile\?\.\(\)/);
+});
+
+test("Özet, sınıf doluluğu ve en yeni beş öğrenciyle gerçek görünümünü oluşturur", async () => {
+  const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const code=html.slice(html.indexOf("function yonetimHomeHTML"),html.indexOf("function danismaHomeHTML"));
+  const ogrenciList=Array.from({length:6},(_,i)=>({id:"ogr-"+(i+1),adSoyad:"Örnek öğrenci "+(i+1),
+    sinif:"Örnek grup",olusturuldu:"2026-11-"+(i+21)+"T08:00:00+03:00"}));
+  const result=runInNewContext(code+'\n yonetimHomeHTML("Örnek Yönetici")',{
+    ogrenciList,ayarListesi:Object.fromEntries(ogrenciList.map(o=>[o.id,{}])),getOgrenciDurum:()=>"aktif",
+    yonetimGundemiGorebilirMi:()=>true,escapeHtml:s=>String(s),tarihOku:x=>x?new Date(x):null,
+    modulErisim:()=>true,aktifKullaniciRol:"mudur",isAdmin:true,basvuruBekleyenSayisi:0,personelListesi:[]
+  });
+  assert.deepEqual([...result.matchAll(/data-ogrenci-id="([^"]+)"/g)].map(m=>m[1]),["ogr-6","ogr-5","ogr-4","ogr-3","ogr-2"]);
+  assert.match(result,/Sınıf Doluluğu/);
 });

@@ -1,0 +1,22 @@
+.personel-sure-cubugu {
+  display: flex;
+  height: 8px;
+  margin-block: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf0f5;
+}
+.personel-sure-dilim { height: 100%; flex: none; }
+.personel-sure-dilim.calisma { background: #07835c; }
+.personel-sure-dilim.mola { background: #c96c18; }
+.personel-sure-bilgi, .personel-sure-anahtar { display: flex; flex-wrap: wrap; gap: 4px 12px; color: #475569; font-size: .75rem; }
+.personel-sure-anahtar :is(.calisma, .mola)::before {
+  display: inline-block;
+  width: .55em;
+  height: .55em;
+  margin-inline-end: .35em;
+  border-radius: 50%;
+  background: #07835c;
+  content: "";
+}
+.personel-sure-anahtar .mola::before { background: #c96c18; }

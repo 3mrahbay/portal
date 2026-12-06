@@ -190,7 +190,7 @@ export function gundemOzetSatiri(liste, duyuru, seciliGun, bugun) {
   return siradaki ? [siradaki.tarih === seciliGun ? "" : "Sonraki kayıt", kisaGun.format(tarihNesnesi(siradaki.tarih)), saatYaz(siradaki), siradaki.baslik].filter(Boolean).join(" · ") : "";
 }
 
-export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc, kaynagiAc }) {
+export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc, kaynagiAc, etkinlikEkle }) {
   let seciliGun = gundemBugun();
   let gorunum = "gun";
   let tumunuGoster = false;
@@ -202,7 +202,7 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc
 
   const top = oge("div", "yg-baslik");
   const baslik = oge("div");
-  const adi = oge("h2", "", "Yönetim gündemi");
+  const adi = oge("h2", "", kok.classList.contains("yg-kompakt") ? "Takvim" : "Yönetim gündemi");
   const bugunEtiketi = oge("p");
   baslik.append(adi, bugunEtiketi);
   top.append(baslik, dugme("Tam takvimi aç", () => takvimiAc(seciliGun), "yg-link"));
@@ -298,6 +298,11 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc
     aciklama.append(oge("strong", "", tarih));
     if (!yukleniyor && !veri?.hataSayisi) aciklama.append(oge("span", "", liste.length + " takvim kaydı"));
     donem.append(geri, aciklama, ileri);
+    const eylemler = oge("div", "yg-gun-eylemler");
+    if (!haftalik && etkinlikEkle) {
+      eylemler.append(dugme("+ Bu güne ekle", () => etkinlikEkle(seciliGun), "yg-link yg-ekle",
+        gunBicimi.format(tarihNesnesi(seciliGun)) + " tarihine etkinlik veya bilgi ekle"));
+    }
 
     const sonuc = oge("div", "yg-sonuc");
     sonuc.setAttribute("aria-busy", String(yukleniyor));
@@ -326,7 +331,7 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc
         sonuc.append(ac);
       }
     }
-    gundem.replaceChildren(bas, donem, sonuc);
+    gundem.replaceChildren(bas, donem, eylemler, sonuc);
 
     const ay = oge("div", "yg-ay");
     const once = dugme("‹", () => gez(ayDegistir(seciliGun, -1), gorunum, "once-ay"), "yg-yon", "Önceki ay");
@@ -376,4 +381,5 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc
       duyuruYeri.hidden = false;
     }).catch(() => {});
   }
+  return { yenile: () => yukle(gundemAralik(seciliGun)) };
 }

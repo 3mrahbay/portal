@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v269-yonetim-canli";
+const CACHE_VERSION = "v270-ozet-yerlesimi";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -19,9 +19,13 @@ const PRECACHE = [
   "./moduller/yonetim-takibi/model.mjs?v=3",
   "./moduller/yonetim-takibi/veri.mjs?v=2",
   "./moduller/yonetim-takibi/disa-aktar.mjs?v=3",
-  "./moduller/yonetim-gundemi.mjs?v=4",
-  "./moduller/yonetim-gundemi-kaynaklari.mjs?v=3",
-  "./stil/yonetim-gundemi.css?v=4",
+  "./moduller/yonetim-gundemi.mjs?v=5",
+  "./moduller/yonetim-gundemi-kaynaklari.mjs?v=4",
+  "./stil/yonetim-gundemi.css?v=5",
+  "./stil/personel-sure.css?v=1",
+  "./js/personel-sure-cubugu.js?v=1",
+  "./js/personel-puantaj-core.js?v=1",
+  "./moduller/personel-puantaj.js?v=v270",
   "./js/veli-arsiv-erisim.mjs",
   "./js/kitap-kulubu/notices.mjs",
   "./js/kitap-kulubu/polls-store.mjs",
@@ -118,7 +122,7 @@ const PRECACHE = [
   "./randevu-talepleri-callable.html",
   "./randevu-ayarlar.html",
   "./moduller/randevu-kayit-esitleme.js?v=2",
-  "./moduller/eksik-dersler.js?v=v269",
+  "./moduller/eksik-dersler.js?v=v270",
   "./js/eksik-dersler.mjs?v=2",
   "./js/zeky-randevu-cutover-config.js",
   "./js/zeky-randevu-cutover-runtime.js",
