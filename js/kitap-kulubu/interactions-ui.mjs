@@ -2,6 +2,8 @@ import { escapeHTML as esc, dateLabel } from './core.mjs';
 import { REACTIONS } from './interactions-store.mjs';
 import { canModerate, reportMessage, createModeration } from './moderation.mjs';
 
+export function commentCountText(count) { return (count >= 20 ? '20+' : String(count)) + ' yorum'; }
+
 // Keep the same nodes/listeners across feed snapshots so typing is not lost.
 export function createPhotoInteractions(root, store, moderationOf = () => createModeration(null, '')) {
   const cards = new Map();
@@ -32,7 +34,7 @@ export function createPhotoInteractions(root, store, moderationOf = () => create
     const input = find('textarea'), form = find('form');
     const unsub = [];
     let live = true, denied = false, writable = false, sending = false, reacting = false, draftId = null,
-      own = '', ready = false, opened = false, cursor = null, more = false, loadingMore = false;
+      own = '', ready = false, opened = false, repliesReady = false, cursor = null, more = false, loadingMore = false;
     const latest = new Map(), older = new Map();
     const report = e => {
       if (!live) return;
@@ -69,9 +71,9 @@ export function createPhotoInteractions(root, store, moderationOf = () => create
     find('[data-replies]').textContent='Yanıtlar yükleniyor…';
     unsub.push(store.replies(book,post,rows=>{
       if(!live)return;
-      latest.clear();rows.forEach(r=>{latest.set(r.id,r);older.delete(r.id);});
+      repliesReady=true;latest.clear();rows.forEach(r=>{latest.set(r.id,r);older.delete(r.id);});
       if(!cursor)more=rows.length===20;
-      find('[data-comment-count]').textContent=(rows.length===20?'20+':String(rows.length))+' yorum';
+      find('[data-comment-count]').textContent=commentCountText(rows.length);
       if(opened)renderReplies();
     },report));
     el.addEventListener('input', e => {if(e.target===input) draftId=null;});
@@ -83,7 +85,7 @@ export function createPhotoInteractions(root, store, moderationOf = () => create
           const show=find('[data-discussion]').hidden;
           find('[data-discussion]').hidden=!show;
           button.setAttribute('aria-expanded',String(show));
-          if(!opened){opened=true;renderReplies();}
+          if(!opened){opened=true;if(repliesReady)renderReplies();}
           if(show && writable) input.focus();
         }
         if(button.dataset.react && writable && ready && !reacting) {
