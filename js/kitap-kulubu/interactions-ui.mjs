@@ -26,7 +26,7 @@ export function createPhotoInteractions(root, store) {
     const el = root.ownerDocument.createElement('section');
     el.className = 'kc-interactions';
     el.setAttribute('aria-label','Fotoğraf yanıtları ve tepkileri');
-    el.innerHTML = `<div class="kc-reactions">${REACTIONS.map((emoji,i)=>`<button type="button" data-react="${emoji}" aria-pressed="false" aria-label="${['Kalp','Alkış','Çiçek','Çok beğendim'][i]} tepkisi">${emoji} <span>–</span></button>`).join('')}</div><small data-reaction-limit hidden>Gösterilen sayılar son 1000 tepkiyi kapsar.</small><button type="button" class="kc-text-button" data-open aria-expanded="false">Cevapla · Yanıtları gör</button><div data-discussion hidden><p class="kc-muted">Yanıtlar kulüp üyelerine görünür.</p><div data-replies aria-live="polite"></div><button type="button" data-more hidden>Daha eski yanıtlar</button><form data-reply-form><label>Fotoğrafa cevabınız<textarea maxlength="500" rows="2" placeholder="Düşüncenizi paylaşın…" required></textarea></label><div class="kc-reply-actions"><div>${['❤️','🌸','📖'].map(e=>`<button type="button" data-insert="${e}" aria-label="Mesaja ${e} ekle">${e}</button>`).join('')}</div><button type="submit" class="bk-button">Gönder</button></div></form><p data-archived class="kc-muted" hidden>Bu okuma arşivde. Yeni yanıt ve tepki eklenemez.</p></div><p data-interaction-status role="status"></p><p data-interaction-error role="alert" class="kc-error"></p>`;
+    el.innerHTML = `<div class="kc-reactions">${REACTIONS.map((emoji,i)=>`<button type="button" data-react="${emoji}" aria-pressed="false" aria-label="${['Kalp','Alkış','Çiçek','Çok beğendim'][i]} tepkisi">${emoji} <span>–</span></button>`).join('')}<button type="button" class="kc-text-button kc-comment-toggle" data-open aria-expanded="false"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v12H9l-5 4z" stroke-linejoin="round"/></svg> <span data-comment-count>— yorum</span></button></div><small data-reaction-limit hidden>Gösterilen sayılar son 1000 tepkiyi kapsar.</small><div data-discussion hidden><p class="kc-muted">Yanıtlar kulüp üyelerine görünür.</p><div data-replies aria-live="polite"></div><button type="button" data-more hidden>Daha eski yanıtlar</button><form data-reply-form><label>Fotoğrafa cevabınız<textarea maxlength="500" rows="2" placeholder="Düşüncenizi paylaşın…" required></textarea></label><div class="kc-reply-actions"><div>${['❤️','🌸','📖'].map(e=>`<button type="button" data-insert="${e}" aria-label="Mesaja ${e} ekle">${e}</button>`).join('')}</div><button type="submit" class="bk-button">Gönder</button></div></form><p data-archived class="kc-muted" hidden>Bu okuma arşivde. Yeni yanıt ve tepki eklenemez.</p></div><p data-interaction-status role="status"></p><p data-interaction-error role="alert" class="kc-error"></p>`;
     const find = selector => el.querySelector(selector);
     const input = find('textarea'), form = find('form');
     const unsub = [];
@@ -38,6 +38,7 @@ export function createPhotoInteractions(root, store) {
       if (e.code === 'permission-denied') {
         denied = true; writable = false; ready = false; own = '';
         latest.clear(); older.clear(); find('[data-replies]').replaceChildren();
+        find('[data-comment-count]').textContent='— yorum';
         el.querySelectorAll('[data-react] span').forEach(node => node.textContent = '–');
         controls();
       }
@@ -62,6 +63,15 @@ export function createPhotoInteractions(root, store) {
       find('[data-reaction-limit]').hidden = rows.length < 1000;
     }, report));
     unsub.push(store.ownReaction(book, post, emoji => {if(live){own=emoji; ready=true; controls();}}, report));
+    // The bounded live window is also the count source; no separate duplicate listener.
+    find('[data-replies]').textContent='Yanıtlar yükleniyor…';
+    unsub.push(store.replies(book,post,rows=>{
+      if(!live)return;
+      latest.clear();rows.forEach(r=>{latest.set(r.id,r);older.delete(r.id);});
+      if(!cursor)more=rows.length===20;
+      find('[data-comment-count]').textContent=(rows.length===20?'20+':String(rows.length))+' yorum';
+      if(opened)renderReplies();
+    },report));
     el.addEventListener('input', e => {if(e.target===input) draftId=null;});
     el.addEventListener('click', async e => {
       const button=e.target.closest('button');
@@ -71,17 +81,7 @@ export function createPhotoInteractions(root, store) {
           const show=find('[data-discussion]').hidden;
           find('[data-discussion]').hidden=!show;
           button.setAttribute('aria-expanded',String(show));
-          if(!opened) {
-            opened=true;
-            find('[data-replies]').textContent='Yanıtlar yükleniyor…';
-            unsub.push(store.replies(book,post,rows=>{
-              if(!live)return;
-              // Remove vanished live-window rows instead of keeping deleted replies.
-              latest.clear(); rows.forEach(r=>{latest.set(r.id,r);older.delete(r.id);});
-              if(!cursor) {more=rows.length===20;}
-              renderReplies();
-            },report));
-          }
+          if(!opened){opened=true;renderReplies();}
           if(show && writable) input.focus();
         }
         if(button.dataset.react && writable && ready && !reacting) {
