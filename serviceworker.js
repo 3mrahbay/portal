@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v262-kitap-kulubu-etkilesim";
+const CACHE_VERSION = "v263-kitap-kulubu-kompakt";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -32,9 +32,9 @@ const PRECACHE = [
   "./js/galeri-toplu-onay.js?v=227",
   "./js/kayit-duyurulari.js?v=222",
   "./assets/kitap-kulubu/annelerle-kitap-kulubu.jpeg",
-  "./js/kitap-kulubu/page.mjs?v=262",
+  "./js/kitap-kulubu/page.mjs?v=263",
   "./js/kitap-kulubu/core.mjs",
-  "./js/kitap-kulubu/ui.mjs?v=262",
+  "./js/kitap-kulubu/ui.mjs?v=263",
   "./js/kitap-kulubu/menu.mjs",
   "./js/kitap-kulubu/club-notice-panel.mjs",
   "./js/kitap-kulubu/moderation.mjs",
@@ -54,7 +54,7 @@ const PRECACHE = [
   "./js/kitap-kulubu/store.mjs?v=262",
   "./js/kitap-kulubu.js?v=1",
   "./js/kitap-kulubu.css?v=2",
-  "./js/kitap-kulubu/club.css?v=7",
+  "./js/kitap-kulubu/club.css?v=8",
   "./js/galeri-onay-canli.js?v=186",
   "./js/galeri-onay-bildirimi.js?v=186",
   "./js/portal-google-login.js?v=178",
