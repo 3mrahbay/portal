@@ -1,3 +1,4 @@
+import {createPortalReport} from './portal-report.mjs';
 import { auth, db, fb, onAuthStateChanged, callPoll } from "./adapter.mjs";
 import { createStore } from "./store.mjs?v=261";
 import { mountClub } from "./ui.mjs?v=261";
@@ -21,7 +22,9 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   root.textContent = "Kitaplığınız hazırlanıyor…";
-  const done = await mountClub(root, createStore(fb, db, auth, callPoll));
+  const store=createStore(fb,db,auth,callPoll);
+  store.reportContent=createPortalReport(fb,db,auth,store);
+  const done = await mountClub(root, store);
   if (turn !== epoch) done();
   else cleanup = done;
 });
