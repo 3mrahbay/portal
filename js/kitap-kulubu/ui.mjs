@@ -1,5 +1,5 @@
 import {mountMemberDirectory} from './member-directory.mjs';
-import {createModeration,canModerate,reportMessage} from './moderation.mjs';
+import {createModeration,canModerate,reportMessage, moderationMenu, wireModerationMenus} from './moderation.mjs';
 import {mountClubNoticePanel} from "./club-notice-panel.mjs";
 import {PRIVATE_NOTES_ENABLED,mountPrivateNotes} from './private-notes.mjs';
 import {clubMenuMarkup,showClubSection,initialClubSection} from "./menu.mjs";
@@ -38,11 +38,13 @@ export async function mountClub(root, store) {
   const interactions = createPhotoInteractions(root, store,()=>moderation);
   const syncInteractions = () => interactions.sync(selected, posts, access, member);
   const listeners = [];
+  const stopMenus=wireModerationMenus(root);
   const listen = (event, fn) => {
     root.addEventListener(event, fn);
     listeners.push([event, fn]);
   };
   const stop = () => {
+    stopMenus();
     listeners.forEach(([event, fn]) => root.removeEventListener(event, fn));
     interactions.clear();
     pollPanel?.stop();
@@ -142,7 +144,7 @@ export async function mountClub(root, store) {
             (p) => !p.deleted && moderation.hidden("post", p)
               ? `<article class="kc-post" data-post-id="${esc(p.id)}"><p class="kc-muted">Bu paylaşımı sizin için gizlediniz.</p></article>`
               :
-              `<article class="kc-post" data-post-id="${esc(p.id)}"><div class="kc-post-head"><strong>${esc(p.authorName)}</strong><time>${p.createdAt?.toDate ? esc(dateLabel(p.createdAt.toDate())) : "Gönderiliyor…"}</time></div>${p.deleted ? '<p class="kc-muted">Bu paylaşım kaldırıldı.</p>' : `<p class="kc-text">${esc(p.text)}</p>${p.image && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.image) ? `<img src="${p.image}" alt="${esc(p.authorName)} tarafından paylaşılan kitap kulübü fotoğrafı" loading="lazy">` : ""}${p.image ? `<div data-photo-interactions="${esc(p.id)}"></div>` : ""}${access.manage || p.authorUid === access.uid ? `<button class="kc-text-button" data-remove="${esc(p.id)}">Paylaşımı kaldır</button>` : ""}${canModerate(access, p, store) ? `<div class="kc-mod"><button type="button" class="kc-text-button" data-report-post="${esc(p.id)}">Bildir</button><button type="button" class="kc-text-button" data-block-author="${esc(p.authorUid)}" data-block-name="${esc(p.authorName)}">Bu üyeyi engelle</button></div>` : ""}`}</article>`,
+              `<article class="kc-post" data-post-id="${esc(p.id)}"><div class="kc-post-head"><div class="kc-post-meta"><strong>${esc(p.authorName)}</strong><time>${p.createdAt?.toDate ? esc(dateLabel(p.createdAt.toDate())) : "Gönderiliyor…"}</time></div>${!p.deleted && canModerate(access,p,store)?moderationMenu(`<button type="button" class="kc-text-button" data-report-post="${esc(p.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 1c5-3 8 3 14 0v10c-6 3-9-3-14 0"/></svg>Bildir</button><button type="button" class="kc-text-button" data-block-author="${esc(p.authorUid)}" data-block-name="${esc(p.authorName)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21H3v-3a6 6 0 0 1 9-5M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0m4 9 5 5m0-5-5 5"/></svg>Bu üyeyi engelle</button>`):""}</div>${p.deleted ? '<p class="kc-muted">Bu paylaşım kaldırıldı.</p>' : `<p class="kc-text">${esc(p.text)}</p>${p.image && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.image) ? `<img src="${p.image}" alt="${esc(p.authorName)} tarafından paylaşılan kitap kulübü fotoğrafı" loading="lazy">` : ""}${p.image ? `<div data-photo-interactions="${esc(p.id)}"></div>` : ""}${access.manage || p.authorUid === access.uid ? `<button class="kc-text-button" data-remove="${esc(p.id)}">Paylaşımı kaldır</button>` : ""}`}</article>`,
           )
           .join("")
       : '<p class="kc-empty">Bu okumaya ait henüz paylaşım yok. Katılımcıların mesajları ve fotoğrafları burada birikecek.</p>';
