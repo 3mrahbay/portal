@@ -18,17 +18,19 @@ const anlik = bolum('async function ozlukDurumCiz()', '// ── 2) GİRİŞ-ÇI
 test('Anlık Durum çalışıyor/molada statüsünü yalnız bugünkü puantajdan üretir', () => {
   assert.match(anlik, /collection\(db, "puantaj"\).*where\("tarih", "==", ozlukBugun\(\)\)/s);
   assert.doesNotMatch(anlik, /collection\(db, "personelDurum"\)/);
-  assert.match(anlik, /if \(x\.tip === "giris"\) durum = "iceride"/);
-  assert.match(anlik, /else if \(x\.tip === "cikis"\) durum = "disarida"/);
-  assert.match(anlik, /if \(!h\.length && izinliler\[e\]\) durum = "izinli"/);
-  assert.match(anlik, /sonHareketSaat: sonHareket \? ozlukSaat\(sonHareket\.zaman\) : null/);
+  assert.match(anlik, /const gun = puantajGunuHesapla\(h, true, simdi\)/);
+  assert.match(anlik, /!h\.length && izinliler\[e\] \? "izinli" : gun\.durum/);
+  assert.match(anlik, /personelSureCubugu\(v\.dilimler, olcek\)/);
 });
 
 test('Ana sayfa personel özeti de eski personelDurum önbelleğini kullanmaz', () => {
   assert.match(hizli, /collection\(db, "puantaj"\).*where\("tarih", "==", bugunStr\)/s);
   assert.doesNotMatch(hizli, /collection\(db, "personelDurum"\)/);
-  assert.match(hizli, /if \(x\.tip === "giris"\) durum = "iceride"/);
-  assert.match(hizli, /if \(!h\.length && izinliMap\[e\]\) return "izinli"/);
+  assert.match(hizli, /onSnapshot\(sorgu/);
+  assert.match(hizli, /puantajGunuHesapla\(h, true, simdi\)/);
+  assert.match(hizli, /!h\.length && izinliler\.has\(email\) \? "izinli" : gun\.durum/);
+  assert.match(hizli, /personelSureCubugu\(gun\.dilimler, olcek\)/);
+  assert.match(source, /function hbPersonelAkisiniDurdur\(\)[\s\S]*clearInterval/);
 });
 
 test('Özlük tarih hesabı İstanbul gününü kullanır', () => {

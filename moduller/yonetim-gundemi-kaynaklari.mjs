@@ -1,4 +1,4 @@
-import { gundemAralik, gundemBugun, gundemGunKaydir } from "./yonetim-gundemi.mjs?v=4";
+import { gundemAralik, gundemBugun, gundemGunKaydir } from "./yonetim-gundemi.mjs?v=5";
 
 export { gundemAralik, gundemGunKaydir };
 
