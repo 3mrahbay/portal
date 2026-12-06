@@ -1,6 +1,6 @@
 import { escapeHTML as esc, dateLabel } from './core.mjs';
 import { REACTIONS } from './interactions-store.mjs';
-import { canModerate, reportMessage, createModeration } from './moderation.mjs';
+import { canModerate, reportMessage, createModeration, moderationMenu } from './moderation.mjs';
 
 export function commentCountText(count) { return (count >= 20 ? '20+' : String(count)) + ' yorum'; }
 
@@ -58,7 +58,7 @@ export function createPhotoInteractions(root, store, moderationOf = () => create
     function renderReplies() {
       const rows = new Map([...older, ...latest]);
       const mod = moderationOf();
-      find('[data-replies]').innerHTML = [...rows.values()].filter(r=>!mod.hidden('reply',r)).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)||b.id.localeCompare(a.id)).map(r=>`<article class="kc-reply"><div><strong>${esc(r.authorName)}</strong> <time>${r.createdAt?.toDate ? esc(dateLabel(r.createdAt.toDate())) : 'Gönderiliyor…'}</time></div><p class="kc-text">${esc(r.text)}</p>${access.manage || r.authorUid===access.uid ? `<button type="button" class="kc-text-button" data-delete-reply="${esc(r.id)}">Yanıtı kaldır</button>`:''}${canModerate(access,r,store)?`<div class="kc-mod"><button type="button" class="kc-text-button" data-report-reply="${esc(r.id)}">Bildir</button><button type="button" class="kc-text-button" data-block-reply-author="${esc(r.id)}">Bu üyeyi engelle</button></div>`:''}</article>`).join('') || '<p class="kc-muted">İlk yanıtı siz yazın.</p>';
+      find('[data-replies]').innerHTML = [...rows.values()].filter(r=>!mod.hidden('reply',r)).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)||b.id.localeCompare(a.id)).map(r=>`<article class="kc-reply"><div class="kc-reply-head"><div class="kc-reply-meta"><strong>${esc(r.authorName)}</strong><time>${r.createdAt?.toDate ? esc(dateLabel(r.createdAt.toDate())) : 'Gönderiliyor…'}</time></div>${canModerate(access,r,store)?moderationMenu(`<button type="button" class="kc-text-button" data-report-reply="${esc(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4m0 1c5-3 8 3 14 0v10c-6 3-9-3-14 0"/></svg>Bildir</button><button type="button" class="kc-text-button" data-block-reply-author="${esc(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21H3v-3a6 6 0 0 1 9-5M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0m4 9 5 5m0-5-5 5"/></svg>Bu üyeyi engelle</button>`,'Yorum seçenekleri'):''}</div><p class="kc-text">${esc(r.text)}</p>${access.manage || r.authorUid===access.uid ? `<button type="button" class="kc-text-button" data-delete-reply="${esc(r.id)}">Yanıtı kaldır</button>`:''}</article>`).join('') || '<p class="kc-muted">İlk yanıtı siz yazın.</p>';
       find('[data-more]').hidden = !more;
     }
     unsub.push(store.reactions(book, post, rows => {
