@@ -8079,7 +8079,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 /* PANELLER */
 .ozet-orta-grid {
   display: grid;
-  grid-template-columns: minmax(0, .85fr) minmax(0, .85fr) minmax(270px, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-areas: "gelir gelir hizli" "kayit personel takvim";
   gap: 16px;
   align-items: start;
@@ -14398,7 +14398,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v271";
+window.PORTAL_SURUM = "v272";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -50063,13 +50063,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=271");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=272");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v271";
+          const anahtar = "portalSwReload_v272";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();
