@@ -1,5 +1,6 @@
+import {DIRECTORY_ENABLED} from './member-directory.mjs';
 import {createPortalReport} from './portal-report.mjs';
-import { auth, db, fb, onAuthStateChanged, callPoll } from "./adapter.mjs";
+import { auth, db, fb, onAuthStateChanged,callPoll,callDirectory} from "./adapter.mjs";
 import { createStore } from "./store.mjs?v=261";
 import { mountClub } from "./ui.mjs?v=261";
 const host = document.getElementById("club");
@@ -24,6 +25,7 @@ onAuthStateChanged(auth, async (user) => {
   root.textContent = "Kitaplığınız hazırlanıyor…";
   const store=createStore(fb,db,auth,callPoll);
   store.reportContent=createPortalReport(fb,db,auth,store);
+  if(DIRECTORY_ENABLED)store.clubDirectory=callDirectory;
   const done = await mountClub(root, store);
   if (turn !== epoch) done();
   else cleanup = done;
