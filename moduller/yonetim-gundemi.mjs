@@ -5,7 +5,7 @@ const istanbulGunu = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanb
 const gunAdlari = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const turler = {
   etkinlik: "Etkinlik", toplanti: "Toplantı", randevu: "Randevu", gezi: "Gezi",
-  duyuru: "Duyuru", tatil: "Tatil"
+  duyuru: "Duyuru", tatil: "Tatil", kitapKulubu: "Kitap Kulübü"
 };
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;
 const SAAT = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
@@ -86,14 +86,27 @@ function dugme(metin, tikla, sinif = "", etiket = "") {
   return el;
 }
 
-export function yonetimGundemiKur(kok, { oku, takvimiAc }) {
+function saatYaz(kayit) {
+  return kayit.tumGun ? "Tüm gün" : [kayit.baslangic, kayit.bitis].filter(Boolean).join(" – ");
+}
+
+export function gundemOzetSatiri(liste, duyuru, seciliGun, bugun) {
+  const aktifGun = liste.filter(kayit => kayit.tarih === seciliGun);
+  if (seciliGun !== bugun && aktifGun.length) return [saatYaz(aktifGun[0]), aktifGun[0].baslik].filter(Boolean).join(" · ");
+  if (seciliGun === bugun && duyuru?.baslik) return "Son duyuru · " + duyuru.baslik;
+  const siradaki = liste.find(kayit => kayit.tarih >= seciliGun);
+  return siradaki ? [siradaki.tarih === seciliGun ? "" : "Sonraki kayıt", kisaGun.format(tarihNesnesi(siradaki.tarih)), saatYaz(siradaki), siradaki.baslik].filter(Boolean).join(" · ") : "";
+}
+
+export function yonetimGundemiKur(kok, { oku, takvimiAc, duyuruOku, duyurulariAc, kitapKulubunuAc }) {
   let seciliGun = gundemBugun();
-  let gorunum = "hafta";
+  let gorunum = "gun";
   let tumunuGoster = false;
   let yukleme = 0;
   let veri;
   let yukleniyor = false;
   let oncekiAralik;
+  let sonDuyuru;
 
   const top = oge("div", "yg-baslik");
   const baslik = oge("div");
@@ -102,16 +115,22 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc }) {
   baslik.append(adi, bugunEtiketi);
   top.append(baslik, dugme("Tam takvimi aç", () => takvimiAc(seciliGun), "yg-link"));
 
-  const icerik = oge("div", "yg-icerik");
-  const gundem = oge("div", "yg-gundem");
   const takvim = oge("div", "yg-takvim");
-  icerik.append(gundem, takvim);
-  kok.replaceChildren(top, icerik);
+  const detay = oge("details", "yg-detay");
+  const detayBaslik = oge("summary", "yg-detay-baslik");
+  const birSatir = oge("span", "yg-detay-ozet");
+  detayBaslik.append(oge("strong", "", "Detaylar"), birSatir);
+  const gundem = oge("div", "yg-gundem");
+  const duyuruYeri = oge("div", "yg-son-duyuru");
+  duyuruYeri.hidden = true;
+  detay.append(detayBaslik, gundem, duyuruYeri);
+  kok.replaceChildren(top, takvim, detay);
 
   function gez(gun, mod = gorunum, odak = "") {
     seciliGun = gun;
     gorunum = mod;
     tumunuGoster = false;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(odak)) detay.open = true;
     const aralik = gundemAralik(seciliGun);
     if (aralik.ilk !== oncekiAralik) yukle(aralik);
     else ciz();
@@ -129,7 +148,8 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc }) {
       if (surum !== yukleme || !kok.isConnected) return;
       veri = {
         kayitlar: gundemTakvimKayitlari(sonuc.kayitlar, aralik.baslangic, aralik.bitis),
-        hataSayisi: sonuc.hataSayisi || 0
+        hataSayisi: sonuc.hataSayisi || 0,
+        kitapHatasi: Boolean(sonuc.kitapHatasi)
       };
     } catch {
       if (surum !== yukleme || !kok.isConnected) return;
@@ -150,6 +170,9 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc }) {
     kayitlar.forEach(k => gunSayilari.set(k.tarih, (gunSayilari.get(k.tarih) || 0) + 1));
     const haftalik = gorunum === "hafta";
     const liste = kayitlar.filter(k => haftalik ? k.tarih >= hafta && k.tarih <= haftaSonu : k.tarih === seciliGun);
+    birSatir.textContent = yukleniyor ? "Yükleniyor…" :
+      gundemOzetSatiri(kayitlar, sonDuyuru, seciliGun, bugun) ||
+      (veri?.hataSayisi || veri?.kitapHatasi ? "Takvim kontrolü gerekiyor" : "Bu görünümde kayıt yok");
 
     const bas = oge("div", "yg-liste-baslik");
     const modlar = oge("div", "yg-secim");
@@ -187,7 +210,11 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc }) {
         ? "Bir takvim kaynağı yüklenemedi. Liste kısmi olabilir." : "Okul takvimi yüklenemedi."),
       dugme("Yeniden dene", () => yukle(gundemAralik(seciliGun)), "yg-link"));
     }
-    if (!yukleniyor && !veri?.hataSayisi && !liste.length) {
+    if (veri?.kitapHatasi) {
+      sonuc.append(oge("p", "yg-durum yg-uyari", "Kitap Kulübü buluşmaları yüklenemedi."));
+      if (!veri.hataSayisi) sonuc.append(dugme("Yeniden dene", () => yukle(gundemAralik(seciliGun)), "yg-link"));
+    }
+    if (!yukleniyor && !veri?.hataSayisi && !veri?.kitapHatasi && !liste.length) {
       sonuc.append(oge("p", "yg-durum", haftalik ? "Bu hafta için takvim kaydı yok." : "Bu gün için takvim kaydı yok."));
     }
     if (liste.length) {
@@ -195,12 +222,15 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc }) {
       for (const k of tumunuGoster ? liste : liste.slice(0, ILK_KAYIT_SAYISI)) {
         const satir = oge("li", "yg-kayit");
         const gun = tarihNesnesi(k.tarih);
-        const zaman = k.tumGun ? "Tüm gün" : k.baslangic && [k.baslangic, k.bitis].filter(Boolean).join(" – ");
+        const zaman = saatYaz(k);
         satir.append(oge("time", "yg-kayit-tarih", kisaGun.format(gun)));
         satir.firstChild.dateTime = k.tarih;
         const metin = oge("div", "yg-kayit-metin");
         metin.append(oge("strong", "", k.baslik), oge("span", "", [turler[k.tip], zaman].filter(Boolean).join(" · ")));
         satir.append(metin);
+        if (k.tip === "kitapKulubu" && kitapKulubunuAc) {
+          satir.append(dugme("Kulüpte aç", kitapKulubunuAc, "yg-link"));
+        }
         ul.append(satir);
       }
       sonuc.append(ul);
@@ -250,4 +280,16 @@ export function yonetimGundemiKur(kok, { oku, takvimiAc }) {
   }
 
   yukle(gundemAralik(seciliGun));
+  if (duyuruOku) {
+    Promise.resolve().then(duyuruOku).then(duyuru => {
+      if (!kok.isConnected || !duyuru?.baslik) return;
+      sonDuyuru = duyuru;
+      birSatir.textContent = gundemOzetSatiri(veri?.kayitlar || [], sonDuyuru, seciliGun, gundemBugun());
+      const icerik = oge("div");
+      icerik.append(oge("strong", "", "Son okul duyurusu"), oge("span", "", sonDuyuru.baslik));
+      duyuruYeri.append(icerik);
+      if (duyurulariAc) duyuruYeri.append(dugme("Duyuruları aç", duyurulariAc, "yg-link"));
+      duyuruYeri.hidden = false;
+    }).catch(() => {});
+  }
 }
