@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {commentCountText} from '../js/kitap-kulubu/interactions-ui.mjs';
+test('comment count is available before expansion and bounded count is explicit',()=>{assert.equal(commentCountText(0),'0 yorum');assert.equal(commentCountText(5),'5 yorum');assert.equal(commentCountText(10),'10 yorum');assert.equal(commentCountText(20),'20+ yorum');});
