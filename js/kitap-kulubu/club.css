@@ -504,3 +504,44 @@ body[data-surface="portal"] .kc-book-choice small {
 
 [data-club-section] [data-member-directory]{display:none!important;}[data-club-section="uyeler"] [data-member-directory]{display:block!important;}.kc-directory-row{display:flex;align-items:center;justify-content:space-between;gap:12px;}.kc-directory-row span{font-size:13px;color:inherit;}
 .kc-reactions .kc-comment-toggle{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-weight:700;}.kc-feed-shortcut{margin-top:12px;padding:10px 12px;min-height:44px;border:1px solid #6F9376;border-radius:12px;color:#294E3B;background:#F0F5E9;}.kc-mod{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.kc-mod .kc-text-button{display:inline-flex;align-items:center;min-height:44px;padding:7px 12px;border:1px solid #CBD9CA;border-radius:10px;color:inherit;background:transparent;}
+
+/* Compact book-club actions. Four reactions + comment count always stay in a single row. */
+.kc-reactions {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(44px,1fr)) minmax(70px,1.55fr);
+  align-items:center;gap:4px;max-width:440px;overflow-x:auto;
+}
+.kc-reactions button[data-react],.kc-reactions .kc-comment-toggle{
+  box-sizing:border-box;display:flex;align-items:center;justify-content:center;
+  gap:3px;min-width:0;min-height:44px;margin:0;padding:4px 3px;
+  white-space:nowrap;line-height:1.15;font-size:14px;font-variant-numeric:tabular-nums;
+}
+.kc-reactions button[data-react] span{font-size:12px;}
+.kc-reactions .kc-comment-toggle{font-size:12px;font-weight:700;}
+.kc-reactions .kc-comment-toggle svg{width:15px;height:15px;flex:none;}
+.kc-interactions [data-interaction-status]:empty,.kc-interactions [data-interaction-error]:empty{display:none;}
+.kc-post-head,.kc-reply-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;}
+.kc-post-meta,.kc-reply-meta{display:flex;flex:1;flex-wrap:wrap;align-items:baseline;gap:3px 10px;min-width:0;}
+.kc-post-meta strong,.kc-reply-meta strong{overflow-wrap:anywhere;min-width:0;}
+.kc-mod-menu{position:relative;flex:none;margin:0;}
+.kc-mod-menu summary{
+  box-sizing:border-box;display:grid;place-items:center;list-style:none;
+  width:44px;height:44px;min-height:44px;border:1px solid #CCD9C6;
+  border-radius:50%;background:#fff;color:#294332;cursor:pointer;
+}
+.kc-mod-menu summary::-webkit-details-marker{display:none;}
+.kc-mod-menu summary::marker{content:"";}
+.kc-mod-menu[open] summary{background:#E5EFDF;border-color:#64886B;}
+.kc-mod-menu summary:focus-visible,.kc-mod-options button:focus-visible{outline:2px solid #477650;outline-offset:2px;}
+.kc-mod-options{position:absolute;top:calc(100% + 6px);right:0;z-index:25;width:188px;max-width:calc(100vw - 32px);padding:5px;border:1px solid #D6E0D5;border-radius:13px;background:#fff;box-shadow:0 8px 24px rgba(30,60,40,.15);}
+.kc-mod-menu:not([open]) .kc-mod-options{display:none;}
+.kc-mod-options .kc-text-button{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;margin:0;padding:8px 10px;min-height:44px;text-align:left;border:0;border-radius:8px;background:transparent;color:#294332;font-size:14px;}
+.kc-mod-options .kc-text-button:hover,.kc-mod-options .kc-text-button:focus-visible{background:#EAF2E6;}
+.kc-mod-options .kc-text-button svg{width:17px;height:17px;flex:none;}
+@media(max-width:360px){
+  .kc-post[data-post-id]{padding:12px;}
+  .kc-reactions{gap:3px;}
+  .kc-reactions button[data-react]{font-size:13px;gap:2px;padding-inline:2px;}
+  .kc-reactions button[data-react] span,.kc-reactions .kc-comment-toggle{font-size:11px;}
+  .kc-reactions .kc-comment-toggle svg{width:13px;height:13px;}
+}
