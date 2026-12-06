@@ -1,5 +1,5 @@
 import { auth, db, fb, onAuthStateChanged, callPoll } from "./adapter.mjs";
-import { createStore } from "./store.mjs?v=260";
+import { createStore } from "./store.mjs?v=261";
 import { mountManagement } from "./admin-ui.mjs?v=260";
 const host = document.getElementById("club");
 const geri = document.querySelector("[data-kc-back]");
