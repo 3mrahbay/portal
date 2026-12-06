@@ -22,3 +22,5 @@ export { auth, db, fb, onAuthStateChanged };
 
 import {getFunctions,httpsCallable} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-functions.js';
 export const callPoll = data => httpsCallable(getFunctions(auth.app,'europe-west3'),'kitapKulubuOylama')(data).then(result=>result.data);
+
+export const callDirectory=()=>httpsCallable(getFunctions(auth.app,'europe-west3'),'kitapKulubuUyeDizini')({}).then(r=>r.data);

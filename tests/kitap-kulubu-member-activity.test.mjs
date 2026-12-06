@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {memberShareCounts,sortClubMembers} from '../js/kitap-kulubu/member-activity.mjs';
+test('counts one original post per item, excludes deleted, sorts by total',()=>{const c=memberShareCounts([{authorUid:'a',text:'x',image:'yes'},{authorUid:'a',text:'y'},{authorUid:'b',image:'yes'},{authorUid:'b',text:'gone',deleted:true}]);assert.deepEqual(c.get('a'),{total:2,photos:1,text:2});assert.deepEqual(sortClubMembers([{id:'b',name:'B'},{id:'a',name:'A'},{id:'c',name:'C'}],c).map(x=>x.id),['a','b','c']);});

@@ -1,3 +1,5 @@
+import {mountMemberDirectory} from './member-directory.mjs';
+import {createModeration,canModerate,reportMessage} from './moderation.mjs';
 import {mountClubNoticePanel} from "./club-notice-panel.mjs";
 import {PRIVATE_NOTES_ENABLED,mountPrivateNotes} from './private-notes.mjs';
 import {clubMenuMarkup,showClubSection,initialClubSection} from "./menu.mjs";
@@ -15,7 +17,7 @@ export async function mountClub(root, store) {
   const params = new URLSearchParams(root.ownerDocument.defaultView?.location.search || '');
   const safeId = value => value && value.length <= 1500 && !/[\x00-\x1f/\\]/.test(value) ? value : '';
   const targetBook = safeId(params.get('book')), targetPost = safeId(params.get('post'));
-  let targetStop = null, targetOpened = false, pollPanel = null, notesStop = null, noticesStop = null;
+  let targetStop = null, targetOpened = false, pollPanel = null, notesStop = null, noticesStop = null, directoryStop = null;
   let alive = true,
     access,
     books = [],
@@ -32,7 +34,8 @@ export async function mountClub(root, store) {
     oldCursor = null,
     hasOlder = false,
     olderLoaded = false;
-  const interactions = createPhotoInteractions(root, store);
+  let moderation=createModeration(null,"");
+  const interactions = createPhotoInteractions(root, store,()=>moderation);
   const syncInteractions = () => interactions.sync(selected, posts, access, member);
   const listeners = [];
   const listen = (event, fn) => {
@@ -45,6 +48,7 @@ export async function mountClub(root, store) {
     pollPanel?.stop();
     notesStop?.();
     noticesStop?.();
+    directoryStop?.();
     alive = false;
     generation++;
     targetStop?.();
@@ -71,6 +75,7 @@ export async function mountClub(root, store) {
     return stop;
   }
   if (!alive) return stop;
+  try { moderation=createModeration(root.ownerDocument.defaultView?.localStorage,access.uid); } catch { moderation=createModeration(null,access.uid); }
   if (!access.read) {
     root.innerHTML =
       '<section class="kc-state"><div class="kc-state-icon">☕</div><h1>Kitap Kulübü</h1><p>Bu alan onaylı anne hesapları ve okul ekibine açıktır. Hesabınız anne olarak kayıtlı olduğu halde bu ekranı görüyorsanız okul ekibine bilgi verin.</p><button type="button" class="kc-state-action" data-kc-page-back>Ana sayfaya dön</button></section>';
@@ -80,7 +85,7 @@ export async function mountClub(root, store) {
     });
     return stop;
   }
-  root.innerHTML = `<header class="kc-heading kc-heading-illustrated"><a class="kc-hero-poster" href="assets/kitap-kulubu/annelerle-kitap-kulubu.jpeg" target="_blank" rel="noopener" aria-label="Annelerle Kitap Kulübü afişini büyük aç"><img src="assets/kitap-kulubu/annelerle-kitap-kulubu.jpeg" width="1024" height="1536" alt="Annelerle Kitap Kulübü: Bir kitap, birçok duygu, güzel bir buluşma. Ebeveynliği Hissetmek buluşması, 26 Kasım Perşembe saat 19.00, Bir Çiçek’te." fetchpriority="high" decoding="async"></a><div class="kc-hero-copy"><p class="bk-eyebrow">ANNELER İLE · KİTAP & ÇAY</p><h1>Kitap Kulübü</h1><p class="kc-hero-tagline">Bir kitap, birçok duygu,<br>güzel bir buluşma.</p><p>Birlikte okuyalım, deneyimlerimizi paylaşalım.</p><span class="kc-hero-note">Okuduklarımızdan hayatımıza, içten bir sohbet molası.</span></div></header><p role="alert" data-error class="kc-error"></p>${clubMenuMarkup({polls:!!store.polls,privateNotes:PRIVATE_NOTES_ENABLED&&!!store.privateNotes,notices:!!store.clubNotices})}<div class="kc-section-admin">${access.manage ? "<a class=\"kc-admin-link\" href=\"kitap-kulubu-yonetim.html\">Kitap Kulübü Yönetimi</a>" : ""}</div><section class="kc-section-heading" data-kc-section-heading aria-live="polite"><h2></h2><p></p></section><nav class="kc-tabs" aria-label="Kitaplık"><button data-tab="active" aria-pressed="true">Buluşmalar</button><button data-tab="archive" aria-pressed="false">Geçmiş okumalar</button></nav><section data-private-notes hidden></section><section data-club-notice-panel><p class="kc-notice-state" data-notice-state role="status"></p><div data-notice-list hidden></div></section><section data-club-polls></section><div data-library class="kc-library" aria-live="polite">Kitaplar yükleniyor…</div><section data-book hidden></section>`;
+  root.innerHTML = `<header class="kc-heading kc-heading-illustrated"><a class="kc-hero-poster" href="assets/kitap-kulubu/annelerle-kitap-kulubu.jpeg" target="_blank" rel="noopener" aria-label="Annelerle Kitap Kulübü afişini büyük aç"><img src="assets/kitap-kulubu/annelerle-kitap-kulubu.jpeg" width="1024" height="1536" alt="Annelerle Kitap Kulübü: Bir kitap, birçok duygu, güzel bir buluşma. Ebeveynliği Hissetmek buluşması, 26 Kasım Perşembe saat 19.00, Bir Çiçek’te." fetchpriority="high" decoding="async"></a><div class="kc-hero-copy"><p class="bk-eyebrow">ANNELER İLE · KİTAP & ÇAY</p><h1>Kitap Kulübü</h1><p class="kc-hero-tagline">Bir kitap, birçok duygu,<br>güzel bir buluşma.</p><p>Birlikte okuyalım, deneyimlerimizi paylaşalım.</p><span class="kc-hero-note">Okuduklarımızdan hayatımıza, içten bir sohbet molası.</span></div></header><p role="alert" data-error class="kc-error"></p>${clubMenuMarkup({polls:!!store.polls,privateNotes:PRIVATE_NOTES_ENABLED&&!!store.privateNotes,notices:!!store.clubNotices,directory:!!store.clubDirectory})}<div class="kc-section-admin">${access.manage ? "<a class=\"kc-admin-link\" href=\"kitap-kulubu-yonetim.html\">Kitap Kulübü Yönetimi</a>" : ""}</div><section class="kc-section-heading" data-kc-section-heading aria-live="polite"><h2></h2><p></p></section><nav class="kc-tabs" aria-label="Kitaplık"><button data-tab="active" aria-pressed="true">Buluşmalar</button><button data-tab="archive" aria-pressed="false">Geçmiş okumalar</button></nav><section data-private-notes hidden></section><section data-member-directory></section><section data-club-notice-panel><p class="kc-notice-state" data-notice-state role="status"></p><div data-notice-list hidden></div></section><section data-club-polls></section><div data-library class="kc-library" aria-live="polite">Kitaplar yükleniyor…</div><section data-book hidden></section>`;
   if(store.polls){pollPanel=mountPolls(root.querySelector('[data-club-polls]'),store);pollPanel.setEnabled(access.staff);}
   let tab = "active";
   showClubSection(root,initialClubSection(params));
@@ -134,11 +139,16 @@ export async function mountClub(root, store) {
     target.innerHTML = list.length
       ? list
           .map(
-            (p) =>
-              `<article class="kc-post" data-post-id="${esc(p.id)}"><div class="kc-post-head"><strong>${esc(p.authorName)}</strong><time>${p.createdAt?.toDate ? esc(dateLabel(p.createdAt.toDate())) : "Gönderiliyor…"}</time></div>${p.deleted ? '<p class="kc-muted">Bu paylaşım kaldırıldı.</p>' : `<p class="kc-text">${esc(p.text)}</p>${p.image && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.image) ? `<img src="${p.image}" alt="${esc(p.authorName)} tarafından paylaşılan kitap kulübü fotoğrafı" loading="lazy">` : ""}${p.image ? `<div data-photo-interactions="${esc(p.id)}"></div>` : ""}${access.manage || p.authorUid === access.uid ? `<button class="kc-text-button" data-remove="${esc(p.id)}">Paylaşımı kaldır</button>` : ""}`}</article>`,
+            (p) => !p.deleted && moderation.hidden("post", p)
+              ? `<article class="kc-post" data-post-id="${esc(p.id)}"><p class="kc-muted">Bu paylaşımı sizin için gizlediniz.</p></article>`
+              :
+              `<article class="kc-post" data-post-id="${esc(p.id)}"><div class="kc-post-head"><strong>${esc(p.authorName)}</strong><time>${p.createdAt?.toDate ? esc(dateLabel(p.createdAt.toDate())) : "Gönderiliyor…"}</time></div>${p.deleted ? '<p class="kc-muted">Bu paylaşım kaldırıldı.</p>' : `<p class="kc-text">${esc(p.text)}</p>${p.image && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.image) ? `<img src="${p.image}" alt="${esc(p.authorName)} tarafından paylaşılan kitap kulübü fotoğrafı" loading="lazy">` : ""}${p.image ? `<div data-photo-interactions="${esc(p.id)}"></div>` : ""}${access.manage || p.authorUid === access.uid ? `<button class="kc-text-button" data-remove="${esc(p.id)}">Paylaşımı kaldır</button>` : ""}${canModerate(access, p, store) ? `<div class="kc-mod"><button type="button" class="kc-text-button" data-report-post="${esc(p.id)}">Bildir</button><button type="button" class="kc-text-button" data-block-author="${esc(p.authorUid)}" data-block-name="${esc(p.authorName)}">Bu üyeyi engelle</button></div>` : ""}`}</article>`,
           )
           .join("")
       : '<p class="kc-empty">Bu okumaya ait henüz paylaşım yok. Katılımcıların mesajları ve fotoğrafları burada birikecek.</p>';
+    const blocked = moderation.blockedNames();
+    if (blocked.length)
+      target.insertAdjacentHTML("beforeend", `<p class="kc-muted kc-blocked">Engellediğiniz üye sayısı: ${blocked.length}. Bu üyelerin paylaşım ve yanıtları size gösterilmez. <button type="button" class="kc-text-button" data-unblock>Engelleri kaldır</button></p>`);
     root.querySelector("[data-older]").hidden = !hasOlder;
     syncInteractions();
     openTarget();
@@ -184,7 +194,7 @@ export async function mountClub(root, store) {
     const details = eventDetails(book.id);
     const el = root.querySelector("[data-book]");
     el.hidden = false;
-    el.innerHTML = `<div class="kc-event"><p class="bk-eyebrow">${book.status === "archived" ? "GEÇMİŞ OKUMAMIZ" : "BİRLİKTE OKUYORUZ"}</p><h2>${esc(book.title)}</h2><p>${esc(book.authors)}</p><p class="kc-date">${esc(dateLabel(book.date))}</p><p>${esc(book.leader)} liderliğinde</p><p>${esc(book.place)}</p><details><summary>Buluşmayı keşfet</summary><h3>Neden buluşuyoruz?</h3><p>${esc(book.purpose)}</p><h3>Neden katılmalı?</h3><p>${esc(details.why)}</p><h3>Neler konuşacağız?</h3><ul>${details.topics.map(topic => `<li>${esc(topic)}</li>`).join("")}</ul><h3>Yanınızda ne getirmeli?</h3><p>${esc(details.preparation)}</p></details></div><h2 class="kc-feed-title">Paylaşım köşemiz</h2><div data-member-note class="kc-member-note"></div><form data-compose class="kc-compose" hidden><label for="kc-message">Sohbete bir not bırakın</label><textarea id="kc-message" maxlength="2000" rows="3" placeholder="Bu bölüm bana şunu düşündürdü…"></textarea><label class="kc-file">Fotoğraf ekle <input type="file" data-photo accept="image/jpeg,image/png,image/webp"></label><div data-photo-preview></div><p class="kc-muted">Yalnızca paylaşma izniniz olan fotoğrafları ekleyin.</p><button type="submit" class="bk-button">Paylaş</button><p data-save-status role="status"></p></form><div data-posts aria-live="polite">Paylaşımlar yükleniyor…</div><button data-older hidden>Daha eski paylaşımlar</button>`;
+    el.innerHTML = `<div class="kc-event"><p class="bk-eyebrow">${book.status === "archived" ? "GEÇMİŞ OKUMAMIZ" : "BİRLİKTE OKUYORUZ"}</p><h2>${esc(book.title)}</h2><p>${esc(book.authors)}</p><p class="kc-date">${esc(dateLabel(book.date))}</p><p>${esc(book.leader)} liderliğinde</p><p>${esc(book.place)}</p><details><summary>Buluşmayı keşfet</summary><h3>Neden buluşuyoruz?</h3><p>${esc(book.purpose)}</p><h3>Neden katılmalı?</h3><p>${esc(details.why)}</p><h3>Neler konuşacağız?</h3><ul>${details.topics.map(topic => `<li>${esc(topic)}</li>`).join("")}</ul><h3>Yanınızda ne getirmeli?</h3><p>${esc(details.preparation)}</p></details><button type="button" class="kc-text-button kc-feed-shortcut" data-open-book-feed>Paylaşımları ve yorumları gör →</button></div><h2 class="kc-feed-title">Paylaşım köşemiz</h2><div data-member-note class="kc-member-note"></div><form data-compose class="kc-compose" hidden><label for="kc-message">Sohbete bir not bırakın</label><textarea id="kc-message" maxlength="2000" rows="3" placeholder="Bu bölüm bana şunu düşündürdü…"></textarea><label class="kc-file">Fotoğraf ekle <input type="file" data-photo accept="image/jpeg,image/png,image/webp"></label><div data-photo-preview></div><p class="kc-muted">Yalnızca paylaşma izniniz olan fotoğrafları ekleyin.</p><button type="submit" class="bk-button">Paylaş</button><p data-save-status role="status"></p></form><div data-posts aria-live="polite">Paylaşımlar yükleniyor…</div><button data-older hidden>Daha eski paylaşımlar</button>`;
     composer();
     library();
     if (id === targetBook && targetPost && store.postById) {
@@ -221,14 +231,17 @@ export async function mountClub(root, store) {
       },
     );
   }
+  listen("kc-moderation",()=>renderPosts());
   listen("click", async (event) => {
     const button = event.target.closest("button");
     if (!button || busy) return;
     try {
+      if (button.hasAttribute("data-open-book-feed")) {showClubSection(root,selected?.status==="archived"?"anilar":"sohbet",{scroll:true});return;}
       if (button.dataset.kcMenu) {
         if(button.disabled)return;
         const key=button.dataset.kcMenu;
         noticesStop?.();noticesStop=null;
+        directoryStop?.();directoryStop=null;
         if(key==="notlar" && PRIVATE_NOTES_ENABLED && store.privateNotes){
           const panel=root.querySelector("[data-private-notes]");
           notesStop?.();notesStop=null;
@@ -242,6 +255,7 @@ export async function mountClub(root, store) {
           notesStop?.();notesStop=null;
           const panel=root.querySelector("[data-private-notes]");panel.hidden=true;panel.replaceChildren();
           showClubSection(root,key,{scroll:true,selectTab:true});
+          if(key==="uyeler"&&store.clubDirectory){const panel=root.querySelector("[data-member-directory]");if(access.staff||member?.status==="approved"){directoryStop=mountMemberDirectory(panel,store.clubDirectory,()=>alive&&(access.staff||member?.status==="approved"));}else panel.textContent="Üye listesi için kulüp üyeliğinizin onaylanması gerekir.";}
           if(key==="bildirimler"&&store.clubNotices)noticesStop=mountClubNoticePanel(root.querySelector("[data-club-notice-panel]"),store.clubNotices,access.uid,()=>alive);
         }
         return;
@@ -273,6 +287,32 @@ export async function mountClub(root, store) {
         root.querySelector("[data-photo-preview]").replaceChildren();
         root.querySelector("[data-photo]").value = "";
         draftId = null;
+      }
+      if (button.dataset.reportPost) {
+        const p = posts.get(button.dataset.reportPost);
+        if (p && canModerate(access,p,store) && !p.deleted && confirm("Bu paylaşım okul yönetimine bildirilecek ve sizin için gizlenecek. Devam edilsin mi?")) {
+          button.disabled = true;
+          await store.reportContent(reportMessage({ book: selected?.title, kind: "Paylaşım", author: p.authorName, text: p.text }));
+          moderation.hideItem("post", p.id);
+          renderPosts();
+          alert("Teşekkürler. Bildiriminiz okul yönetimine iletildi ve en geç 24 saat içinde incelenecek. Paylaşım sizin için gizlendi.");
+        }
+      }
+      if (button.dataset.blockAuthor) {
+        const name = button.dataset.blockName || "Bu üye";
+        if (confirm(name + " adlı üyenin paylaşımları ve yanıtları size gösterilmeyecek. Okul yönetimine de bilgi verilecek. Devam edilsin mi?")) {
+          button.disabled = true;
+          moderation.blockAuthor(button.dataset.blockAuthor, name);
+          renderPosts();
+          interactions.refresh();
+          try { await store.reportContent(reportMessage({ book: selected?.title, kind: "Üye engellendi", author: name, text: "", reason: "Üye, bu kullanıcı tarafından engellendi" })); } catch (e) { console.warn("engelleme bildirimi", e?.code || e); }
+          alert(name + " engellendi.");
+        }
+      }
+      if (button.hasAttribute("data-unblock") && confirm("Engellediğiniz üyelerin paylaşımları yeniden gösterilsin mi?")) {
+        moderation.unblockAll();
+        renderPosts();
+        interactions.refresh();
       }
       if (
         button.dataset.remove &&
@@ -361,6 +401,7 @@ export async function mountClub(root, store) {
   unsubs.push(
     store.member((m) => {
       member = m;
+      if(!access.staff&&m?.status!=="approved"){directoryStop?.();directoryStop=null;}
       if(!access.staff&&m?.status!=="approved"){notesStop?.();notesStop=null;}
       pollPanel?.setEnabled(access.staff || m?.status==='approved');
       composer();
