@@ -1,0 +1,19 @@
+    // V2 private notes. Must also exclude kitapKulubuNotlar from any permissive wildcard.
+    match /kitapKulubuNotlar/{uid} {
+      allow read, write: if false;
+      match /kitaplar/{bookId} {
+        function kkNotSahibi() { return kkYazar() && request.auth.uid == uid; }
+        function kkNotGecerli(d) {
+          return d.keys().hasAll(['text','page','completed','updatedAt'])
+            && d.keys().hasOnly(['text','page','completed','updatedAt'])
+            && d.text is string && d.text.size() <= 4000
+            && d.page is int && d.page >= 0 && d.page <= 9999
+            && d.completed is bool && d.updatedAt == request.time
+            && exists(/databases/$(database)/documents/kitapKulubu/$(bookId));
+        }
+        allow get: if kkNotSahibi();
+        allow list: if false;
+        allow create, update: if kkNotSahibi() && kkNotGecerli(request.resource.data);
+        allow delete: if kkNotSahibi();
+      }
+    }
