@@ -1,8 +1,9 @@
 import { escapeHTML as esc, dateLabel } from './core.mjs';
 import { REACTIONS } from './interactions-store.mjs';
+import { canModerate, reportMessage, createModeration } from './moderation.mjs';
 
 // Keep the same nodes/listeners across feed snapshots so typing is not lost.
-export function createPhotoInteractions(root, store) {
+export function createPhotoInteractions(root, store, moderationOf = () => createModeration(null, '')) {
   const cards = new Map();
   function clear() { for (const card of cards.values()) card.stop(); cards.clear(); }
   function sync(book, posts, access, member) {
@@ -15,14 +16,14 @@ export function createPhotoInteractions(root, store) {
       if (!host) continue;
       const key = book.id + '/' + post.id;
       wanted.add(key);
-      if (!cards.has(key)) cards.set(key, mount(book.id, post.id, access));
+      if (!cards.has(key)) cards.set(key, mount(book.id, post.id, access, book.title));
       const card = cards.get(key);
       if (host.firstElementChild !== card.el) host.replaceChildren(card.el);
       card.writable(book.status === 'active');
     }
     for (const [key, card] of cards) if (!wanted.has(key)) {card.stop(); cards.delete(key);}
   }
-  function mount(book, post, access) {
+  function mount(book, post, access, bookTitle = '') {
     const el = root.ownerDocument.createElement('section');
     el.className = 'kc-interactions';
     el.setAttribute('aria-label','Fotoğraf yanıtları ve tepkileri');
@@ -54,7 +55,8 @@ export function createPhotoInteractions(root, store) {
     };
     function renderReplies() {
       const rows = new Map([...older, ...latest]);
-      find('[data-replies]').innerHTML = [...rows.values()].sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)||b.id.localeCompare(a.id)).map(r=>`<article class="kc-reply"><div><strong>${esc(r.authorName)}</strong> <time>${r.createdAt?.toDate ? esc(dateLabel(r.createdAt.toDate())) : 'Gönderiliyor…'}</time></div><p class="kc-text">${esc(r.text)}</p>${access.manage || r.authorUid===access.uid ? `<button type="button" class="kc-text-button" data-delete-reply="${esc(r.id)}">Yanıtı kaldır</button>`:''}</article>`).join('') || '<p class="kc-muted">İlk yanıtı siz yazın.</p>';
+      const mod = moderationOf();
+      find('[data-replies]').innerHTML = [...rows.values()].filter(r=>!mod.hidden('reply',r)).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0)||b.id.localeCompare(a.id)).map(r=>`<article class="kc-reply"><div><strong>${esc(r.authorName)}</strong> <time>${r.createdAt?.toDate ? esc(dateLabel(r.createdAt.toDate())) : 'Gönderiliyor…'}</time></div><p class="kc-text">${esc(r.text)}</p>${access.manage || r.authorUid===access.uid ? `<button type="button" class="kc-text-button" data-delete-reply="${esc(r.id)}">Yanıtı kaldır</button>`:''}${canModerate(access,r,store)?`<div class="kc-mod"><button type="button" class="kc-text-button" data-report-reply="${esc(r.id)}">Bildir</button><button type="button" class="kc-text-button" data-block-reply-author="${esc(r.id)}">Bu üyeyi engelle</button></div>`:''}</article>`).join('') || '<p class="kc-muted">İlk yanıtı siz yazın.</p>';
       find('[data-more]').hidden = !more;
     }
     unsub.push(store.reactions(book, post, rows => {
@@ -93,6 +95,27 @@ export function createPhotoInteractions(root, store) {
           const emoji=button.dataset.insert;
           if(input.value.length+emoji.length<=500){input.setRangeText(emoji,input.selectionStart,input.selectionEnd,'end');draftId=null;input.focus();}
         }
+        const reply=id=>latest.get(id)||older.get(id);
+        if(button.dataset.reportReply) {
+          const r=reply(button.dataset.reportReply);
+          if(r && confirm('Bu yanıt okul yönetimine bildirilecek ve sizin için gizlenecek. Devam edilsin mi?')) {
+            button.disabled=true;
+            await store.reportContent(reportMessage({book:bookTitle,kind:'Fotoğraf yanıtı',author:r.authorName,text:r.text}));
+            moderationOf().hideItem('reply',r.id);
+            if(live)renderReplies();
+            alert('Teşekkürler. Bildiriminiz okul yönetimine iletildi ve en geç 24 saat içinde incelenecek. Yanıt sizin için gizlendi.');
+          }
+        }
+        if(button.dataset.blockReplyAuthor) {
+          const r=reply(button.dataset.blockReplyAuthor), name=r?.authorName||'Bu üye';
+          if(r && confirm(name+' adlı üyenin paylaşımları ve yanıtları size gösterilmeyecek. Okul yönetimine de bilgi verilecek. Devam edilsin mi?')) {
+            button.disabled=true;
+            moderationOf().blockAuthor(r.authorUid,name);
+            root.dispatchEvent(new CustomEvent('kc-moderation'));
+            try{await store.reportContent(reportMessage({book:bookTitle,kind:'Üye engellendi',author:name,text:'',reason:'Üye, bu kullanıcı tarafından engellendi'}));}catch(err){console.warn('engelleme bildirimi',err?.code||err);}
+            alert(name+' engellendi.');
+          }
+        }
         if(button.dataset.deleteReply && confirm('Bu yanıt kaldırılsın mı?')) {
           button.disabled=true;
           await store.removeReply(book,post,button.dataset.deleteReply);
@@ -120,7 +143,9 @@ export function createPhotoInteractions(root, store) {
       } catch(err){report(err);} finally {sending=false;if(live){controls();input.focus();}}
     });
     controls();
-    return {el, writable(value){writable=value && !denied;controls();}, stop(){live=false;unsub.forEach(f=>f());el.remove();}};
+    return {el, render(){if(live&&opened)renderReplies();}, writable(value){writable=value && !denied;controls();}, stop(){live=false;unsub.forEach(f=>f());el.remove();}};
   }
-  return {sync, clear};
+  function refreshAll() { for (const card of cards.values()) card.render(); }
+  root.addEventListener('kc-moderation', refreshAll);
+  return {sync, clear, refresh: refreshAll};
 }
