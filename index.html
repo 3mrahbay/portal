@@ -30877,55 +30877,13 @@ window.ozlukPuantajAyDegis = function(v) { window._ozlukPuantajAy = v; ozlukYukl
 // ── 5) BORDRO ──────────────────────────────────────────────────────
 async function ozlukBordroCiz() {
   const ay = window._ozlukBordroAy || ozlukBuAy();
-  document.getElementById("ozlukAraclar").innerHTML = `
-    <label style="font-size:12.5px; font-weight:600; color:#64748B;">Dönem:</label>
-    <input type="month" value="${ay}" onchange="ozlukBordroAyDegis(this.value)"
-      style="padding:8px 12px; border:1px solid var(--c-line,#E2E8F0); border-radius:9px; font-family:inherit; font-size:13px;">`;
-
-  const liste = [];
-  try {
-    const q = query(collection(db, "bordrolar"), where("donem", "==", ay));
-    const snap = await getDocs(q);
-    snap.forEach(d => liste.push({ id: d.id, ...d.data() }));
-  } catch (e) { console.warn("bordrolar", e); }
-
-  const harita = {};
-  liste.forEach(b => { harita[(b.personelEmail || "").toLowerCase()] = b; });
-  const toplam = liste.reduce((t, b) => t + (parseFloat(b.netMaas) || 0), 0);
-
-  document.getElementById("ozlukIcerik").innerHTML = `
-    <div style="background:#fff; border:1px solid var(--c-line,#E2E8F0); border-radius:12px; padding:12px 14px; margin-bottom:12px; display:inline-block;">
-      <div style="font-size:11px; font-weight:700; color:#64748B; text-transform:uppercase;">Toplam Net Ödeme</div>
-      <div style="font-size:22px; font-weight:700; color:#2B3674; margin-top:3px;">₺${toplam.toLocaleString("tr-TR")}</div>
-    </div>
-    <div style="overflow-x:auto; background:#fff; border:1px solid var(--c-line,#E2E8F0); border-radius:14px;">
-      <table style="width:100%; border-collapse:collapse; font-size:13.5px;">
-        <thead><tr style="background:#F8FAFC; text-align:left;">
-          <th style="padding:11px 14px; font-size:11.5px; text-transform:uppercase; color:#64748B;">Personel</th>
-          <th style="padding:11px 14px; font-size:11.5px; text-transform:uppercase; color:#64748B;">Net Maaş</th>
-          <th style="padding:11px 14px; font-size:11.5px; text-transform:uppercase; color:#64748B;">Durum</th>
-          <th style="padding:11px 14px;"></th>
-        </tr></thead>
-        <tbody>
-          ${ozlukPersoneller.map(p => {
-            const b = harita[(p.email || "").toLowerCase()];
-            const odendi = b && b.durum === "odendi";
-            return `<tr style="border-top:1px solid var(--c-line,#E2E8F0);">
-              <td style="padding:11px 14px; font-weight:700; color:#1E293B;">${escapeHtml(p.adSoyad || [p.ad, p.soyad].filter(Boolean).join(" ") || p.email)}</td>
-              <td style="padding:11px 14px; color:#475569;">${b && b.netMaas ? "₺" + Number(b.netMaas).toLocaleString("tr-TR") : "—"}</td>
-              <td style="padding:11px 14px;">${b
-                ? (odendi ? `<span style="background:#D1FAE5;color:#065F46;padding:3px 10px;border-radius:11px;font-size:11.5px;font-weight:700;">Ödendi</span>`
-                          : `<span style="background:#FEF3C7;color:#92400E;padding:3px 10px;border-radius:11px;font-size:11.5px;font-weight:700;">Hazır</span>`)
-                : `<span style="background:#F1F5F9;color:#64748B;padding:3px 10px;border-radius:11px;font-size:11.5px;font-weight:700;">Bordro yok</span>`}</td>
-              <td style="padding:11px 14px;">${b && !odendi
-                ? `<button onclick="ozlukBordroOdendi('${escapeHtml(p.email)}','${ay}')" style="padding:6px 12px; border:none; background:#2D5E3E; color:#fff; border-radius:8px; cursor:pointer; font-family:inherit; font-size:12.5px; font-weight:700;">Ödendi işaretle</button>`
-                : ""}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>
-    <div style="margin-top:10px; font-size:12.5px; color:var(--c-muted,#64748B);">Bordro hesaplaması ZEKY uygulamasından yapılır; burada görüntülenir ve ödeme işaretlenir.</div>`;
+  const m = await modulYukle("personel-bordro");
+  if (!m) throw new Error("Bordro ekranı yüklenemedi.");
+  await m.panelRender("ozlukIcerik", ozlukPersoneller, ay, {
+    ayDegis: window.ozlukBordroAyDegis,
+    odendi: window.ozlukBordroOdendi,
+    aktifMi: () => ozlukAktifSekme === "bordro" && (window._ozlukBordroAy || ozlukBuAy()) === ay
+  });
 }
 window.ozlukBordroAyDegis = function(v) { window._ozlukBordroAy = v; ozlukYukle(); };
 window.ozlukBordroOdendi = async function(email, ay) {

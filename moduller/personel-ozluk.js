@@ -5,7 +5,7 @@
 //        izinli-raporlu ve iznin bitiş tarihi), bugün ve bu hafta
 //        çalışılan süre, son uygulama kullanımı. Canlı güncellenir.
 // Ayrıntı (çalışana tıklayınca):
-//   Özet       · aylık takvim (izin/rapor türüne göre renkli), göstergeler
+//   Özet       · seçilen günün hareketleri, aylık takvim ve göstergeler
 //   Giriş-Çıkış· günlük / haftalık / aylık saat grafiği, günlük zaman
 //                çizelgesi (çalışma + mola), ham kayıtlar
 //   İzinler    · yıllık izin hakkı, geçmiş, süren iznin bitişi
@@ -18,7 +18,8 @@
 
 import { izinMetrikleri, izinTurKodu, izinDurumKodu, IZIN_TURLERI, izinSureOzeti } from "../js/personel-izin-core.js?v=2";
 
-import { gunuHesapla, dakikaYaz } from "../js/personel-puantaj-core.js?v=1";
+import { gunuHesapla, dakikaYaz, okulGunu } from "../js/personel-puantaj-core.js?v=1";
+import { bordroNet, bordroPara, bordroKalemleri } from "./personel-bordro.js?v=1";
 export { gunuHesapla };
 
 const P = () => window.PortalAPI;
@@ -67,16 +68,19 @@ function gunEkle(t, n) { const d = new Date(t); d.setDate(d.getDate() + n); retu
 function haftaBasi(t) { const d = new Date(t.getFullYear(), t.getMonth(), t.getDate()); const g = d.getDay(); d.setDate(d.getDate() + (g === 0 ? -6 : 1 - g)); return d; }
 function saatDk(dk) { return dakikaYaz(dk); }
 function kisaSure(dk) { const n = Math.max(0, Math.round(dk)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; }
-function saat(t) { return t ? `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` : "—"; }
+const okulSaat = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+function saat(t) { return t ? okulSaat.format(t) : "—"; }
+function okulDakikasi(t) { const [sa, dk] = saat(t).split(":").map(Number); return sa * 60 + dk; }
+function okulBugunu() { return tarihTen(okulGunu()); }
 function tarihYaz(t, yil = false) { return `${t.getDate()} ${AYLAR[t.getMonth()]}${yil || t.getFullYear() !== new Date().getFullYear() ? " " + t.getFullYear() : ""}`; }
 function tarihOku(z) { if (!z) return null; if (typeof z.toDate === "function") return z.toDate(); const t = new Date(z); return isNaN(t) ? null : t; }
-export function canliDurumBuguneAitMi(durum, bugun = gunKodu(new Date())) {
+export function canliDurumBuguneAitMi(durum, bugun = okulGunu()) {
   if (!durum || typeof durum !== "object") return false;
   const acikTarih = String(durum.tarih || "").slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(acikTarih)) return acikTarih === bugun;
   for (const alan of ["sonZaman", "guncellendi", "girisZamani", "cikisZamani", "zaman"]) {
     const t = tarihOku(durum[alan]);
-    if (t) return gunKodu(t) === bugun;
+    if (t) return okulGunu(t) === bugun;
   }
   return false;
 }
@@ -85,8 +89,8 @@ function goreceZaman(t) {
   const f = Date.now() - t.getTime();
   if (f < 60000) return "Az önce";
   if (f < 3600000) return `${Math.floor(f / 60000)} dk önce`;
-  if (gunKodu(t) === gunKodu(new Date())) return `Bugün ${saat(t)}`;
-  if (gunKodu(t) === gunKodu(gunEkle(new Date(), -1))) return `Dün ${saat(t)}`;
+  if (okulGunu(t) === okulGunu()) return `Bugün ${saat(t)}`;
+  if (okulGunu(t) === gunKodu(gunEkle(okulBugunu(), -1))) return `Dün ${saat(t)}`;
   const g = Math.floor(f / 86400000);
   return g < 7 ? `${g} gün önce` : tarihYaz(t);
 }
@@ -120,7 +124,7 @@ function izinBitisi(v) {
   const bit = tarihTen(a.bit);
   let donus = gunEkle(bit, 1);
   while (!isGunuMu(donus)) donus = gunEkle(donus, 1);
-  const kalan = Math.round((bit - tarihTen(gunKodu(new Date()))) / 86400000) + 1;
+  const kalan = Math.round((bit - tarihTen(okulGunu())) / 86400000) + 1;
   return { bit, donus, kalan };
 }
 
@@ -162,14 +166,18 @@ export function panelDurdur() {
 
 function abone() {
   const { db, fb } = P();
-  const hafta = gunKodu(haftaBasi(new Date()));
+  const hafta = gunKodu(haftaBasi(okulBugunu()));
+  pnl.puantajBaslangic = hafta;
   const uyar = (ne) => (e) => { if (pnl) { pnl.hata = "Bazı kayıtlar yüklenemedi. Görünen toplamlar eksik olabilir; sayfayı yenileyin."; cizPlanla(); } console.warn(`Personel ekranı · ${ne}:`, e?.code); };
   pnl.abonelikler = [
     fb.onSnapshot(fb.collection(db, "personelDurum"), s => {
       if (!pnl) return; pnl.durumlar = {}; s.forEach(d => { pnl.durumlar[kucuk(d.id)] = d.data() || {}; }); cizPlanla();
     }, uyar("durum")),
-    fb.onSnapshot(fb.query(fb.collection(db, "puantaj"), fb.where("tarih", ">=", hafta)), s => {
-      if (!pnl) return; pnl.puantaj = s.docs.map(d => ({ id: d.id, ...d.data() })); cizPlanla();
+    fb.onSnapshot(fb.query(fb.collection(db, "puantaj"), fb.where("tarih", ">=", hafta)), { includeMetadataChanges: true }, s => {
+      if (!pnl) return;
+      pnl.puantaj = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      if (!s.metadata?.fromCache) pnl.puantajHazir = true;
+      cizPlanla();
     }, uyar("puantaj")),
     fb.onSnapshot(fb.collection(db, "izinTalepleri"), s => {
       if (!pnl) return; pnl.izinler = s.docs.map(d => ({ id: d.id, ...d.data() })); cizPlanla();
@@ -185,12 +193,18 @@ function abone() {
 function cizPlanla() {
   if (!pnl || pnl.bekliyor) return;
   pnl.bekliyor = true;
-  setTimeout(() => { if (pnl) { pnl.bekliyor = false; ciz(); } }, 250);
+  const panel = pnl;
+  setTimeout(() => {
+    if (pnl !== panel) return;
+    pnl.bekliyor = false;
+    ciz();
+    if (dty?.hazir && ["ozet", "giris"].includes(dty.sekme)) detayCiz();
+  }, 250);
 }
 
 // ── bir çalışanın bugünkü durumu ──
 function kisiDurumu(p) {
-  const bugun = gunKodu(new Date());
+  const bugun = okulGunu();
   const kayit = pnl.puantaj.filter(k => kucuk(k.personelEmail) === p.email && k.tarih === bugun);
   const g = gunuHesapla(kayit, true);
   const izinler = pnl.izinler.filter(v => kucuk(v.personelEmail) === p.email);
@@ -212,7 +226,7 @@ function kisiDurumu(p) {
     const m = [...g.dilimler].reverse().find(d => d.tur === "mola"); alt = m ? `Mola başı ${saat(m.bas)}` : "";
   } else if (g.cikis) {
     kod = "cikti"; etiket = "Çıktı"; renk = "#475569"; acik = "#F1F5F9"; ik = "log-out"; alt = `${saat(g.giris)} – ${saat(g.cikis)}`;
-  } else if (isGunuMu(new Date())) {
+  } else if (isGunuMu(okulBugunu())) {
     kod = "gelmedi"; etiket = "Henüz giriş yok"; renk = "#94A3B8"; acik = "#F8FAFC"; ik = "clock";
     if (izin) { alt = `${izinGorunum(izin.tur).ad} talebi onay bekliyor`; }
   } else {
@@ -220,7 +234,8 @@ function kisiDurumu(p) {
   }
   // bu hafta
   let hafta = 0;
-  const haftaKayit = pnl.puantaj.filter(k => kucuk(k.personelEmail) === p.email);
+  const haftaBaslangic = gunKodu(haftaBasi(okulBugunu()));
+  const haftaKayit = pnl.puantaj.filter(k => kucuk(k.personelEmail) === p.email && k.tarih >= haftaBaslangic && k.tarih <= bugun);
   const gunler = {};
   haftaKayit.forEach(k => { (gunler[k.tarih] = gunler[k.tarih] || []).push(k); });
   for (const [kod2, l] of Object.entries(gunler)) hafta += gunuHesapla(l, kod2 === bugun).calisma;
@@ -242,23 +257,28 @@ function ciz() {
   const kap = pnl.kap;
   const liste = pnl.personeller.map(p => ({ p, d: kisiDurumu(p) }));
   const say = (k) => liste.filter(x => x.d.kod === k).length;
+  const incelenecek = liste.filter(x => x.d.bugun.sorunlar.length).length;
   const bekleyenTalep = pnl.izinler.filter(v => izinDurumKodu(v.durum) === "bekliyor").length;
   const f = pnl.filtre;
   let gorunen = liste;
   if (f.ara) { const q = f.ara.toLocaleLowerCase("tr"); gorunen = gorunen.filter(x => `${kisiAdi(x.p)} ${rolAdi(x.p)} ${x.p.email}`.toLocaleLowerCase("tr").includes(q)); }
   if (f.rol) gorunen = gorunen.filter(x => x.p.rol === f.rol);
-  if (f.durum) gorunen = gorunen.filter(x => x.d.kod === f.durum);
+  if (f.durum) gorunen = gorunen.filter(x => f.durum === "incele" ? x.d.bugun.sorunlar.length : x.d.kod === f.durum);
   const sira = { iceride: 0, molada: 1, izin: 2, gelmedi: 3, cikti: 4, tatil: 5 };
   gorunen.sort((a, b) => (sira[a.d.kod] - sira[b.d.kod]) || kisiAdi(a.p).localeCompare(kisiAdi(b.p), "tr"));
   const roller = [...new Set(pnl.personeller.map(p => p.rol).filter(Boolean))];
   const odak = document.activeElement && kap.contains(document.activeElement) ? document.activeElement.dataset.poFiltre : null;
   if (odak === "rol" || odak === "durum") return cizPlanla();
 
-  const kutu = (kod, ad, sayi, ik, renk) => `<button type="button" class="po-kutu${f.durum === kod ? " po-kutu-secili" : ""}" data-po-durum="${kod}" style="--po-renk:${renk}">
+  const kutu = (kod, ad, sayi, ik, renk) => `<button type="button" class="po-kutu${f.durum === kod ? " po-kutu-secili" : ""}" data-po-durum="${kod}" aria-pressed="${f.durum === kod}" style="--po-renk:${renk}">
       <span class="po-kutu-ikon">${ikon(ik, 18)}</span><span class="po-kutu-sayi">${sayi}</span><span class="po-kutu-ad">${ad}</span></button>`;
 
   kap.innerHTML = `
     ${pnl.hata ? `<div class="po-not" role="alert">${pnl.hata}</div>` : ""}
+    <div class="po-ekip-bas">
+      <div><h3>Bugün ekipte</h3><p>${esc(tarihYaz(okulBugunu(), true))} · ${liste.length} personel</p></div>
+      <button type="button" class="po-temizle" data-po-git="puantaj">${ikon("calendar-days", 16)} Aylık puantaj</button>
+    </div>
     <div class="po-kutular">
       ${kutu("iceride", "İçeride", say("iceride"), "log-in", "#15803D")}
       ${kutu("molada", "Molada", say("molada"), "coffee", "#B45309")}
@@ -267,6 +287,7 @@ function ciz() {
       ${kutu("cikti", "Çıktı", say("cikti"), "log-out", "#475569")}
     </div>
     ${bekleyenTalep ? `<button type="button" class="po-uyari" data-po-git="izin">${ikon("inbox", 16)}<span><strong>${bekleyenTalep} izin talebi</strong> onay bekliyor.</span><span class="po-uyari-git">İzin Talepleri ${ikon("chevron-right", 14)}</span></button>` : ""}
+    ${incelenecek ? `<button type="button" class="po-uyari" data-po-durum="incele" aria-pressed="${f.durum === "incele"}">${ikon("triangle-alert", 16)}<span><strong>${incelenecek} personelin</strong> bugünkü kayıtları incelenmeli.</span></button>` : ""}
     <div class="po-arac">
       <label class="po-ara">${ikon("search", 16)}<input type="search" placeholder="Çalışan ara" value="${esc(f.ara)}" data-po-filtre="ara" aria-label="Çalışan ara"></label>
       <select data-po-filtre="rol" aria-label="Görev"><option value="">Tüm görevler</option>${roller.map(r => `<option value="${esc(r)}"${r === f.rol ? " selected" : ""}>${esc(rolAdi({ rol: r }))}</option>`).join("")}</select>
@@ -280,25 +301,26 @@ function ciz() {
   kap.querySelectorAll("[data-po-durum]").forEach(b => b.addEventListener("click", () => { pnl.filtre.durum = pnl.filtre.durum === b.dataset.poDurum ? "" : b.dataset.poDurum; ciz(); }));
   kap.querySelectorAll("[data-po-filtre]").forEach(el => el.addEventListener(el.tagName === "INPUT" ? "input" : "change", () => { pnl.filtre[el.dataset.poFiltre] = el.value; ciz(); }));
   kap.querySelectorAll("[data-po-kisi]").forEach(el => el.addEventListener("click", () => detayAc(el.dataset.poKisi)));
-  kap.querySelector("[data-po-git]")?.addEventListener("click", () => window.ozlukSekme?.("izin"));
+  kap.querySelectorAll("[data-po-git]").forEach(b => b.addEventListener("click", () => window.ozlukSekme?.(b.dataset.poGit)));
   if (odak === "ara") { const i = kap.querySelector('[data-po-filtre="ara"]'); i?.focus(); i?.setSelectionRange?.(i.value.length, i.value.length); }
   ikonlariCiz();
 }
 
 function satirHtml(p, d) {
-  const hedef = 9 * 60;
-  const oran = Math.min(100, Math.round((d.bugun.calisma / hedef) * 100));
+  const g = d.bugun;
+  const toplam = g.calisma + g.mola;
+  const molaOrani = toplam ? g.mola / toplam * 100 : 0;
   const k = d.katilim, son = tarihOku(k?.sonGorulme);
-  return `<button type="button" class="po-satir" role="listitem" data-po-kisi="${esc(p.email)}" style="--po-renk:${d.renk};--po-acik:${d.acik}">
+  return `<div role="listitem"><button type="button" class="po-satir" data-po-kisi="${esc(p.email)}" style="--po-renk:${d.renk};--po-acik:${d.acik}">
     <span class="po-avatar">${esc(basHarf(p))}</span>
     <span class="po-kim"><span class="po-ad">${esc(kisiAdi(p))}</span><span class="po-rol">${esc(rolAdi(p))}</span></span>
-    <span class="po-durum"><span class="po-rozet">${ikon(d.ikon, 14)}${esc(d.etiket)}</span>${d.alt ? `<span class="po-durum-alt">${esc(d.alt)}</span>` : ""}</span>
+    <span class="po-durum"><span class="po-rozet">${ikon(d.ikon, 14)}${esc(d.etiket)}</span>${d.alt ? `<span class="po-durum-alt">${esc(d.alt)}</span>` : ""}${g.sorunlar.length ? `<span class="po-satir-incele">${ikon("triangle-alert", 13)} Kontrol gerekli</span>` : ""}</span>
     <span class="po-sure"><span class="po-sure-ust"><strong>${d.bugun.calisma ? kisaSure(d.bugun.calisma) : "—"}</strong> bugün</span>
-      <span class="po-cubuk"><span style="width:${oran}%"></span></span>
+      <span class="po-cubuk" aria-hidden="true">${toplam ? `<span style="width:${100 - molaOrani}%"></span><span style="width:${molaOrani}%"></span>` : ""}</span>
       <span class="po-sure-alt">Bu hafta ${kisaSure(d.hafta)} sa${d.bugun.mola ? ` · mola ${Math.round(d.bugun.mola)} dk` : ""}</span></span>
     <span class="po-uyg">${pnl.katilimIzni && yonetimMi() ? `${ikon("smartphone", 14)}<span>${esc(son ? goreceZaman(son) : "Kayıt yok")}</span>` : ""}</span>
     <span class="po-ok">${ikon("chevron-right", 18)}</span>
-  </button>`;
+  </button></div>`;
 }
 
 // ═════════════════════════ AYRINTI ═════════════════════════
@@ -313,8 +335,10 @@ async function detayAc(email) {
   kok.innerHTML = `<aside class="po-cekmece" role="dialog" aria-modal="true" aria-label="${esc(kisiAdi(p))} özlük ayrıntısı">
     <div class="po-bos"><span class="po-donen"></span>Kayıtlar yükleniyor</div></aside>`;
   document.body.appendChild(kok);
-  dty = { kok, p, sekme: "ozet", ay: new Date(new Date().getFullYear(), new Date().getMonth(), 1), grafik: "gun",
-          hafta: haftaBasi(new Date()), puantaj: [], bordro: [], akis: [], tasma: document.body.style.overflow };
+  const bugun = okulBugunu();
+  dty = { kok, p, sekme: "ozet", ay: new Date(bugun.getFullYear(), bugun.getMonth(), 1), grafik: "gun",
+          gun: gunKodu(bugun), akisCanlandir: true, hafta: haftaBasi(bugun),
+          puantaj: [], bordro: [], akis: [], odak: document.activeElement, tasma: document.body.style.overflow };
   document.body.style.overflow = "hidden";
   kok.addEventListener("click", e => { if (e.target === kok) detayKapat(); });
   document.addEventListener("keydown", detayTus, true);
@@ -334,20 +358,24 @@ async function detayAc(email) {
   if (bo.status === "fulfilled") dty.bordro = bo.value.docs.map(d => d.data());
   if (ak.status === "fulfilled") dty.akis = ak.value.docs.map(d => d.data());
   dty.akisIzni = ak.status === "fulfilled";
+  dty.hazir = true;
   detayCiz();
+  kok.querySelector("[data-po-kapat]")?.focus();
 }
 function detayTus(e) { if (e.key === "Escape") { e.preventDefault(); detayKapat(); } }
 function detayKapat() {
   if (!dty) return;
   document.removeEventListener("keydown", detayTus, true);
   document.body.style.overflow = dty.tasma || "";
+  const odak = dty.odak;
   dty.kok.remove(); dty = null;
+  (odak?.isConnected ? odak : pnl?.kap.querySelector("[data-po-kisi]"))?.focus({ preventScroll: true });
 }
 
 function gunlukHaritasi(kayitlar) {
   const h = {};
   kayitlar.forEach(k => { if (k.tarih) (h[k.tarih] = h[k.tarih] || []).push(k); });
-  const bugun = gunKodu(new Date());
+  const bugun = okulGunu();
   const sonuc = {};
   for (const [kod, l] of Object.entries(h)) sonuc[kod] = gunuHesapla(l, kod === bugun);
   return sonuc;
@@ -357,18 +385,24 @@ function detayCiz() {
   if (!dty) return;
   const { p } = dty;
   const d = kisiDurumu(p);
-  const gunler = gunlukHaritasi(dty.puantaj);
+  const guncel = pnl.puantajHazir
+    ? dty.puantaj.filter(k => k.tarih < pnl.puantajBaslangic)
+      .concat(pnl.puantaj.filter(k => kucuk(k.personelEmail) === p.email))
+    : dty.puantaj;
+  const gunler = gunlukHaritasi(guncel);
   const izinler = pnl.izinler.filter(v => kucuk(v.personelEmail) === p.email);
   const sekmeler = [["ozet", "Özet", "layout-dashboard"], ["giris", "Giriş-Çıkış", "clock"], ["izin", "İzinler", "calendar-days"], ["hakedis", "Hak ediş", "wallet"]];
   if (yonetimMi()) sekmeler.push(["uygulama", "Uygulama", "smartphone"]);
   let govde = "";
-  if (dty.sekme === "ozet") govde = ozetHtml(p, d, gunler, izinler);
+  if (dty.sekme === "ozet") govde = ozetHtml(gunler, izinler);
   else if (dty.sekme === "giris") govde = girisHtml(gunler);
   else if (dty.sekme === "izin") govde = izinHtml(p, izinler);
   else if (dty.sekme === "hakedis") govde = hakedisHtml(p, gunler, izinler);
   else govde = uygulamaHtml(p);
 
   const cek = dty.kok.querySelector(".po-cekmece");
+  const kaydirma = cek.querySelector(".po-c-govde")?.scrollTop || 0;
+  const odak = cek.contains(document.activeElement) ? Object.entries(document.activeElement.dataset)[0] : null;
   cek.innerHTML = `
     <header class="po-c-bas" style="--po-renk:${d.renk};--po-acik:${d.acik}">
       <span class="po-avatar po-avatar-buyuk">${esc(basHarf(p))}</span>
@@ -379,11 +413,45 @@ function detayCiz() {
     <nav class="po-sekmeler" role="tablist">${sekmeler.map(([k, a, i]) => `<button type="button" role="tab" aria-selected="${dty.sekme === k}" class="${dty.sekme === k ? "po-sekme-aktif" : ""}" data-po-sekme="${k}">${ikon(i, 15)}${a}</button>`).join("")}</nav>
     <div class="po-c-govde">${dty.hata ? `<div class="po-not" role="alert">${dty.hata}</div>` : ""}${dty.bordroHata && dty.sekme === "hakedis" ? `<div class="po-not" role="alert">Bordro yüklenemedi.</div>` : ""}${govde}</div>`;
   cek.querySelector("[data-po-kapat]").addEventListener("click", detayKapat);
-  cek.querySelectorAll("[data-po-sekme]").forEach(b => b.addEventListener("click", () => { dty.sekme = b.dataset.poSekme; detayCiz(); }));
+  cek.querySelectorAll("[data-po-sekme]").forEach(b => b.addEventListener("click", () => { dty.sekme = b.dataset.poSekme; dty.akisCanlandir = dty.sekme === "ozet"; detayCiz(); cek.querySelector(".po-c-govde").scrollTop = 0; }));
   cek.querySelectorAll("[data-po-ay]").forEach(b => b.addEventListener("click", () => { dty.ay = new Date(dty.ay.getFullYear(), dty.ay.getMonth() + Number(b.dataset.poAy), 1); detayCiz(); }));
   cek.querySelectorAll("[data-po-hafta]").forEach(b => b.addEventListener("click", () => { dty.hafta = gunEkle(dty.hafta, 7 * Number(b.dataset.poHafta)); detayCiz(); }));
   cek.querySelectorAll("[data-po-grafik]").forEach(b => b.addEventListener("click", () => { dty.grafik = b.dataset.poGrafik; detayCiz(); }));
-  cek.querySelectorAll("[data-po-gun]").forEach(b => b.addEventListener("click", () => { dty.hafta = haftaBasi(tarihTen(b.dataset.poGun)); dty.sekme = "giris"; detayCiz(); }));
+  cek.querySelectorAll("[data-po-gun]").forEach(b => b.addEventListener("click", () => {
+    dty.gun = b.dataset.poGun;
+    dty.akisCanlandir = true;
+    detayCiz();
+    cek.querySelector("[data-po-akis-baslik]")?.focus();
+    cek.querySelector(".po-c-govde").scrollTop = 0;
+  }));
+  cek.querySelector("[data-po-hafta-kayit]")?.addEventListener("click", () => {
+    dty.hafta = haftaBasi(tarihTen(dty.gun));
+    dty.sekme = "giris";
+    detayCiz();
+    const baslik = cek.querySelector("[data-po-hafta-akis]");
+    baslik?.focus();
+    baslik?.scrollIntoView({ block: "start" });
+  });
+  cek.querySelector("[data-po-duzeltmeler]")?.addEventListener("click", () => {
+    detayKapat();
+    window.ozlukSekme?.("duzeltme");
+  });
+  cek.querySelector("[data-po-bordroya]")?.addEventListener("click", () => {
+    window._ozlukBordroAy = seciliAyKodu();
+    detayKapat();
+    window.ozlukSekme?.("bordro");
+  });
+  cek.querySelector("[data-po-akisi-oynat]")?.addEventListener("click", () => {
+    dty.akisCanlandir = true;
+    detayCiz();
+  });
+  if (dty.sekme === "ozet") dty.akisCanlandir = false;
+  if (odak) {
+    const [anahtar, deger] = odak;
+    const alan = anahtar.replace(/[A-Z]/g, h => "-" + h.toLowerCase());
+    [...cek.querySelectorAll(`[data-${alan}]`)].find(el => el.dataset[anahtar] === deger)?.focus({ preventScroll: true });
+  }
+  cek.querySelector(".po-c-govde").scrollTop = kaydirma;
   ikonlariCiz();
 }
 
@@ -393,7 +461,7 @@ function ayGunleri(ay) {
   return Array.from({ length: son }, (_, i) => new Date(ay.getFullYear(), ay.getMonth(), i + 1));
 }
 function gunSinifi(kod, gunler, izinler) {
-  const t = tarihTen(kod), bugun = gunKodu(new Date());
+  const t = tarihTen(kod), bugun = okulGunu();
   const izin = gunIzni(izinler, kod);
   const g = gunler[kod];
   if (izin && !(g && g.calisma > 0)) {
@@ -410,7 +478,7 @@ function gunSinifi(kod, gunler, izinler) {
 function takvimHtml(gunler, izinler) {
   const ay = dty.ay, liste = ayGunleri(ay);
   const bosluk = (liste[0].getDay() + 6) % 7;
-  const bugun = gunKodu(new Date());
+  const bugun = okulGunu();
   const hucreler = liste.map(t => {
     const kod = gunKodu(t), s = gunSinifi(kod, gunler, izinler);
     let stil = "", ic = "", baslik = `${tarihYaz(t)} ${GUN_UZUN[t.getDay()]}`;
@@ -425,8 +493,8 @@ function takvimHtml(gunler, izinler) {
       baslik += ` · ${saatDk(s.g.calisma)} çalışma${s.g.mola ? `, ${Math.round(s.g.mola)} dk mola` : ""}${s.g.eksikCikis ? " · çıkış kaydı eksik" : ""}`;
     } else if (s.tur === "kayityok") baslik += " · kayıt yok";
     const sinif = ["po-gun", `po-g-${s.tur}`, s.tur === "izin" && !s.onayli ? "po-g-bekliyor" : "", s.g?.eksikCikis ? "po-g-eksik" : "", kod === bugun ? "po-g-bugun" : ""].filter(Boolean).join(" ");
-    const tik = s.tur === "calisti" || s.tur === "bugun";
-    return `<${tik ? `button type="button" data-po-gun="${kod}"` : "div"} class="${sinif}" style="${stil}" title="${esc(baslik)}">
+    const tik = kod <= bugun;
+    return `<${tik ? `button type="button" data-po-gun="${kod}" aria-pressed="${dty.gun === kod}" aria-label="${esc(baslik)}"` : "div"} class="${sinif}" style="${stil}" title="${esc(baslik)}">
       <span class="po-g-no">${t.getDate()}</span>${ic}</${tik ? "button" : "div"}>`;
   });
   const kullanilanTurler = new Set();
@@ -446,13 +514,13 @@ function ayMetrik(gunler, izinler, ay) {
   const izinGun = {};
   for (const t of ayGunleri(ay)) {
     const kod = gunKodu(t);
-    if (kod > gunKodu(new Date())) break;
+    if (kod > okulGunu()) break;
     const s = gunSinifi(kod, gunler, izinler);
     if (s.tur === "calisti") {
       calisma += s.g.calisma; mola += s.g.mola; gun++;
       if (s.g.eksikCikis) eksik++;
-      if (s.g.giris) girisler.push(s.g.giris.getHours() * 60 + s.g.giris.getMinutes());
-      if (s.g.cikis) cikislar.push(s.g.cikis.getHours() * 60 + s.g.cikis.getMinutes());
+      if (s.g.giris) girisler.push(okulDakikasi(s.g.giris));
+      if (s.g.cikis) cikislar.push(okulDakikasi(s.g.cikis));
     } else if (s.tur === "izin" && s.onayli && isGunuMu(t)) {
       const k = izinTurKodu(s.izin.tur); izinGun[k] = (izinGun[k] || 0) + 1;
     }
@@ -466,15 +534,15 @@ function gosterge(baslik, deger, alt = "", ik = "") {
   return `<div class="po-gosterge">${ik ? `<span class="po-gosterge-ikon">${ikon(ik, 16)}</span>` : ""}<span class="po-gosterge-bas">${esc(baslik)}</span><strong>${deger}</strong>${alt ? `<span class="po-gosterge-alt">${esc(alt)}</span>` : ""}</div>`;
 }
 
-function ozetHtml(p, d, gunler, izinler) {
+function ozetHtml(gunler, izinler) {
   const m = ayMetrik(gunler, izinler, dty.ay);
   const suren = izinler.map(v => ({ v, b: izinBitisi(v) })).filter(x => x.b && izinDurumKodu(x.v.durum) === "onaylandi"
-    && gunKodu(new Date()) >= izinAraligi(x.v).bas && gunKodu(new Date()) <= izinAraligi(x.v).bit);
+    && okulGunu() >= izinAraligi(x.v).bas && okulGunu() <= izinAraligi(x.v).bit);
   const uyari = suren.map(({ v, b }) => { const g = izinGorunum(v.tur); return `<div class="po-suren" style="--po-renk:${g.renk};--po-acik:${g.acik}">
       <span class="po-suren-ikon">${ikon(g.ikon, 20)}</span>
       <div><strong>${esc(g.ad)} sürüyor</strong><span>${esc(tarihYaz(tarihTen(izinAraligi(v).bas)))} – ${esc(tarihYaz(b.bit))} · ${b.kalan <= 1 ? "bugün bitiyor" : `${b.kalan} gün kaldı`}</span></div>
       <div class="po-suren-donus"><span>İşe dönüş</span><strong>${esc(tarihYaz(b.donus))} ${GUN_UZUN[b.donus.getDay()]}</strong></div></div>`; }).join("");
-  return `${uyari}
+  return `${gunAkisiHtml(dty.gun, gunler[dty.gun], izinler)}${uyari}
     <div class="po-gostergeler">
       ${gosterge("Bu ay çalışılan", saatDk(m.calisma), `${m.gun} gün`, "briefcase")}
       ${gosterge("Ortalama giriş", m.ortGiris, "", "log-in")}
@@ -482,7 +550,92 @@ function ozetHtml(p, d, gunler, izinler) {
       ${gosterge("Toplam mola", saatDk(m.mola), m.gun ? `günde ort. ${Math.round(m.mola / m.gun)} dk` : "", "coffee")}
     </div>
     ${takvimHtml(gunler, izinler)}
-    ${m.eksik ? `<div class="po-not">${ikon("triangle-alert", 16)}<span>Bu ay ${m.eksik} gün çıkış kaydı eksik. Günün üstüne tıklayıp Giriş-Çıkış sekmesinde görebilirsiniz; düzeltme için <strong>Çıkış Düzeltme</strong> sekmesini kullanın.</span></div>` : ""}`;
+    ${m.eksik ? `<div class="po-not">${ikon("triangle-alert", 16)}<span>Bu ay ${m.eksik} gün çıkış kaydı eksik. Günlük hareketleri takvimden açabilirsiniz. Düzeltme için <strong>Düzeltmeler</strong> sekmesini kullanın.</span></div>` : ""}`;
+}
+
+// ── Seçilen günün hareketleri ──
+const HAREKET_TURLERI = {
+  giris: ["İşe giriş", "log-in", "#166534"],
+  cikis: ["İşten çıkış", "log-out", "#9F3434"],
+  "mola-basla": ["Mola başladı", "coffee", "#925008"],
+  "mola-bitir": ["Moladan dönüş", "corner-up-left", "#315D80"]
+};
+function hareketTuru(tip) {
+  return Object.hasOwn(HAREKET_TURLERI, tip) ? HAREKET_TURLERI[tip] : ["Diğer hareket", "dot", "#475569"];
+}
+function kayitYontemi(k) {
+  const yontem = String(k.yontem || "");
+  switch (yontem.toLowerCase()) {
+    case "qr": return "QR";
+    case "portal": return "Portal";
+    case "duzeltme": return "Düzeltilmiş kayıt";
+    case "manuel": return "Elle girildi";
+    default: return yontem;
+  }
+}
+
+function gunSeridiHtml(kod, dilimler) {
+  if (!dilimler.length) return "";
+  const dk = t => okulGunu(t) === kod ? okulDakikasi(t) : 1440;
+  const bas = Math.min(480, Math.floor(dk(dilimler[0].bas) / 120) * 120);
+  const bit = Math.max(1080, Math.ceil(dk(dilimler.at(-1).bit) / 120) * 120);
+  const oran = dk => (dk - bas) / (bit - bas) * 100;
+  const aralik = bit - bas > 720 ? 240 : 120;
+  const olcek = Array.from({ length: Math.floor((bit - bas) / aralik) + 1 }, (_, i) => bas + i * aralik);
+  if (olcek.at(-1) !== bit) olcek.push(bit);
+  const sureler = dilimler.map(d => {
+    const sol = oran(dk(d.bas));
+    const genislik = Math.max(0, oran(dk(d.bit)) - sol);
+    return `<span class="po-akis-dilim po-akis-${d.tur}${d.acik ? " po-akis-acik" : ""}" style="left:${sol}%;width:${genislik}%"></span>`;
+  }).join("");
+  return `<div class="po-akis-serit" aria-hidden="true">
+    <div class="po-akis-olcek">${olcek.map(dk => `<span style="left:${oran(dk)}%">${String(dk / 60).padStart(2, "0")}:00</span>`).join("")}</div>
+    <div class="po-akis-iz">${sureler}</div>
+    <div class="po-lejant"><span><i class="po-l po-akis-calisma"></i>Çalışma</span><span><i class="po-l po-akis-mola"></i>Mola</span></div>
+  </div>`;
+}
+
+function gunAkisiHtml(kod, g, izinler) {
+  const bugun = kod === okulGunu();
+  const tarih = tarihTen(kod);
+  const kayitlar = g?.kayitlar || [];
+  const izin = gunIzni(izinler, kod);
+  const onayliIzin = izin && izinDurumKodu(izin.durum) === "onaylandi";
+  const hata = dty.hata && !(pnl.puantajHazir && kod >= pnl.puantajBaslangic);
+  const hareketler = kayitlar.map(k => {
+    const [ad, simge, renk] = hareketTuru(k.tip);
+    const yontem = kayitYontemi(k);
+    return `<li class="po-akis-hareket" style="--po-hareket-renk:${renk}">
+      <span class="po-akis-nokta" aria-hidden="true">${ikon(simge, 16)}</span>
+      <span><strong>${esc(ad)}</strong>${yontem ? `<small>${esc(yontem)}</small>` : ""}</span>
+      <strong class="po-akis-saat">${saat(k._t)}</strong>
+    </li>`;
+  }).join("");
+  const sonDurum = g?.eksikCikis ? "Çıkış eksik" : g?.acik ? "Mesai sürüyor" : saat(g?.cikis);
+  const toplamlar = g?.giris ? `<dl class="po-akis-toplam">
+    <div><dt>Net çalışma</dt><dd>${saatDk(g.calisma)}</dd></div>
+    <div><dt>Mola</dt><dd>${saatDk(g.mola)}</dd></div>
+    <div><dt>İlk giriş</dt><dd>${saat(g.giris)}</dd></div>
+    <div><dt>Son çıkış</dt><dd>${sonDurum}</dd></div>
+  </dl>` : "";
+  const bos = hata ? "Bu günün hareketleri yüklenemedi." :
+    onayliIzin ? `${izinGorunum(izin.tur).ad} · giriş-çıkış kaydı yok.` :
+    "Bu gün için giriş, çıkış veya mola hareketi yok.";
+  return `<section class="po-bolum po-akis${dty.akisCanlandir ? " po-akis-animasyon" : ""}">
+    <div class="po-akis-bas">
+      <div><h4 tabindex="-1" data-po-akis-baslik>Günün akışı</h4>
+        <p>${bugun ? "Bugün · " : ""}${esc(tarihYaz(tarih, true))} ${GUN_UZUN[tarih.getDay()]}</p></div>
+      ${kayitlar.length ? `<button type="button" class="po-akis-oynat" data-po-akisi-oynat>${ikon("play", 15)} Akışı oynat</button>` : ""}
+    </div>
+    ${toplamlar}
+    ${gunSeridiHtml(kod, g?.dilimler || [])}
+    ${g?.sorunlar.length ? `<div class="po-not">${ikon("triangle-alert", 16)}<span>${g.sorunlar.map(esc).join(" · ")}</span></div>` : ""}
+    ${hareketler ? `<ol class="po-akis-hareketler">${hareketler}</ol>` : `<p class="po-akis-bos">${esc(bos)}</p>`}
+    <div class="po-akis-araclar">
+      <button type="button" class="po-akis-hafta" data-po-hafta-kayit>Haftanın kayıtlarını aç ${ikon("arrow-right", 15)}</button>
+      ${g?.sorunlar.length && yonetimMi() ? `<button type="button" class="po-akis-hafta" data-po-duzeltmeler>Düzeltmeleri aç ${ikon("arrow-right", 15)}</button>` : ""}
+    </div>
+  </section>`;
 }
 
 // ── Giriş-Çıkış: grafik + zaman çizelgesi + kayıtlar ──
@@ -506,7 +659,7 @@ function cubukGrafik(veri, birim = "sa") {
 }
 
 function grafikVerisi(gunler, izinler) {
-  const bugun = new Date();
+  const bugun = okulBugunu();
   if (dty.grafik === "gun") {
     return Array.from({ length: 14 }, (_, i) => {
       const t = gunEkle(bugun, i - 13), kod = gunKodu(t), g = gunler[kod], iz = gunIzni(izinler, kod);
@@ -531,7 +684,7 @@ function grafikVerisi(gunler, izinler) {
 
 function cizelgeHtml(gunler, izinler) {
   const BAS = 7 * 60, BIT = 20 * 60, ARALIK = BIT - BAS;
-  const yuzde = (t) => Math.max(0, Math.min(100, ((t.getHours() * 60 + t.getMinutes() - BAS) / ARALIK) * 100));
+  const yuzde = (t) => Math.max(0, Math.min(100, ((okulDakikasi(t) - BAS) / ARALIK) * 100));
   const satirlar = Array.from({ length: 7 }, (_, i) => {
     const t = gunEkle(dty.hafta, i), kod = gunKodu(t), g = gunler[kod], iz = gunIzni(izinler, kod);
     let cubuk = "", bilgi = "";
@@ -542,7 +695,7 @@ function cizelgeHtml(gunler, izinler) {
       const gor = izinGorunum(iz.tur);
       cubuk = `<span class="po-dilim-izin" style="--po-renk:${gor.renk};--po-acik:${gor.acik}">${ikon(gor.ikon, 13)} ${esc(gor.ad)}${izinDurumKodu(iz.durum) === "onaylandi" ? "" : " · onay bekliyor"}</span>`;
     } else {
-      bilgi = `<span class="po-c-saat po-soluk">${isGunuMu(t) ? (kod > gunKodu(new Date()) ? "" : "Kayıt yok") : "Hafta sonu"}</span>`;
+      bilgi = `<span class="po-c-saat po-soluk">${isGunuMu(t) ? (kod > okulGunu() ? "" : "Kayıt yok") : "Hafta sonu"}</span>`;
     }
     return `<div class="po-c-satir${g?.eksikCikis ? " po-c-eksik" : ""}">
       <span class="po-c-gun"><strong>${GUN_KISA[t.getDay()]}</strong> ${t.getDate()} ${AY_KISA[t.getMonth()]}</span>
@@ -557,7 +710,6 @@ function girisHtml(gunler) {
   const hbit = gunEkle(dty.hafta, 6);
   const haftaKayit = Object.entries(gunler).filter(([k]) => k >= gunKodu(dty.hafta) && k <= gunKodu(hbit))
     .sort((a, b) => b[0].localeCompare(a[0]));
-  const tipAd = { giris: ["Giriş", "log-in", "#15803D"], cikis: ["Çıkış", "log-out", "#B91C1C"], "mola-basla": ["Mola başladı", "coffee", "#B45309"], "mola-bitir": ["Mola bitti", "coffee", "#1D4ED8"] };
   const kayitlar = haftaKayit.flatMap(([kod, g]) => g.kayitlar.map(k => ({ kod, k })));
   return `<section class="po-bolum">
       <div class="po-bolum-bas"><h4>Çalışma süresi</h4>
@@ -566,17 +718,17 @@ function girisHtml(gunler) {
       <div class="po-lejant"><span><i class="po-l" style="background:${CALISMA}"></i>Çalışma (saat)</span>${dty.grafik !== "ay" ? `<span><i class="po-l po-l-hedef"></i>Hedef: ${dty.grafik === "gun" ? "günde 9" : "haftada 45"} saat</span>` : ""}<span><i class="po-l" style="background:#FDE7C4"></i>İzinli gün</span></div>
     </section>
     <section class="po-bolum">
-      <div class="po-bolum-bas"><h4>Günlük akış · ${esc(tarihYaz(dty.hafta))} – ${esc(tarihYaz(hbit))}</h4>
+      <div class="po-bolum-bas"><h4 tabindex="-1" data-po-hafta-akis>Haftanın akışı · ${esc(tarihYaz(dty.hafta))} – ${esc(tarihYaz(hbit))}</h4>
         <div class="po-gezin"><button type="button" data-po-hafta="-1" aria-label="Önceki hafta">${ikon("chevron-left", 16)}</button><button type="button" data-po-hafta="1" aria-label="Sonraki hafta">${ikon("chevron-right", 16)}</button></div></div>
       ${cizelgeHtml(gunler, izinler)}
       <div class="po-lejant"><span><i class="po-l" style="background:${CALISMA}"></i>Çalışma</span><span><i class="po-l" style="background:${MOLA}"></i>Mola</span><span><i class="po-l po-l-acik"></i>Devam ediyor</span></div>
     </section>
     <section class="po-bolum">
-      <div class="po-bolum-bas"><h4>Bu haftanın kayıtları</h4></div>
-      ${kayitlar.length ? `<div class="po-kayitlar">${kayitlar.map(({ kod, k }) => { const [a, i, r] = tipAd[k.tip] || [k.tip, "dot", "#64748B"];
+      <div class="po-bolum-bas"><h4>Seçili haftanın kayıtları</h4></div>
+      ${kayitlar.length ? `<div class="po-kayitlar">${kayitlar.map(({ kod, k }) => { const [a, i, r] = hareketTuru(k.tip);
         return `<div class="po-kayit"><span class="po-kayit-ikon" style="color:${r}">${ikon(i, 15)}</span><span class="po-kayit-ad">${esc(a)}</span>
           <span class="po-kayit-zaman">${GUN_KISA[tarihTen(kod).getDay()]} ${tarihTen(kod).getDate()} ${AY_KISA[tarihTen(kod).getMonth()]} · <strong>${saat(k._t)}</strong></span>
-          <span class="po-kayit-yontem">${esc(k.yontem === "duzeltme" ? "düzeltme" : k.yontem || "")}</span></div>`; }).join("")}</div>`
+          <span class="po-kayit-yontem">${esc(kayitYontemi(k))}</span></div>`; }).join("")}</div>`
         : `<div class="po-bos po-bos-kucuk">Bu hafta giriş-çıkış kaydı yok.</div>`}
     </section>`;
 }
@@ -617,7 +769,7 @@ function izinHtml(p, izinler) {
       <div class="po-bolum-bas"><h4>İzin geçmişi</h4></div>
       ${sirali.length ? `<div class="po-izinler">${sirali.map(v => {
         const g = izinGorunum(v.tur), dk = durumAd[izinDurumKodu(v.durum)] || durumAd.bekliyor, a = izinAraligi(v), b = izinBitisi(v);
-        const bugun = gunKodu(new Date()), surer = a && bugun >= a.bas && bugun <= a.bit && izinDurumKodu(v.durum) === "onaylandi";
+        const bugun = okulGunu(), surer = a && bugun >= a.bas && bugun <= a.bit && izinDurumKodu(v.durum) === "onaylandi";
         return `<div class="po-izin" style="--po-renk:${g.renk};--po-acik:${g.acik}">
           <span class="po-izin-ikon">${ikon(g.ikon, 18)}</span>
           <div class="po-izin-bilgi"><strong>${esc(g.ad)}</strong>
@@ -631,9 +783,13 @@ function izinHtml(p, izinler) {
 }
 
 // ── Hak ediş ──
+function seciliAyKodu() {
+  return gunKodu(dty.ay).slice(0, 7);
+}
+
 function hakedisHtml(p, gunler, izinler) {
   const ay = dty.ay;
-  const liste = ayGunleri(ay), bugunKod = gunKodu(new Date());
+  const liste = ayGunleri(ay), bugunKod = okulGunu();
   let isGunu = 0, gecen = 0, calisilan = 0, ucretli = 0, ucretsiz = 0, rapor = 0, eksik = 0, kayityok = 0, dk = 0;
   for (const t of liste) {
     if (!isGunuMu(t)) continue;
@@ -646,9 +802,9 @@ function hakedisHtml(p, gunler, izinler) {
     else if (s.tur === "izin" && s.onayli) { if (s.gor.rapor) rapor++; else if (s.gor.ucretli) ucretli++; else ucretsiz++; }
     else if (s.tur === "kayityok") kayityok++;
   }
-  const donem = `${ay.getFullYear()}-${String(ay.getMonth() + 1).padStart(2, "0")}`;
-  const bordro = dty.bordro.find(b => String(b.donem || b.ay || "").startsWith(donem));
-  const para = (n) => Number(n) ? Number(n).toLocaleString("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }) : "—";
+  const donem = seciliAyKodu();
+  const bordrolar = dty.bordro.filter(b => String(b.donem || b.ay || "").startsWith(donem));
+  const bordro = bordrolar.length === 1 ? bordrolar[0] : null;
   const satir = (ad, deger, renk, ik) => `<div class="po-hd-satir"><span>${ik ? ikon(ik, 15) : ""}<i class="po-l" style="background:${renk}"></i>${ad}</span><strong>${deger}</strong></div>`;
   return `<section class="po-bolum">
       <div class="po-bolum-bas"><h4>${AYLAR[ay.getMonth()]} ${ay.getFullYear()} gün dökümü</h4>
@@ -669,12 +825,12 @@ function hakedisHtml(p, gunler, izinler) {
       <p class="po-dipnot">Sağlık raporu ve ücretsiz izin günleri bordroda ayrıca değerlendirilir. Resmî tatiller bu dökümde ayrıca işaretlenmez.</p>
     </section>
     <section class="po-bolum">
-      <div class="po-bolum-bas"><h4>Bordro</h4></div>
+      <div class="po-bolum-bas"><h4>Bordro</h4><button type="button" class="po-temizle" data-po-bordroya>Bordro ekranını aç ${ikon("arrow-right", 15)}</button></div>
       ${bordro ? `<div class="po-hd">
-          ${satir("Net ödeme", para(bordro.netMaas), CALISMA, "banknote")}
-          ${bordro.brutMaas ? satir("Brüt", para(bordro.brutMaas), "#94A3B8", "receipt") : ""}
+          ${satir("Dönemin kayıtlı neti", bordroPara(bordroNet(bordro)), CALISMA, "banknote")}
+          ${bordroKalemleri(bordro).map(([etiket, deger]) => satir(etiket, bordroPara(deger), "#94A3B8", "receipt")).join("")}
           ${satir("Durum", bordro.durum === "odendi" || bordro.odendi ? "Ödendi" : "Ödeme bekliyor", bordro.durum === "odendi" || bordro.odendi ? "#15803D" : "#D97706", "badge-check")}
-        </div>` : `<div class="po-bos po-bos-kucuk">${AYLAR[ay.getMonth()]} için bordro kaydı yok ya da görme yetkiniz yok.</div>`}
+        </div>` : `<div class="po-bos po-bos-kucuk">${bordrolar.length > 1 ? "Bu dönem için birden fazla bordro kaydı bulundu." : `${AYLAR[ay.getMonth()]} için bordro kaydı yok ya da görme yetkiniz yok.`}</div>`}
     </section>`;
 }
 
@@ -729,6 +885,9 @@ function stilEkle() {
 .po-bos-kucuk { padding:16px 8px; font-size:13px; }
 .po-donen { width:16px; height:16px; border:2px solid #4A7C59; border-right-color:transparent; border-radius:50%; animation:poDon .8s linear infinite; }
 @keyframes poDon { to { transform:rotate(360deg); } }
+.po-ekip-bas { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin:0 0 14px; }
+.po-ekip-bas h3 { margin:0; color:#173B31; font-size:20px; font-weight:800; }
+.po-ekip-bas p { margin:3px 0 0; color:#475569; font-size:13px; }
 .po-kutular { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:10px; margin-bottom:12px; }
 .po-kutu { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto; column-gap:10px; align-items:center; text-align:left; padding:12px 14px; border:1.5px solid #E2E8F0; border-radius:14px; background:#fff; cursor:pointer; font:inherit; color:#1E293B; transition:border-color .15s, box-shadow .15s; }
 .po-kutu-sayi, .po-kutu-ad { min-width:0; overflow-wrap:anywhere; }
@@ -761,7 +920,9 @@ function stilEkle() {
 .po-durum-alt { font-size:12px; color:#64748B; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .po-sure { display:flex; flex-direction:column; gap:4px; min-width:0; }
 .po-sure-ust { font-size:12.5px; color:#64748B; } .po-sure-ust strong { font-size:15px; color:#1E293B; font-variant-numeric:tabular-nums; margin-right:2px; }
-.po-cubuk { height:6px; border-radius:999px; background:#EEF2F0; overflow:hidden; } .po-cubuk span { display:block; height:100%; border-radius:999px; background:${CALISMA}; }
+.po-cubuk { display:flex; height:6px; border-radius:999px; background:#EEF2F0; overflow:hidden; } .po-cubuk span { display:block; height:100%; border-radius:999px; background:${CALISMA}; }
+.po-cubuk span + span { background:${MOLA}; }
+.po-satir-incele { display:inline-flex; align-items:center; gap:5px; color:#925008; font-size:12px; font-weight:700; }
 .po-sure-alt { font-size:11.5px; color:#94A3B8; }
 .po-uyg { display:flex; align-items:center; gap:6px; font-size:12px; color:#64748B; min-width:0; } .po-uyg span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .po-ok { color:#CBD5E1; }
@@ -780,6 +941,44 @@ function stilEkle() {
 .po-sekmeler .po-sekme-aktif { color:#2D5E3E; border-bottom-color:#2D5E3E; }
 .po-c-govde { flex:1; overflow-y:auto; padding:18px 22px 28px; display:flex; flex-direction:column; gap:14px; overscroll-behavior:contain; }
 .po-bolum { background:#fff; border:1px solid #E8EDF2; border-radius:16px; padding:16px 18px; }
+.po-akis { padding:0; overflow:hidden; border-color:#D6E6DD; flex-shrink:0; }
+.po-akis-bas { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:17px 19px; background:linear-gradient(110deg,#173B31,#245043); color:#fff; }
+.po-akis-bas h4 { margin:0; color:inherit; font-size:19px; font-weight:800; }
+.po-akis-bas p { margin:4px 0 0; color:#E5F5EB; font-size:12px; }
+.po-akis-oynat, .po-akis-hafta { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:40px; padding:5px 10px; border:1px solid currentColor; border-radius:9px; color:inherit; background:transparent; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+.po-akis-oynat:hover { background:#FFFFFF21; }
+.po-akis-araclar { display:flex; flex-wrap:wrap; gap:8px; margin:0 18px 14px; }
+.po-akis-hafta { color:#246047; border-color:#D6E6DD; }
+.po-akis-hafta:hover { background:#EDF6F0; }
+.po-akis-toplam { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr)); gap:1px; margin:0; background:#DDEAE2; }
+.po-akis-toplam > div { min-width:0; padding:12px 14px; background:#F2F8F4; }
+.po-akis-toplam dt { color:#445B50; font-size:12px; }
+.po-akis-toplam dd { margin:2px 0 0; color:#173B31; font-size:16px; font-weight:800; font-variant-numeric:tabular-nums; }
+.po-akis-serit { padding:15px 22px 4px; }
+.po-akis-olcek { position:relative; height:20px; color:#475569; font-size:10.5px; font-variant-numeric:tabular-nums; }
+.po-akis-olcek span { position:absolute; transform:translateX(-50%); }
+.po-akis-olcek span:first-child { transform:none; }
+.po-akis-olcek span:last-child { transform:translateX(-100%); }
+.po-akis-iz { position:relative; height:12px; border-radius:10px; background:#E5EEE8; }
+.po-akis-dilim { position:absolute; height:100%; border-radius:4px; }
+.po-akis-calisma { background:${CALISMA}; }
+.po-akis-mola { background:${MOLA}; }
+.po-akis-acik { border:1px dashed #173B31; box-sizing:border-box; }
+.po-akis-hareketler { list-style:none; margin:6px 18px 12px; padding:0; }
+.po-akis-hareket { position:relative; display:grid; grid-template-columns:34px minmax(0,1fr) auto; align-items:center; gap:10px; min-height:45px; padding:5px 0; color:#20342B; font-size:13px; }
+.po-akis-hareket:not(:last-child)::after { content:""; position:absolute; left:16px; top:calc(50% + 16px); height:calc(100% - 32px); border-left:2px solid #D6E6DD; }
+.po-akis-nokta { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; color:var(--po-hareket-renk); background:color-mix(in srgb,var(--po-hareket-renk) 11%,white); }
+.po-akis-hareket small { display:block; color:#526357; font-size:11.5px; }
+.po-akis-saat { font-variant-numeric:tabular-nums; }
+.po-akis-bos { padding:13px 18px; margin:0; color:#475569; font-size:13px; }
+.po-akis .po-not { margin:10px 18px; }
+.po-akis-animasyon .po-akis-dilim { animation:poAkisSerit .75s ease-out both; }
+.po-akis-animasyon .po-akis-hareket { animation:poAkisGorun .35s ease-out both; }
+.po-akis-animasyon .po-akis-hareket:nth-child(2) { animation-delay:.09s; }
+.po-akis-animasyon .po-akis-hareket:nth-child(3) { animation-delay:.18s; }
+.po-akis-animasyon .po-akis-hareket:nth-child(n+4) { animation-delay:.27s; }
+@keyframes poAkisSerit { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0); } }
+@keyframes poAkisGorun { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
 .po-bolum-bas { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px; flex-wrap:wrap; }
 .po-bolum-bas h4 { margin:0; font-size:14.5px; font-weight:800; color:#1E293B; }
 .po-bolum-alt { font-size:12px; color:#94A3B8; }
@@ -798,6 +997,8 @@ function stilEkle() {
 .po-t-bas { font-size:11.5px; font-weight:700; color:#94A3B8; text-align:center; padding-bottom:2px; }
 .po-gun { position:relative; height:58px; border-radius:10px; border:1px solid #EEF2F0; background:#fff; display:flex; flex-direction:column; justify-content:space-between; padding:5px 6px; font:inherit; text-align:left; color:#334155; }
 button.po-gun { cursor:pointer; } button.po-gun:hover { box-shadow:0 0 0 2px #BFD8C7; }
+button.po-gun[aria-pressed="true"] { outline:2px solid #1D5E79; outline-offset:1px; }
+.po-uyari[aria-pressed="true"] { border-color:#925008; }
 .po-g-no { font-size:12px; font-weight:700; }
 .po-g-sure { font-size:11px; font-weight:700; font-variant-numeric:tabular-nums; align-self:flex-end; }
 .po-g-calisti { background:rgba(74,124,89,var(--po-yogun)); border-color:transparent; color:#10301D; }
@@ -874,7 +1075,7 @@ button.po-gun { cursor:pointer; } button.po-gun:hover { box-shadow:0 0 0 2px #BF
   .po-avatar { width:40px; height:40px; }
   .po-durum, .po-sure { grid-column:2 / 3; }
   .po-ok { grid-row:1; grid-column:3; }
-  .po-c-bas { padding:16px 14px 12px; } .po-c-govde { padding:14px 12px 24px; } .po-bolum { padding:14px; }
+  .po-c-bas { padding:16px 14px 12px; } .po-c-govde { padding:14px 12px 24px; } .po-bolum { padding:14px; } .po-akis { padding:0; }
   .po-c-olcek, .po-c-satir { grid-template-columns:62px 1fr; } .po-c-bilgi { grid-column:2; flex-direction:row; gap:8px; }
   .po-suren { flex-wrap:wrap; } .po-suren-donus { align-items:flex-start; }
   .po-kayit { grid-template-columns:22px 1fr auto; } .po-kayit-yontem { display:none; }
@@ -882,7 +1083,7 @@ button.po-gun { cursor:pointer; } button.po-gun:hover { box-shadow:0 0 0 2px #BF
   .po-canli { margin-left:0; }
   .po-sekmeler { padding:0 8px; } .po-sekmeler button { padding:11px 9px 10px; font-size:13px; }
 }
-@media (prefers-reduced-motion:reduce) { .po-donen, .po-canli span, .po-dilim-acik, .po-cekmece, .po-arka { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .po-donen, .po-canli span, .po-dilim-acik, .po-cekmece, .po-arka, .po-akis-animasyon .po-akis-dilim, .po-akis-animasyon .po-akis-hareket { animation:none; } .po-akis-oynat { display:none; } }
 `;
   document.head.appendChild(st);
 }
