@@ -1,0 +1,79 @@
+    // Personel nöbeti: tarih başına bir plan, yönetim için ayrı ve değişmez işlem izi.
+    function nobetPersonelAktif(email) {
+      let p = get(/databases/$(database)/documents/personeller/$(email)).data;
+      return p.get('aktif', true) != false && !(p.get('durum', 'aktif') in ['arsiv', 'pasif']);
+    }
+
+    function nobetYonetim() {
+      return isAdmin() || (isYonetim() && nobetPersonelAktif(personelEmail()));
+    }
+
+    function nobetKisiGecerli(kisi) {
+      return kisi is map && kisi.keys().hasOnly(['email', 'ad'])
+        && kisi.email is string && kisi.email.size() <= 180
+        && kisi.email.matches('[^/ ]+@[^/ ]+[.][^/ ]+')
+        && kisi.email == kisi.email.lower() && nobetPersonelAktif(kisi.email)
+        && kisi.ad is string && kisi.ad.size() > 0 && kisi.ad.size() <= 160;
+    }
+
+    function nobetTarih(gun) {
+      let parca = gun.split('-');
+      return timestamp.date(int(parca[0]), int(parca[1]), int(parca[2]));
+    }
+
+    function nobetYerelZaman() {
+      return request.time + duration.value(3, 'h');
+    }
+
+    function nobetYazimAcik(gun) {
+      let tarih = nobetTarih(gun);
+      let simdi = nobetYerelZaman();
+      return tarih > simdi.date() || (tarih == simdi.date() && simdi.time() < duration.value(1081, 'm'));
+    }
+
+    function nobetSabahGecti(gun) {
+      let simdi = nobetYerelZaman();
+      return nobetTarih(gun) == simdi.date() && simdi.time() >= duration.value(511, 'm');
+    }
+
+    function nobetPlanYazimi(gun, eski) {
+      let yeni = request.resource.data;
+      let izYolu = /databases/$(database)/documents/personelNobetleri/$(gun)/islemler/$(yeni.sonIslemId);
+      let sabahGecti = nobetSabahGecti(gun);
+      return gun.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') && yeni.tarih == gun
+        && nobetYazimAcik(gun)
+        && yeni.keys().hasOnly(['tarih', 'kapali', 'gorevli', 'sabah', 'surum', 'sonIslemId'])
+        && yeni.surum is int && yeni.surum == eski.get('surum', 0) + 1
+        && yeni.sonIslemId is string && yeni.sonIslemId.matches('[A-Za-z0-9]{20}')
+        && yeni.kapali is bool
+        && (yeni.kapali
+          ? (!sabahGecti && eski.get('kapali', false) == false && yeni.gorevli == null && yeni.sabah == null)
+          : (nobetKisiGecerli(yeni.gorevli)
+            && (eski.get('gorevli', null) == null || yeni.gorevli.email != eski.gorevli.email)
+            && yeni.sabah == (sabahGecti ? eski.get('sabah', null) : yeni.gorevli)))
+        && !exists(izYolu) && getAfter(izYolu).data.surum == yeni.surum;
+    }
+
+    function nobetIzYazimi(gun, izId) {
+      let yol = /databases/$(database)/documents/personelNobetleri/$(gun);
+      let eski = exists(yol) ? get(yol).data : {};
+      let yeni = getAfter(yol).data;
+      let iz = request.resource.data;
+      let tur = yeni.kapali ? 'kapatma' : (eski.get('gorevli', null) == null ? 'atama' : 'devir');
+      return iz.keys().hasOnly(['surum', 'yapan', 'zaman', 'tur', 'neden', 'onceki', 'yeni'])
+        && yeni.sonIslemId == izId && yeni.surum == eski.get('surum', 0) + 1
+        && iz.surum == yeni.surum && iz.zaman == request.time && iz.yapan == userEmail()
+        && iz.onceki == eski.get('gorevli', null) && iz.yeni == yeni.gorevli && iz.tur == tur
+        && (tur == 'devir' ? iz.neden in ['hastalik', 'rapor', 'izin', 'diger'] : iz.neden == '');
+    }
+
+    match /personelNobetleri/{gun} {
+      allow read: if isAdmin() || (isPersonel() && nobetPersonelAktif(personelEmail()));
+      allow create: if nobetYonetim() && nobetPlanYazimi(gun, {});
+      allow update: if nobetYonetim() && nobetPlanYazimi(gun, resource.data);
+      match /islemler/{izId} {
+        allow read: if nobetYonetim();
+        allow create: if nobetYonetim() && nobetIzYazimi(gun, izId);
+      }
+    }
+
