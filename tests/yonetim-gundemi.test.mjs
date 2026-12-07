@@ -82,13 +82,18 @@ test("özetin modülü, stil dosyası ve PWA önbelleği aynı sürümü kullan�
 test("Özet yerleşimi, öğrenci detayı ve seçilen tarihe hızlı ekleme ortak ekranları kullanır", async () => {
   const html=await readFile(new URL("../index.html",import.meta.url),"utf8");
   const overview=html.slice(html.indexOf("function yonetimHomeHTML"),html.indexOf("function danismaHomeHTML"));
-  assert.match(overview,/class="ozet-sag-yigin">\s*<div class="ozet-gunplan">[\s\S]*id="yonetimGundemi" class="ozet-panel ozet-takvim-panel[\s\S]*?<\/section>`\}\s*<\/div>\s*<div class="ozet-alt-kartlar">/);
-  assert.match(overview,/ozet-kayit-panel[\s\S]*ozetSonKayitBaslik[\s\S]*ozet-personel-panel[\s\S]*id="hbOgretmenListe"/);
-  assert.match(html,/\.ozet-orta-grid\s*\{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\);\s*grid-template-rows: auto 1fr;\s*grid-template-areas: "gelir sag" "kartlar sag"/);
+  assert.match(overview,/class="ozet-sag-yigin">\s*<div class="ozet-gunplan">[\s\S]*id="yonetimGundemi" class="ozet-panel ozet-takvim-panel[\s\S]*?<\/section>`\}\s*<\/div>\s*<\/div>/);
+  assert.doesNotMatch(overview,/ozet-alt-kartlar|ozet-kayit-panel/);
+  // Personel Durumu, Eğitim İlerlemesi'nin hemen altında
+  assert.match(overview,/id="egitimIlerlemeListe"[\s\S]{0,400}ozet-personel-panel[\s\S]*id="hbOgretmenListe"/);
+  // Son kayıtlar: lacivert menüde ikon → popup
+  assert.match(overview,/class="ozet-hizli-islem">[\s\S]*onclick="ozetSonKayitlarAc\(\)"[\s\S]*<span>Son Kayıtlar<\/span>/);
+  assert.match(overview,/<dialog id="ozetSonKayitPopup"[\s\S]*ozetSonKayitBaslik[\s\S]*\$\{sonKayitlarHTML\}[\s\S]*<\/dialog>/);
+  assert.match(html,/\.ozet-orta-grid\s*\{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\);\s*grid-template-areas: "gelir sag";/);
   assert.doesNotMatch(overview,/yonetimTakibiOzet/);
   assert.match(html,/\.ozet-sag-yigin\s*\{[^}]*grid-area: sag;[^}]*gap: 12px;/);
   assert.match(overview,/onclick="hizliIslem\('galeriOnay'\)"[^>]*>\s*<svg[^>]*aria-hidden="true"[\s\S]*?<\/svg><span>Galeri Onay<\/span>/);
-  assert.match(overview,/\.slice\(0, 5\);[\s\S]*ozetOgrenciAc\(this\.dataset\.ogrenciId\)/);
+  assert.match(overview,/\.slice\(0, 5\);[\s\S]*this\.closest\('dialog'\)\?\.close\(\); ozetOgrenciAc\(this\.dataset\.ogrenciId\)/);
   assert.doesNotMatch(overview,/ozet-donut/);
   assert.match(html,/etkinlikEkle: gun => \{[\s\S]*?takvimEtkinlikModalAc\(null, gun\)/);
   assert.match(html,/await setDoc\(ref, data\);[\s\S]*?yonetimGundemiYenile\?\.\(\)/);
@@ -105,5 +110,23 @@ test("Özet, sınıf doluluğu ve en yeni beş öğrenciyle gerçek görünümü
     modulErisim:()=>true,aktifKullaniciRol:"mudur",isAdmin:true,basvuruBekleyenSayisi:0,personelListesi:[]
   });
   assert.deepEqual([...result.matchAll(/data-ogrenci-id="([^"]+)"/g)].map(m=>m[1]),["ogr-6","ogr-5","ogr-4","ogr-3","ogr-2"]);
-  assert.match(result,/Sınıf Doluluğu/);
+  // Sınıf listesi yüklenmeden: öğrencilerin sınıflarından 25'er kapasite
+  assert.match(result,/Toplam Öğrenci/);
+  assert.doesNotMatch(result,/kpi-baslik">Sınıf Doluluğu/);
+  assert.match(result,/<span class="kpi-buyuk">6<span class="kpi-kapasite">\/25<\/span><\/span>/);
+  assert.match(result,/%24 dolu/);
+  assert.match(result,/kpi-sinif-ad">Örnek grup<\/span>[\s\S]*?<strong>6\/25<\/strong>/);
+  assert.match(result,/data-nobet-ozet/);
+  // Sınıf Yönetimi kapasiteleri kullanılır; pasif sınıf sayılmaz
+  const sinifli=runInNewContext(code+'\n yonetimHomeHTML("Örnek Yönetici")',{
+    ogrenciList,ayarListesi:Object.fromEntries(ogrenciList.map(o=>[o.id,{}])),getOgrenciDurum:()=>"aktif",
+    yonetimGundemiGorebilirMi:()=>true,escapeHtml:s=>String(s),tarihOku:x=>x?new Date(x):null,
+    modulErisim:()=>true,aktifKullaniciRol:"mudur",isAdmin:true,basvuruBekleyenSayisi:0,personelListesi:[],
+    sinifYonetimListesi:[{ad:"Örnek grup",kapasite:20,sira:1,renk:"#C5E1B5"},{ad:"İkinci Sınıfı",kapasite:22,sira:2},{ad:"Eski",kapasite:30,durum:"pasif"}]
+  });
+  assert.match(sinifli,/<span class="kpi-buyuk">6<span class="kpi-kapasite">\/42<\/span><\/span>/);
+  assert.match(sinifli,/%14 dolu/);
+  assert.match(sinifli,/kpi-sinif-ad">İkinci<\/span>[\s\S]*?<strong>0\/22<\/strong>/);
+  assert.match(sinifli,/36 boş kontenjan/);
+  assert.doesNotMatch(sinifli,/Eski/);
 });
