@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v277-ozluk-dosyalari";
+const CACHE_VERSION = "v278-kitap-kulubu-aralik";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -53,10 +53,10 @@ const PRECACHE = [
   "./moduller/egitim-gruplari.js?v=227",
   "./js/galeri-toplu-onay.js?v=227",
   "./js/kayit-duyurulari.js?v=222",
-  "./assets/kitap-kulubu/annelerle-kitap-kulubu.jpeg",
-  "./js/kitap-kulubu/page.mjs?v=263",
+  "./assets/kitap-kulubu/annelerle-kitap-kulubu-2026-12.jpeg",
+  "./js/kitap-kulubu/page.mjs?v=264",
   "./js/kitap-kulubu/core.mjs",
-  "./js/kitap-kulubu/ui.mjs?v=263",
+  "./js/kitap-kulubu/ui.mjs?v=264",
   "./js/kitap-kulubu/menu.mjs",
   "./js/kitap-kulubu/club-notice-panel.mjs",
   "./js/kitap-kulubu/moderation.mjs",
