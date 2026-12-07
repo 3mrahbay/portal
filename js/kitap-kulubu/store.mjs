@@ -114,6 +114,14 @@ export function createStore(fb, db, auth, callPoll) {
         (s) => next(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
         error,
       ),
+    posterAvailable: async id => {
+      try {
+        await getDocFromServer(posterRef(id));
+        return true;
+      } catch {
+        return false;
+      }
+    },
     poster: (id, next) => onSnapshot(
       posterRef(id),
       snap => next(snap.data()?.image || ""),
