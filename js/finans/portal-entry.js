@@ -11,3 +11,5 @@ const faturaCtx=()=>{const p=window.PortalAPI,s=p.state;return {fb:p.fb,db:p.db,
 export async function portalFaturalar(root){css();const m=await import('./invoices/sayfa.js?v=257');await m.faturalarSayfasi(root,faturaCtx());}
 export async function portalFaturaKes(opts){css();const m=await import('./invoices/sayfa.js?v=257');await m.faturaKes(faturaCtx(),opts);}
 export async function portalAidatFaturaDurumlari(ogrenciId){const m=await import('./invoices/sayfa.js?v=257');return m.aidatFaturaDurumlari(faturaCtx(),ogrenciId);}
+// Sol menü › Ödemeler: çocuk × kalem ödeme takibi, hatırlatma ve fatura akışı (7 Ara 2026)
+export async function portalOdemeler(root){css();const m=await import('./odemeler/sayfa.js?v=1');await m.odemelerSayfasi(root,faturaCtx());}
