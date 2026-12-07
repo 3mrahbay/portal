@@ -78,7 +78,7 @@ function detayHtml(s, ay, yazabilir) {
   </aside>`;
 }
 
-export async function panelRender(kapId, personeller, ay, { ayDegis, odendi, aktifMi = () => true } = {}) {
+export async function panelRender(kapId, personeller, ay, { ayDegis, odendi, topluBordro, aktifMi = () => true } = {}) {
   const kap = document.getElementById(kapId);
   const arac = document.getElementById("ozlukAraclar");
   if (!kap || !arac || !aktifMi()) return;
@@ -92,7 +92,9 @@ export async function panelRender(kapId, personeller, ay, { ayDegis, odendi, akt
     return;
   }
   stilEkle();
-  arac.innerHTML = `<label class="pb-donem">Bordro dönemi <input type="month" value="${ay}"></label>`;
+  arac.innerHTML = `<label class="pb-donem">Bordro dönemi <input type="month" value="${ay}"></label>
+    ${topluBordro ? '<button type="button" class="btn-mini" data-pb-toplu><i data-lucide="upload"></i> Bordro PDF’lerini ekle</button>' : ""}`;
+  arac.querySelector("[data-pb-toplu]")?.addEventListener("click", event => topluBordro(event.currentTarget));
   const donem = arac.querySelector("input");
   donem.addEventListener("change", () => {
     if (gecerliDonem(donem.value)) ayDegis?.(donem.value);

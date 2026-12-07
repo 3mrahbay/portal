@@ -1,0 +1,85 @@
+    // personelBelgeArsivi/{email}/belgeler/{sha256}: sürümlü özlük metası.
+    // icerik/{0..6}: değişmez Base64 parçaları. islemler/{surum}: değişmez işlem izi.
+    // _ayar: yönetim sunucusu tarafından ayarlanan etkinleştirme belgesi.
+    function pbaDogrulanmis() {
+      return isSignedIn() && request.auth.token.get('email_verified', false) == true;
+    }
+    function pbaAktif(email) {
+      let p = get(/databases/$(database)/documents/personeller/$(email)).data;
+      return p.get('aktif', true) != false && !(p.get('durum', 'aktif') in ['arsiv', 'pasif', 'ayrildi']);
+    }
+    function pbaYonetim() {
+      return pbaDogrulanmis() && (isAdmin() || (isYonetim() && pbaAktif(personelEmail())));
+    }
+    function pbaKendi(email) {
+      return pbaDogrulanmis() && isPersonel() && personelEmail() == email && pbaAktif(email);
+    }
+    function pbaEtkin() {
+      return get(/databases/$(database)/documents/personelBelgeArsivi/_ayar).data.etkin == true;
+    }
+    function pbaMetaGecerli(id, d) {
+      return d.keys().hasOnly(['ad', 'klasor', 'bitis', 'donem', 'personeleAcik', 'uzanti', 'hash',
+        'boyut', 'parcaSayisi', 'arsiv', 'olusturma', 'guncelleme', 'surum'])
+        && id.matches('[a-f0-9]{64}') && d.hash == id
+        && d.ad is string && d.ad.size() > 0 && d.ad.size() <= 150
+        && d.klasor in ['ise_alim', 'sozlesme', 'egitim', 'gorevlendirme', 'meb', 'bordro', 'imzali_bordro', 'saglik', 'diger']
+        && d.uzanti in ['pdf','doc','docx','xls','xlsx','jpg','jpeg','png']
+        && d.bitis is string && (d.bitis == '' || d.bitis.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))
+        && d.donem is string && (d.klasor in ['bordro', 'imzali_bordro']
+          ? d.donem.matches('[0-9]{4}-(0[1-9]|1[0-2])') : d.donem == '')
+        && d.arsiv is bool && d.personeleAcik is bool && (!d.arsiv || !d.personeleAcik)
+        && d.boyut is int && d.boyut > 0 && d.boyut <= 4194304
+        && d.parcaSayisi is int && d.parcaSayisi >= 1 && d.parcaSayisi <= 7
+        && (d.parcaSayisi - 1) * 655360 < d.boyut && d.boyut <= d.parcaSayisi * 655360
+        && d.olusturma is timestamp && d.guncelleme == request.time && d.surum is int && d.surum >= 1;
+    }
+    function pbaOlayYolu(email, id, surum) {
+      return /databases/$(database)/documents/personelBelgeArsivi/$(email)/belgeler/$(id)/islemler/$(string(surum));
+    }
+    function pbaParcaOlustur(email, id, parcaId) {
+      let yol = /databases/$(database)/documents/personelBelgeArsivi/$(email)/belgeler/$(id);
+      let meta = getAfter(yol).data;
+      let d = request.resource.data;
+      return parcaId.matches('[0-6]') && int(parcaId) < meta.parcaSayisi
+        && meta.surum == 1 && meta.olusturma == request.time && meta.hash == id
+        && d.keys().hasOnly(['veri']) && d.veri is string && d.veri.size() >= 4 && d.veri.size() <= 873816;
+    }
+    function pbaGorunur(email, d) {
+      return pbaKendi(email) && d.personeleAcik == true && d.arsiv == false;
+    }
+
+    match /personelBelgeArsivi/_ayar {
+      allow get: if pbaYonetim() || (pbaDogrulanmis() && isPersonel() && pbaAktif(personelEmail()));
+    }
+    match /personelBelgeArsivi/{email}/belgeler/{id} {
+      allow get, list: if pbaEtkin() && (pbaYonetim() || pbaGorunur(email, resource.data));
+      allow create: if pbaEtkin() && pbaYonetim() && exists(/databases/$(database)/documents/personeller/$(email))
+        && pbaMetaGecerli(id, request.resource.data)
+        && (!request.resource.data.personeleAcik || pbaAktif(email))
+        && request.resource.data.surum == 1 && request.resource.data.olusturma == request.time
+        && !request.resource.data.arsiv && getAfter(pbaOlayYolu(email, id, 1)).data.tur == 'ekle';
+      allow update: if pbaEtkin() && pbaYonetim() && pbaMetaGecerli(id, request.resource.data)
+        && (!request.resource.data.personeleAcik || pbaAktif(email))
+        && request.resource.data.surum == resource.data.surum + 1
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['ad','klasor','bitis','donem','personeleAcik','arsiv','guncelleme','surum'])
+        && getAfter(pbaOlayYolu(email, id, request.resource.data.surum)).data.tur
+          == (request.resource.data.arsiv == resource.data.arsiv ? 'duzenle' : (request.resource.data.arsiv ? 'arsivle' : 'geriAl'));
+      match /icerik/{parcaId} {
+        allow get: if pbaEtkin() && (pbaYonetim() || pbaGorunur(email,
+          get(/databases/$(database)/documents/personelBelgeArsivi/$(email)/belgeler/$(id)).data));
+        allow create: if pbaEtkin() && pbaYonetim() && pbaParcaOlustur(email, id, parcaId);
+      }
+      match /islemler/{surum} {
+        allow read: if pbaEtkin() && pbaYonetim();
+        allow create: if pbaEtkin() && pbaYonetim()
+          && request.resource.data.keys().hasOnly(['tur','zaman','surum','aktorUid'])
+          && request.resource.data.aktorUid == request.auth.uid && request.resource.data.zaman == request.time
+          && request.resource.data.tur in ['ekle','duzenle','arsivle','geriAl']
+          && request.resource.data.surum is int && surum == string(request.resource.data.surum)
+          && getAfter(/databases/$(database)/documents/personelBelgeArsivi/$(email)/belgeler/$(id)).data.surum
+            == request.resource.data.surum
+          && getAfter(/databases/$(database)/documents/personelBelgeArsivi/$(email)/belgeler/$(id)).data.guncelleme == request.time;
+      }
+    }
+

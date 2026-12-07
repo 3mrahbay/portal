@@ -9974,6 +9974,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <button class="ozluk-tab" data-o="puantaj" onclick="ozlukSekme('puantaj')" style="padding:9px 15px; border:1.5px solid var(--c-line,#E2E8F0); background:#fff; color:#64748B; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;">Aylık Puantaj</button>
         <button class="ozluk-tab" data-o="duzeltme" onclick="ozlukSekme('duzeltme')" style="padding:9px 15px; border:1.5px solid var(--c-line,#E2E8F0); background:#fff; color:#64748B; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;">Düzeltmeler <span id="ozlukDuzeltmeRozet" style="display:none; background:#DC2626; color:#fff; padding:1px 7px; border-radius:9px; font-size:10px; margin-left:4px;">0</span></button>
         <button class="ozluk-tab" data-o="bordro" onclick="ozlukSekme('bordro')" style="padding:9px 15px; border:1.5px solid var(--c-line,#E2E8F0); background:#fff; color:#64748B; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;">Bordro</button>
+        <button class="ozluk-tab" id="ozlukDosyalariSekmesi" data-o="dosyalar" onclick="ozlukSekme('dosyalar')" style="padding:9px 15px; border:1.5px solid var(--c-line,#E2E8F0); background:#fff; color:#64748B; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;"><i data-lucide="folder-open" style="width:14px;height:14px;vertical-align:-2px;"></i> Özlük Dosyaları</button>
         <button class="ozluk-tab" data-o="ozluk"  onclick="ozlukSekme('ozluk')"  style="padding:9px 15px; border:1.5px solid var(--c-line,#E2E8F0); background:#fff; color:#64748B; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;">Özlük Bilgileri</button>
       </div>
 
@@ -14472,7 +14473,9 @@ const _yuklenenModuller = {};
 window.modulYukle = async function(ad) {
   if (_yuklenenModuller[ad]) return _yuklenenModuller[ad];
   try {
-    const surum = ad === "veli-katilim" ? "180" : (window.PORTAL_SURUM || Date.now());
+    const surum = ad === "veli-katilim" ? "180"
+      : ["personel-ozluk", "personel-bordro", "personel-dijital-ozluk"].includes(ad) ? "v277-ozluk-dosyalari"
+      : (window.PORTAL_SURUM || Date.now());
     const m = await import(`./moduller/${ad}.js?v=${surum}`);
     _yuklenenModuller[ad] = m;
     return m;
@@ -15337,6 +15340,10 @@ function personelListele() {
   const liste = document.getElementById("personelListe");
   if (!liste) return;
 
+  liste.onclick = event => {
+    const buton = event.target.closest("[data-personel-belgeleri]");
+    if (buton) window.ozlukDosyalariniAc(buton, buton.dataset.personelBelgeleri, personelListesi);
+  };
   const arama = (document.getElementById("personelArama")?.value || "").toLowerCase().trim();
 
   // Sayaçları güncelle
@@ -15418,6 +15425,9 @@ function personelListele() {
         ${kendisiMi ? "" : `<button class="personel-kart-btn arsivle" onclick="personelArsivle('${emailEsc}')"><i data-lucide="archive" style="width:14px;height:14px;vertical-align:-2px;"></i> Arşivle</button>`}`;
     }
 
+    if (okulQrYonetebilirMi()) {
+      aksiyonlar = `<button type="button" class="personel-kart-btn duzenle" data-personel-belgeleri="${escapeHtml(p.id || email)}"><i data-lucide="folder-open" style="width:14px;height:14px;vertical-align:-2px;"></i> Özlük Dosyaları</button>` + aksiyonlar;
+    }
     return `
       <div class="personel-kart ${arsivMi ? 'arsiv' : ''}">
         <div class="personel-kart-ust">
@@ -30043,8 +30053,16 @@ function ozlukBugun() {
 }
 function ozlukBuAy() { return ozlukBugun().slice(0, 7); }
 
+window.ozlukDosyalariniAc = async function(tetik, email, personeller, donem) {
+  const oturum = auth.currentUser?.uid;
+  const modul = await modulYukle("personel-dijital-ozluk");
+  if (tetik.isConnected && oturum && auth.currentUser?.uid === oturum) {
+    modul?.pencereAc(window.PortalAPI, { tetik, email, personeller, donem });
+  }
+};
+
 window.ozlukSekme = function(sekme, yukle = true) {
-  if (sekme === "nobet" && !okulQrYonetebilirMi()) return;
+  if (["nobet", "dosyalar"].includes(sekme) && !okulQrYonetebilirMi()) return;
   nobetPanelDurdur();
   _yuklenenModuller["personel-puantaj"]?.panelDurdur();
   ozlukAktifSekme = sekme;
@@ -30061,6 +30079,28 @@ window.ozlukYukle = async function() {
   const el = document.getElementById("ozlukIcerik");
   if (!el) return;
   el.innerHTML = `<div style="text-align:center; padding:40px; color:var(--c-muted,#64748B);"><p>Yükleniyor...</p></div>`;
+  const dosyalarSekmesi = document.getElementById("ozlukDosyalariSekmesi");
+  if (dosyalarSekmesi) dosyalarSekmesi.hidden = !okulQrYonetebilirMi();
+
+  if (ozlukAktifSekme === "dosyalar") {
+    document.getElementById("ozlukAraclar")?.replaceChildren();
+    window.personelOzluk?.panelDurdur();
+    const uid = auth.currentUser?.uid;
+    const gorunur = () => !!uid && auth.currentUser?.uid === uid && ozlukAktifSekme === "dosyalar"
+      && document.getElementById("tab-ozluk")?.classList.contains("active");
+    try {
+      const m = await modulYukle("personel-dijital-ozluk");
+      if (!gorunur() || !m) return;
+      if (!m.yonetebilir(window.PortalAPI)) { el.textContent = "Bu alanı okul yönetimi açabilir."; return; }
+      const sonuc = await getDocsFromServer(collection(db, "personeller"));
+      if (!gorunur()) return;
+      const kisiler = sonuc.docs.map(d => ({ ...d.data(), id: d.id, email: d.id }));
+      m.yonetimPaneli(el, window.PortalAPI, kisiler, gorunur);
+    } catch {
+      if (gorunur()) el.textContent = "Personel listesi yüklenemedi. Özlük Dosyaları sekmesini yeniden açın.";
+    }
+    return;
+  }
 
   if (ozlukAktifSekme === "nobet") {
     document.getElementById("ozlukAraclar")?.replaceChildren();
@@ -30882,6 +30922,13 @@ async function ozlukBordroCiz() {
   await m.panelRender("ozlukIcerik", ozlukPersoneller, ay, {
     ayDegis: window.ozlukBordroAyDegis,
     odendi: window.ozlukBordroOdendi,
+    topluBordro: okulQrYonetebilirMi() ? async tetik => {
+      const uid = auth.currentUser?.uid;
+      const m = await modulYukle("personel-dijital-ozluk");
+      if (uid && auth.currentUser?.uid === uid && tetik.isConnected) {
+        m?.pencereAc(window.PortalAPI, { tetik, personeller: ozlukPersoneller, donem: ay, toplu: true });
+      }
+    } : null,
     aktifMi: () => ozlukAktifSekme === "bordro" && (window._ozlukBordroAy || ozlukBuAy()) === ay
   });
 }
@@ -30922,21 +30969,21 @@ window.ozlukBilgiCizFiltre = function() {
             ${alan("Rol", p.rol)}
             ${alan("Ünvan", p.unvan)}
             ${alan("Telefon", p.telefon)}
-            ${alan("TC Kimlik", p.tcKimlik)}
             ${alan("Doğum Tarihi", p.dogumTarihi)}
             ${alan("İşe Giriş", p.iseGirisTarihi || p.baslamaTarihi)}
-            ${alan("SGK No", p.sgkNo)}
-            ${alan("IBAN", p.iban)}
-            ${alan("Brüt Maaş", p.brutMaas ? "₺" + Number(p.brutMaas).toLocaleString("tr-TR") : "")}
             ${alan("Yıllık İzin Hakkı", p.yillikIzinHakki ? p.yillikIzinHakki + " gün" : "")}
           </div>
           ${(p.sinifAtamalari || p.siniflar || []).length ? `<div style="margin-top:11px; display:flex; gap:5px; flex-wrap:wrap;">
             ${(p.sinifAtamalari || p.siniflar || []).map(sn => `<span style="background:#ECFDF5; color:#065F46; padding:3px 9px; border-radius:9px; font-size:11.5px; font-weight:600;">${escapeHtml(sn)}</span>`).join("")}
           </div>` : ""}
+          ${okulQrYonetebilirMi() ? `<button type="button" class="btn-mini" data-ozluk-belgeleri="${escapeHtml(p.id || p.email)}" style="margin-top:12px"><i data-lucide="folder-open"></i> Özlük Dosyaları</button>` : ""}
           <button onclick="ozlukBilgiDuzenle('${escapeHtml(p.email)}')" style="width:100%; margin-top:12px; padding:8px; border:1px solid var(--c-line,#E2E8F0); background:#fff; border-radius:9px; cursor:pointer; font-family:inherit; font-size:12.5px; font-weight:600;">
             <i data-lucide="pencil" style="width:13px;height:13px;vertical-align:-2px;"></i> Özlük Bilgilerini Düzenle</button>
         </div>`).join("")}
     </div>` : `<div style="text-align:center; padding:40px; color:var(--c-muted,#64748B);"><p>Personel bulunamadı.</p></div>`;
+  document.getElementById("ozlukIcerik").querySelectorAll("[data-ozluk-belgeleri]").forEach(buton => {
+    buton.addEventListener("click", () => window.ozlukDosyalariniAc(buton, buton.dataset.ozlukBelgeleri, ozlukPersoneller));
+  });
   if (window.lucideYenile) setTimeout(window.lucideYenile, 40);
 };
 
@@ -40033,6 +40080,9 @@ window.profilimRender = async function() {
         <div id="profilRandevular"><div style="font-size:12.5px; color:#94A3B8;">Yükleniyor…</div></div>
       `)}
 
+      ${kart("Belgelerim", "folder-open", "#2D5E3E", `
+        <button type="button" class="btn-mini" id="profilBelgelerimiAc">Özlük belgelerimi aç</button>`)}
+
       ${kart("Özlük Bilgilerim", "id-card", "#5A6ACF", `
         <div style="font-size:12.5px; color:#475569; line-height:2;">
           <div>E-posta: <strong style="color:#1E293B;">${esc(email)}</strong></div>
@@ -40048,6 +40098,14 @@ window.profilimRender = async function() {
 
     </div>`;
 
+  el.querySelector("#profilBelgelerimiAc")?.addEventListener("click", async event => {
+    const tetik = event.currentTarget;
+    const uid = auth.currentUser?.uid;
+    const m = await modulYukle("personel-dijital-ozluk");
+    if (!uid || uid !== auth.currentUser?.uid || !tetik.isConnected) return;
+    const profilEmail = window.PortalAPI.state.personel?.id || window.PortalAPI.state.personel?.email || email;
+    m?.pencereAc(window.PortalAPI, { tetik, email: profilEmail, kendi: true });
+  });
   if (typeof devamKartiCiz === "function") devamKartiCiz(gunlukKayitlar[bugun]);
   if (typeof profilRandevulariYukle === "function") profilRandevulariYukle(email);
   modulYukle("geri-bildirim").then(m => m && m.personelIhtiyacKart("profilIhtiyacKart"));

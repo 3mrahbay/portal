@@ -198,7 +198,7 @@ function cizPlanla() {
     if (pnl !== panel) return;
     pnl.bekliyor = false;
     ciz();
-    if (dty?.hazir && ["ozet", "giris"].includes(dty.sekme)) detayCiz();
+    if (dty?.hazir && ["ozet", "giris"].includes(dty.sekme) && !document.querySelector(".dob-dialog[open]")) detayCiz();
   }, 250);
 }
 
@@ -362,7 +362,12 @@ async function detayAc(email) {
   detayCiz();
   kok.querySelector("[data-po-kapat]")?.focus();
 }
-function detayTus(e) { if (e.key === "Escape") { e.preventDefault(); detayKapat(); } }
+function detayTus(e) {
+  if (e.key === "Escape" && !document.querySelector(".dob-dialog[open]")) {
+    e.preventDefault();
+    detayKapat();
+  }
+}
 function detayKapat() {
   if (!dty) return;
   document.removeEventListener("keydown", detayTus, true);
@@ -408,11 +413,15 @@ function detayCiz() {
       <span class="po-avatar po-avatar-buyuk">${esc(basHarf(p))}</span>
       <div class="po-c-kim"><h3>${esc(kisiAdi(p))}</h3><p>${esc(rolAdi(p))}${p.iseBaslama ? ` · işe başlama ${esc(tarihYaz(tarihTen(p.iseBaslama), true))}` : ""}</p>
         <span class="po-rozet">${ikon(d.ikon, 14)}${esc(d.etiket)}${d.alt ? ` · ${esc(d.alt)}` : ""}</span></div>
+      ${yonetimMi() ? `<button type="button" class="po-temizle" data-po-dosyalar>${ikon("folder-open", 16)} Özlük Dosyaları</button>` : ""}
       <button type="button" class="po-kapat" data-po-kapat aria-label="Kapat">${ikon("x", 20)}</button>
     </header>
     <nav class="po-sekmeler" role="tablist">${sekmeler.map(([k, a, i]) => `<button type="button" role="tab" aria-selected="${dty.sekme === k}" class="${dty.sekme === k ? "po-sekme-aktif" : ""}" data-po-sekme="${k}">${ikon(i, 15)}${a}</button>`).join("")}</nav>
     <div class="po-c-govde">${dty.hata ? `<div class="po-not" role="alert">${dty.hata}</div>` : ""}${dty.bordroHata && dty.sekme === "hakedis" ? `<div class="po-not" role="alert">Bordro yüklenemedi.</div>` : ""}${govde}</div>`;
   cek.querySelector("[data-po-kapat]").addEventListener("click", detayKapat);
+  cek.querySelector("[data-po-dosyalar]")?.addEventListener("click", event => {
+    window.ozlukDosyalariniAc?.(event.currentTarget, p.id || p.email, pnl.personeller);
+  });
   cek.querySelectorAll("[data-po-sekme]").forEach(b => b.addEventListener("click", () => { dty.sekme = b.dataset.poSekme; dty.akisCanlandir = dty.sekme === "ozet"; detayCiz(); cek.querySelector(".po-c-govde").scrollTop = 0; }));
   cek.querySelectorAll("[data-po-ay]").forEach(b => b.addEventListener("click", () => { dty.ay = new Date(dty.ay.getFullYear(), dty.ay.getMonth() + Number(b.dataset.poAy), 1); detayCiz(); }));
   cek.querySelectorAll("[data-po-hafta]").forEach(b => b.addEventListener("click", () => { dty.hafta = gunEkle(dty.hafta, 7 * Number(b.dataset.poHafta)); detayCiz(); }));
