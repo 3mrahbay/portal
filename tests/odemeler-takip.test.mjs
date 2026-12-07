@@ -171,12 +171,12 @@ test('Portal bağlantısı: menü, sekme yetkisi ve sayfa ödeme tutarı yazmaz'
   assert.match(html, /m\.portalOdemeler\(el\)/);
   for (const f of ['sayfa.js', 'cekirdek.js']) {
     const src = readFileSync(new URL('../js/finans/odemeler/' + f, import.meta.url), 'utf8');
-    assert.doesNotMatch(src, /\b(setDoc|updateDoc|addDoc|deleteDoc|writeBatch|runTransaction)\b/, f + ' kayıt yazmamalı');
+    assert.doesNotMatch(src, /\b(setDoc|updateDoc|addDoc|deleteDoc|writeBatch|runTransaction)\b/, f + ' doğrudan yazmamalı (yazım yalnız tahsilat.js)');
   }
 });
 
 test('telefon görünümü: her çocuk kart, boş kalem çizilmez, açık borç gösterilir', async () => {
-  const {matrisHtml} = await import('../js/finans/odemeler/sayfa.js?v=1');
+  const {matrisHtml} = await import('../js/finans/odemeler/sayfa.js?v=2');
   const m = odemeMatrisi(data(), {now});
   const kart = matrisHtml(m, {kart: true}), tablo = matrisHtml(m);
   assert.equal((kart.match(/class="od-kart"/g) || []).length, 3);

@@ -120,6 +120,44 @@
 .od-onay{display:flex;gap:10px;align-items:flex-start;background:#f4f7f4;border:1px solid #dce7df;border-radius:12px;padding:12px;margin:14px 0 0;font-size:13px}
 .od-onay input{flex:0 0 18px;width:18px;height:18px;accent-color:#0f766e}
 
+/* Başarı bildirimi */
+.od-basari{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#e9f7ef;border:1px solid #b9e3c8;color:#11502d;border-radius:12px;padding:10px 14px;margin:0;font-size:13.5px}
+.od-basari span{flex:1 1 260px;font-weight:600}
+.od-basari button{font:inherit;font-weight:650;border:1px solid #b9e3c8;background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer}
+.od-basari [data-basari-kapat]{border:0;background:transparent;font-size:18px;line-height:1;padding:4px 8px;color:#11502d}
+
+/* Tam sayfa (eğitim matrisindeki gibi) */
+.od-sekme-satir{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.od-sekme-satir .fm-sekmeler{align-self:auto}
+.od-tam-btn{font:inherit;font-weight:700;font-size:13px;color:#0f766e;background:#fff;border:1px solid #cfe3df;border-radius:10px;padding:8px 14px;cursor:pointer;min-height:38px;white-space:nowrap}
+.od-sayfa.od-tam-sayfa{position:fixed;inset:0;z-index:9000;background:#f4f5f9;padding:12px 16px;gap:10px;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;max-width:none!important;margin:0!important}
+.od-tam-sayfa .od-hero{display:none}
+.od-tam-sayfa .od-ozet>*{padding:10px 14px!important}
+.od-tam-sayfa .od-ozet strong{font-size:19px!important;margin-top:4px!important}
+.od-tam-sayfa .od-tam-btn{background:#0f766e;color:#fff;border-color:#0f766e}
+.od-tam-sayfa .fm-tablo-kap{max-height:calc(100vh - 250px);max-height:calc(100dvh - 250px)}
+.od-tam-sayfa .fm-not{display:none}
+@media(max-width:700px){.od-sayfa.od-tam-sayfa{padding:8px;padding-top:max(8px,env(safe-area-inset-top));padding-bottom:max(8px,env(safe-area-inset-bottom))}}
+
+/* Pencereden tahsilat */
+.od-tahsilat{margin-top:16px;border:1px solid #cfe3df;background:#f5fbfa;border-radius:14px;padding:12px 14px}
+.od-tahsilat .od-alt-baslik{margin:0 0 4px}
+.od-tahsilat-not{margin:0 0 10px;font-size:12.5px;color:#4a5169}
+.od-tahsilat-alanlar{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.od-tahsilat label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:650;color:#3d4250}
+.od-tahsilat label small{font-weight:500;color:#7a7f8f}
+.od-tahsilat input,.od-tahsilat select{font:inherit;font-size:14px;border:1px solid #d5d9e6;border-radius:10px;padding:9px 10px;background:#fff;min-height:40px;box-sizing:border-box;width:100%}
+.od-tahsilat input[name=tutar]{font-weight:700;font-size:16px}
+.od-tahsilat-genis{grid-column:1/-1}
+.od-tahsilat-hata{margin:10px 0 0;color:#b42318;font-size:13px;font-weight:600}
+.od-tahsilat-onay{margin-top:12px;background:#fff;border:1px solid #cfe3df;border-radius:12px;padding:10px 12px;font-size:13.5px}
+.od-tahsilat-onay p{margin:0 0 10px;line-height:1.5}
+.od-tahsilat-onay div{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.od-tahsilat-onay button{font:inherit;font-weight:650;border:1px solid #d9dce8;background:#fff;border-radius:10px;padding:9px 14px;cursor:pointer}
+.od-tahsilat-alt{margin-top:12px;padding-top:0;border-top:0}
+.od-tehlike{background:#b42318!important;color:#fff!important;border-color:#b42318!important}
+.od-kucuk{font:inherit;font-size:11.5px;font-weight:650;border:1px solid #e3c2c2;color:#b42318;background:#fff;border-radius:8px;padding:4px 8px;cursor:pointer;white-space:nowrap}
+
 /* Telefon / ZEKY: çocuk kartları */
 .od-kartlar{display:flex;flex-direction:column;gap:10px}
 .od-kart{border:1px solid #e6e8f2;border-radius:16px;padding:12px;background:#fff}
