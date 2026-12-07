@@ -70,7 +70,9 @@ export async function mountManagement(root, store) {
   function more(rows) { return rows.length > shown ? '<button data-more>Daha fazla göster</button>' : ''; }
   function lock(value) {
     busy = value;
-    root.querySelectorAll('button, input, select, textarea').forEach(el => el.disabled = value);
+    root.querySelectorAll('button, input, select, textarea').forEach(el => {
+      el.disabled = value || (el.name === 'posterFile' && el.dataset.available !== 'true');
+    });
   }
   async function refresh() {
     lock(true);
@@ -95,8 +97,19 @@ export async function mountManagement(root, store) {
     editId = book.id || null;
     draftId = book.id || crypto.randomUUID();
     const el = root.querySelector('[data-editor]');
-    el.innerHTML = `<form data-book-form class="kc-post"><h3>${editId?'Okumayı düzenle':'Yeni okuma'}</h3>${[['title','Kitabın adı',160],['authors','Yazarlar',160],['leader','Buluşma lideri',120],['place','Yer / katılım bilgisi',300],['purpose','Buluşmanın amacı',1000]].map(([k,l,max]) => `<label>${l}<input name="${k}" required maxlength="${max}" value="${esc(book[k] || '')}"></label>`).join('')}<label>Tarih ve saat (Türkiye)<input name="date" type="datetime-local" required value="${esc(localDate(book.date))}"></label><label>Kitaplık bölümü<select name="status"><option value="active">Aktif okuma</option><option value="archived" ${book.status==='archived'?'selected':''}>Geçmiş okuma</option></select></label><label>Kitap afişi<input name="posterFile" type="file" accept="image/jpeg,image/png,image/webp"><small>Aktif kitabın afişi Portal ana sayfasında ve Kitap Kulübü’nde görünür. Yeni dosya seçmezseniz mevcut afiş korunur.</small></label><div class="kc-actions"><button type="submit">Kaydet</button><button type="button" data-cancel>Vazgeç</button></div></form>`;
+    el.innerHTML = `<form data-book-form class="kc-post"><h3>${editId?'Okumayı düzenle':'Yeni okuma'}</h3>${[['title','Kitabın adı',160],['authors','Yazarlar',160],['leader','Buluşma lideri',120],['place','Yer / katılım bilgisi',300],['purpose','Buluşmanın amacı',1000]].map(([k,l,max]) => `<label>${l}<input name="${k}" required maxlength="${max}" value="${esc(book[k] || '')}"></label>`).join('')}<label>Tarih ve saat (Türkiye)<input name="date" type="datetime-local" required value="${esc(localDate(book.date))}"></label><label>Kitaplık bölümü<select name="status"><option value="active">Aktif okuma</option><option value="archived" ${book.status==='archived'?'selected':''}>Geçmiş okuma</option></select></label><label>Kitap afişi<input name="posterFile" type="file" accept="image/jpeg,image/png,image/webp" disabled><small data-poster-help>Afiş yükleme durumu kontrol ediliyor…</small></label><div class="kc-actions"><button type="submit">Kaydet</button><button type="button" data-cancel>Vazgeç</button></div></form>`;
     el.querySelector('input').focus();
+    const input = el.querySelector('[name="posterFile"]');
+    const help = el.querySelector('[data-poster-help]');
+    const id = draftId;
+    void store.posterAvailable(id).then(available => {
+      if (!alive || !input.isConnected || draftId !== id) return;
+      input.dataset.available = String(available);
+      input.disabled = busy || !available;
+      help.textContent = available
+        ? 'Aktif kitabın afişi Portal ana sayfasında ve Kitap Kulübü’nde görünür. Yeni dosya seçmezseniz mevcut afiş korunur.'
+        : 'Afiş yükleme henüz etkin değil.';
+    });
   }
   async function mutate(action) {
     lock(true);
