@@ -1,0 +1,70 @@
+.nobet-ozet, .nobet-panel, .nobet-dialog {
+  --nobet-yesil: #245b44;
+  --nobet-koyu: #203f32;
+  --nobet-soluk: #52665d;
+  --nobet-cizgi: #dbe7df;
+  color: var(--nobet-koyu);
+}
+.nobet-ozet { min-width: 0; padding: 15px; margin-bottom: 12px; border: 1px solid var(--nobet-cizgi); border-radius: 15px; background: #f4f9f5; }
+.nobet-ozet p, .nobet-panel p { margin: 0; }
+.nobet-bas, .nobet-baslik, .nobet-ust, .nobet-arac, .nobet-hafta, .nobet-gun-islem { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.nobet-bas, .nobet-ust, .nobet-arac { justify-content: space-between; }
+.nobet-baslik svg { width: 18px; height: 18px; color: var(--nobet-yesil); }
+.nobet-bas h3, .nobet-panel h2 { margin: 0; font-weight: 800; }
+.nobet-bas h3 { font-size: 15px; }
+.nobet-ozet .nobet-kisi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.nobet-ozet .nobet-not { margin-top: 9px; font-size: 12px; }
+.nobet-saatler { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.nobet-saat { display: grid; justify-items: start; align-content: start; gap: 4px; min-width: 0; padding: 8px; border: 1px solid var(--nobet-cizgi); border-radius: 10px; background: #fff; }
+.nobet-saat > span:first-child, .nobet-not, .nobet-saat > span:not(.nobet-durum) { color: var(--nobet-soluk); font-size: 12px; }
+.nobet-saat > strong { font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.nobet-durum { display: inline-block; padding: 3px 6px; border-radius: 6px; background: #e9eeeb; color: #41594c; font-size: 11px; font-weight: 700; line-height: 1.25; }
+.nobet-durum.uygun { background: #e2f3e8; color: #15543a; }
+.nobet-durum.uyari { background: #fff0d9; color: #734611; }
+.nobet-buton { min-height: 38px; padding: 6px 11px; border: 1px solid #c5d9cc; border-radius: 9px; background: #fff; color: var(--nobet-yesil); font: inherit; font-size: 12px; font-weight: 750; cursor: pointer; }
+.nobet-buton.birincil { border-color: var(--nobet-yesil); background: var(--nobet-yesil); color: #fff; }
+.nobet-buton.sade { border-color: transparent; background: transparent; }
+.nobet-buton:disabled { opacity: .55; cursor: default; }
+.nobet-ozet :focus-visible, .nobet-panel :focus-visible, .nobet-dialog :focus-visible { outline: 3px solid #518367; outline-offset: 2px; }
+.nobet-panel { padding: clamp(12px, 2vw, 24px); border: 1px solid var(--nobet-cizgi); border-radius: 17px; background: white; }
+.nobet-ust { padding-bottom: 15px; border-bottom: 1px solid var(--nobet-cizgi); }
+.nobet-ust h2 { font-size: 23px; }
+.nobet-ust p { margin-top: 5px; color: var(--nobet-soluk); font-size: 13px; }
+.nobet-arac { margin: 12px 0; }
+.nobet-hafta { gap: 5px; }
+.nobet-hafta [data-kaydir] { min-width: 36px; font-size: 18px; }
+.nobet-hafta strong { padding: 0 5px; font-size: 13px; }
+.nobet-panel .nobet-bildirim:not(:empty), .nobet-panel .nobet-hafta-durum { margin: 9px 0; color: var(--nobet-soluk); font-size: 13px; }
+.nobet-hafta-durum [role=alert] { display: block; color: #734611; }
+.nobet-gunler { display: grid; gap: 6px; }
+.nobet-gun { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(235px, 1.3fr) minmax(130px, .75fr); align-items: center; gap: 10px; padding: 9px; border: 1px solid var(--nobet-cizgi); border-radius: 12px; min-width: 0; }
+.nobet-gun.bugun { background: #f0f8f3; border-color: #b6d1bf; }
+.nobet-gun-kim { display: grid; justify-items: start; gap: 4px; overflow-wrap: anywhere; }
+.nobet-gun-kim > strong { font-size: 14px; }
+.nobet-gun-kim > span:not(.nobet-durum) { color: var(--nobet-soluk); font-size: 13px; }
+.nobet-gun-islem { justify-content: flex-end; gap: 4px; }
+.nobet-dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100% - 26px); padding: 18px; border: 1px solid var(--nobet-cizgi); border-radius: 16px; background: #fff; }
+.nobet-dialog::backdrop { background: rgba(20, 39, 31, .52); }
+.nobet-dialog header, .nobet-dialog footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.nobet-dialog header h3 { margin: 0; font-size: 17px; }
+.nobet-dialog header button { min-width: 38px; font-size: 20px; }
+.nobet-dialog p { margin: 8px 0; font-size: 13px; }
+.nobet-dialog form { display: grid; gap: 10px; margin-top: 12px; }
+.nobet-dialog label { display: grid; gap: 4px; font-size: 13px; font-weight: 650; }
+.nobet-dialog label[hidden] { display: none; }
+.nobet-dialog select { width: 100%; min-height: 40px; padding: 6px; border: 1px solid #b9cec1; border-radius: 8px; background: #fff; color: var(--nobet-koyu); font: inherit; }
+.nobet-dialog [data-hata] { margin: 0; color: #9c2828; }
+.nobet-dialog [data-hata]:empty { display: none; }
+.nobet-dialog footer { justify-content: flex-end; margin-top: 6px; }
+.nobet-gecmis { padding-left: 20px; }
+.nobet-gecmis li { margin-bottom: 12px; font-size: 13px; }
+.nobet-gecmis span { display: block; color: var(--nobet-soluk); }
+@media (max-width: 760px) {
+  .nobet-gun { grid-template-columns: minmax(0, 1fr) auto; }
+  .nobet-gun .nobet-saatler { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 380px) {
+  .nobet-gun { grid-template-columns: minmax(0, 1fr); }
+  .nobet-gun .nobet-saatler { grid-column: auto; grid-row: auto; }
+  .nobet-gun-islem { justify-content: flex-start; }
+}

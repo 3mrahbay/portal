@@ -10,10 +10,15 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v274-ozet-sag-yigin";
+const CACHE_VERSION = "v275-nobet";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
+  "./stil/personel-nobet.css?v=1",
+  "./moduller/personel-nobet.js?v=v275-nobet",
+  "./js/personel-nobet-core.mjs?v=1",
+  "./js/personel-nobet-veri.mjs?v=1",
+  "./js/personel-puantaj-core.js?v=2",
   "./stil/yonetim-takibi.css?v=2",
   "./moduller/yonetim-takibi/panel.mjs?v=3",
   "./moduller/yonetim-takibi/model.mjs?v=3",
