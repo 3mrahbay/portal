@@ -33,7 +33,10 @@ function diyalogKok() {
   if (!k) { k = document.createElement('div'); k.id = 'odemelerDiyalogKok'; k.className = 'finans-app invoice-workspace od-diyalog-kok'; document.body.append(k); }
   return k;
 }
-const modulAc = m => { try { window.modulSec?.(m); } catch (_) {} };
+// Portal'da sol menü modülü, ZEKY'de sayfa: ctx.git verilirse o kullanılır.
+const modulAc = (ctx, m) => { try { if (ctx.git) ctx.git(m); else window.modulSec?.(m); } catch (_) {} };
+// Dar ekranda (telefon, ZEKY) tablo yerine çocuk kartları
+const kartGorunumu = () => !!globalThis.matchMedia?.('(max-width: 700px)').matches;
 
 // Faturalar sayfasıyla aynı satırlar (taslak + İşbaşı eşleştirmesi) → hücre göstergesi
 async function faturaKayitlariOku(ctx, data) {
@@ -71,14 +74,23 @@ function hucreHtml(o, k, h) {
   const alt = h.durum === 'kismi' || (h.durum === 'gecikti' && kurus(h.odenen) > 0) ? `<small>−${esc(kisaPara(h.kalan))}</small>` : h.durum === 'fazla' ? `<small>+${esc(kisaPara(h.fazla))}</small>` : '';
   return `<td><button type="button" class="od-hucre" data-durum="${h.durum}"${h.elle ? ' data-elle="1"' : ''} data-ogr="${esc(o.id)}" data-kalem="${esc(k.id)}" title="${esc(baslik)}" aria-label="${esc(baslik)}"><span>${esc(t.kisa)}</span>${alt}${h.bildirim ? '<i class="od-bildirim" aria-hidden="true"></i>' : ''}${h.fatura ? `<b class="od-fatura" data-f="${h.fatura.grup}" aria-hidden="true">F</b>` : ''}</button></td>`;
 }
-export function matrisHtml(m, {ara = '', sinif = '', suzgec = '', sutun = 'tum'} = {}) {
+export function matrisHtml(m, {ara = '', sinif = '', suzgec = '', sutun = 'tum', kart = false} = {}) {
   const q = ara.toLocaleLowerCase('tr');
   const liste = m.ogrenciler.filter(o => (!q || [o.ad, o.veli].join(' ').toLocaleLowerCase('tr').includes(q)) && (!sinif || o.sinif === sinif) && suzgecUygun(o, suzgec));
   const kolonlar = m.kolonlar.filter(k => sutun === 'tum' || (sutun === 'ay' ? k.tur === 'ay' : k.tur !== 'ay'));
+  if (kart) return kartlarHtml(liste, kolonlar);
   const top = k => liste.reduce((s, o) => s + kurus(o[k]), 0) / 100;
   return `<div class="fm-tablo-kap"><table class="fm-tablo od-tablo"><thead><tr><th scope="col">Çocuk</th>${kolonlar.map(k => `<th scope="col" data-tur="${k.tur}">${esc(k.etiket)}</th>`).join('')}<th scope="col" class="od-sag" title="Bu aya kadar ödenmesi gereken; gelecek aylar hariç">Açık borç</th><th scope="col" class="od-sag">Gecikmiş</th><th scope="col">Son hatırlatma</th></tr></thead><tbody>${
     liste.map(o => `<tr><th scope="row"><button type="button" class="od-cocuk" data-hesap="${esc(o.id)}" title="Öğrenci hesabını aç"><b>${esc(o.ad)}</b><small>${esc(o.sinif || 'Sınıf yok')}${o.bildirim ? ' · <em>bildirim var</em>' : ''}</small></button></th>${kolonlar.map(k => hucreHtml(o, k, o.hucreler[k.id])).join('')}<td class="od-sag od-kalan" data-sifir="${o.acik ? 'hayir' : 'evet'}" title="Dönem kalanı (gelecek aylar dahil): ${esc(para(o.kalan))}">${o.plansiz ? '<span class="od-soluk">Plan yok</span>' : o.acik ? esc(para(o.acik)) : '✓'}</td><td class="od-sag od-geciken">${o.geciken ? esc(para(o.geciken)) : '<span class="od-soluk">—</span>'}</td><td class="od-hatirlatma">${o.sonHatirlatma ? esc(trTarih(o.sonHatirlatma)) : '<span class="od-soluk">—</span>'}</td></tr>`).join('')
     || `<tr><td colspan="${kolonlar.length + 4}" class="fm-yok">Eşleşen çocuk yok.</td></tr>`}</tbody>${liste.length ? `<tfoot><tr><th scope="row">${liste.length} çocuk</th><td colspan="${kolonlar.length}"></td><td class="od-sag" title="Dönem kalanı: ${esc(para(top('kalan')))}">${esc(para(top('acik')))}</td><td class="od-sag">${esc(para(top('geciken')))}</td><td></td></tr></tfoot>` : ''}</table></div>`;
+}
+
+// Telefon görünümü: her çocuk bir kart, kalemler küçük hücreler halinde alt alta
+function kartlarHtml(liste, kolonlar) {
+  if (!liste.length) return '<p class="fm-yok">Eşleşen çocuk yok.</p>';
+  return `<div class="od-kartlar">${liste.map(o => `<article class="od-kart"><header><button type="button" class="od-cocuk" data-hesap="${esc(o.id)}"><b>${esc(o.ad)}</b><small>${esc(o.sinif || 'Sınıf yok')}${o.bildirim ? ' · <em>bildirim var</em>' : ''}</small></button><div class="od-kart-tutar">${o.plansiz ? '<span class="od-soluk">Plan yok</span>' : o.acik ? `<b>${esc(para(o.acik))}</b><small>açık borç</small>` : '<b class="od-tamam">✓ Borç yok</b>'}${o.geciken ? `<small class="od-geciken">${esc(para(o.geciken))} gecikmiş</small>` : ''}</div></header>
+    <div class="od-kart-hucreler">${kolonlar.map(k => { const h = o.hucreler[k.id]; if (!h || h.durum === 'bos') return ''; return `<div class="od-mini"><small>${esc(k.etiket)}</small>${hucreHtml(o, k, h).replace(/^<td>|<\/td>$/g, '')}</div>`; }).join('')}</div>
+    ${o.sonHatirlatma ? `<footer>Son hatırlatma: ${esc(trTarih(o.sonHatirlatma))}</footer>` : ''}</article>`).join('')}</div>`;
 }
 
 // ── Aylara göre (tahsilat → fatura akışı) ──────────────────────
@@ -215,7 +227,7 @@ export async function odemelerSayfasi(root, ctx) {
     const ayAdi = new Date(z.buAy + '-15T12:00:00Z').toLocaleDateString('tr-TR', {month: 'long', timeZone: 'UTC'});
     const kuyruk = faturaIsKuyrugu(fatura.kayitlar);
     const secili = adaylar.filter(a => a.secili).length;
-    root.innerHTML = `<header class="invoice-hero fm-hero od-hero"><div><span class="invoice-eyebrow">MUHASEBE / ÖDEMELER</span><h1>Ödemeler</h1><p>Her çocuğun her ay ve her kalemdeki ödemesi tek tabloda: ödenen, eksik, fazla ve geciken. Tahsilattan faturaya kadar süreç buradan izlenir.</p></div><span class="invoice-mode">${esc(ctx.donem)} dönemi · ${esc(yuklenme)}</span></header>
+    root.innerHTML = (ctx.basliksiz ? '' : `<header class="invoice-hero fm-hero od-hero"><div><span class="invoice-eyebrow">MUHASEBE / ÖDEMELER</span><h1>Ödemeler</h1><p>Her çocuğun her ay ve her kalemdeki ödemesi tek tabloda: ödenen, eksik, fazla ve geciken. Tahsilattan faturaya kadar süreç buradan izlenir.</p></div><span class="invoice-mode">${esc(ctx.donem)} dönemi · ${esc(yuklenme)}</span></header>`) + `
     <p class="od-yeni" id="odYeni" hidden role="status">Yeni veli ödeme bildirimi geldi. <button type="button" data-yenile>Yenile</button></p>
     <div class="invoice-summary od-ozet">
       <div data-tone="plain"><span>Tahsil edilen</span><strong>${esc(kisaPara(z.odenen))}</strong><small>%${z.oran} · plan ${esc(kisaPara(z.beklenen))}</small></div>
@@ -229,8 +241,8 @@ export async function odemelerSayfasi(root, ctx) {
     <nav class="fm-sekmeler" aria-label="Ödeme görünümü"><button type="button" data-g="cocuk" aria-pressed="${gorunum === 'cocuk'}">Çocuklara göre</button><button type="button" data-g="ay" aria-pressed="${gorunum === 'ay'}">Aylara göre · fatura akışı</button><button type="button" data-g="hatirlatma" aria-pressed="${gorunum === 'hatirlatma'}">Hatırlatmalar${adaylar.length ? ` <span class="od-rozet">${adaylar.length}</span>` : ''}</button></nav>
     <section class="fm-cocuk od-bolum" ${gorunum === 'cocuk' ? '' : 'hidden'}>
       <div class="invoice-toolbar fm-arac"><label>Çocuk / veli ara<input id="odAra" value="${esc(ara)}" placeholder="Ad yazın"></label><label>Sınıf<select id="odSinif"><option value="">Tüm sınıflar</option>${siniflar.map(s => `<option ${s === sinif ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label><label>Göster<select id="odSuz">${Object.entries(SUZGECLER).map(([k, v]) => `<option value="${k}" ${k === suzgec ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label><label>Sütunlar<select id="odSutun"><option value="tum" ${sutun === 'tum' ? 'selected' : ''}>Aylar + ek kalemler</option><option value="ay" ${sutun === 'ay' ? 'selected' : ''}>Yalnız aylar</option><option value="ek" ${sutun === 'ek' ? 'selected' : ''}>Peşinat ve ek kalemler</option></select></label><button type="button" data-yenile>Yenile</button></div>
-      <div class="fm-lejant od-lejant">${['odendi', 'kismi', 'fazla', 'bekliyor', 'gecikti', 'gelecek'].map(x => `<span><b class="od-hucre" data-durum="${x}"><span>${esc(ODEME_DURUMLARI[x].kisa)}</span></b>${esc(ODEME_DURUMLARI[x].ad)}</span>`).join('')}<span><b class="od-hucre" data-durum="odendi" data-elle="1"><span>✓</span></b>Hareket kaydı yok</span><span><b class="od-hucre" data-durum="bekliyor"><span>Bekliyor</span><i class="od-bildirim"></i></b>Veli bildirimi var</span>${faturaGorunur ? `<span class="od-lejant-f">${['kesildi', 'hazirlaniyor', 'bekliyor', 'gecikti'].map(g => `<b class="od-fatura" data-f="${g}">F</b>${esc(FATURA_GRUP_ADI[g])}`).join(' ')}</span>` : ''}</div>
-      <div id="odMatris">${matrisHtml(m, {ara, sinif, suzgec, sutun})}</div>
+      <details class="od-lejant-kap"${kartGorunumu() ? '' : ' open'}><summary>Renklerin anlamı</summary><div class="fm-lejant od-lejant">${['odendi', 'kismi', 'fazla', 'bekliyor', 'gecikti', 'gelecek'].map(x => `<span><b class="od-hucre" data-durum="${x}"><span>${esc(ODEME_DURUMLARI[x].kisa)}</span></b>${esc(ODEME_DURUMLARI[x].ad)}</span>`).join('')}<span><b class="od-hucre" data-durum="odendi" data-elle="1"><span>✓</span></b>Hareket kaydı yok</span><span><b class="od-hucre" data-durum="bekliyor"><span>Bekliyor</span><i class="od-bildirim"></i></b>Veli bildirimi var</span>${faturaGorunur ? `<span class="od-lejant-f">${['kesildi', 'hazirlaniyor', 'bekliyor', 'gecikti'].map(g => `<b class="od-fatura" data-f="${g}">F</b>${esc(FATURA_GRUP_ADI[g])}`).join(' ')}</span>` : ''}</div></details>
+      <div id="odMatris">${matrisHtml(m, {ara, sinif, suzgec, sutun, kart: kartGorunumu()})}</div>
       <p class="fm-not">Hücreye tıklayınca o kalemin ödeme hareketleri, fatura durumu ve işlemler açılır (hesabı aç, hatırlat, faturasını kes). Çocuğun adına tıklayınca öğrenci hesabı açılır. Ödeme girildikçe ya da veli bildirimi onaylandıkça tablo aynı kayıttan güncellenir.</p>
     </section>
     <section class="fm-cocuk od-bolum" ${gorunum === 'ay' ? '' : 'hidden'}>
@@ -248,8 +260,8 @@ export async function odemelerSayfasi(root, ctx) {
     root.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { gorunum = b.dataset.g; ciz(); });
     root.querySelectorAll('[data-yenile]').forEach(b => b.onclick = yukle);
     root.querySelectorAll('[data-suz]').forEach(b => b.onclick = () => { suzgec = suzgec === b.dataset.suz ? '' : b.dataset.suz; gorunum = 'cocuk'; ciz(); });
-    root.querySelectorAll('[data-git]').forEach(b => b.onclick = () => modulAc(b.dataset.git));
-    const matris = () => { root.querySelector('#odMatris').innerHTML = matrisHtml(m, {ara, sinif, suzgec, sutun}); bagla(); };
+    root.querySelectorAll('[data-git]').forEach(b => b.onclick = () => modulAc(ctx, b.dataset.git));
+    const matris = () => { root.querySelector('#odMatris').innerHTML = matrisHtml(m, {ara, sinif, suzgec, sutun, kart: kartGorunumu()}); bagla(); };
     let zaman; root.querySelector('#odAra').oninput = e => { clearTimeout(zaman); zaman = setTimeout(() => { ara = e.target.value; matris(); }, 200); };
     root.querySelector('#odSinif').onchange = e => { sinif = e.target.value; matris(); };
     root.querySelector('#odSuz').onchange = e => { suzgec = e.target.value; matris(); };
@@ -269,5 +281,7 @@ export async function odemelerSayfasi(root, ctx) {
     });
     root.querySelectorAll('#odMatris [data-hesap]').forEach(b => b.onclick = () => hesapAc(diyalogKok(), ctx, {ogrenciId: b.dataset.hesap, donem: ctx.donem, onDirtyClose: yukle}));
   }
+  // Telefon döndürülünce / pencere daralınca tablo ↔ kart
+  try { const mq = globalThis.matchMedia?.('(max-width: 700px)'); mq?.addEventListener?.('change', () => { if (root.isConnected && m && root.querySelector('#odMatris')) { root.querySelector('#odMatris').innerHTML = matrisHtml(m, {ara, sinif, suzgec, sutun, kart: mq.matches}); bagla(); } }); } catch (_) {}
   await yukle();
 }

@@ -1,6 +1,9 @@
 /* Ödemeler sayfası: Faturalar sayfasının (invoices/sayfa.css) tablo ve sekme dilini kullanır. */
 .od-sayfa .od-hero{background:linear-gradient(135deg,#0f766e,#14b8a6)}
 .od-diyalog-kok{display:contents}
+.od-sayfa .fm-arac input,.od-sayfa .fm-arac select{box-sizing:border-box;max-width:100%}
+.od-lejant-kap summary{cursor:pointer;font-size:12.5px;font-weight:650;color:#5b6170;margin-bottom:6px}
+.od-lejant-kap[open] summary{margin-bottom:4px}
 
 /* Özet kutuları: div ve süzgeç düğmeleri aynı görünür */
 .od-sayfa .od-ozet{grid-template-columns:repeat(auto-fit,minmax(165px,1fr));margin:0}
@@ -116,6 +119,19 @@
 .od-onizleme div{overflow-wrap:anywhere;font-size:13px}
 .od-onay{display:flex;gap:10px;align-items:flex-start;background:#f4f7f4;border:1px solid #dce7df;border-radius:12px;padding:12px;margin:14px 0 0;font-size:13px}
 .od-onay input{flex:0 0 18px;width:18px;height:18px;accent-color:#0f766e}
+
+/* Telefon / ZEKY: çocuk kartları */
+.od-kartlar{display:flex;flex-direction:column;gap:10px}
+.od-kart{border:1px solid #e6e8f2;border-radius:16px;padding:12px;background:#fff}
+.od-kart header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}
+.od-kart-tutar{text-align:right;white-space:nowrap}
+.od-kart-tutar b{display:block;font-size:14px;color:#1c1f2e}.od-kart-tutar small{display:block;font-size:11px;color:#7a7f8f}
+.od-kart-tutar .od-geciken{color:#b42318;font-weight:700}
+.od-kart-hucreler{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:10px 6px}
+.od-mini{display:flex;flex-direction:column;align-items:center;gap:3px}
+.od-mini>small{font-size:10.5px;color:#5b6170;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.od-mini .od-hucre{width:100%;min-width:0}
+.od-kart footer{margin-top:10px;font-size:11.5px;color:#7a7f8f}
 
 @media(max-width:700px){
   .od-sayfa .od-ozet{grid-template-columns:1fr 1fr}

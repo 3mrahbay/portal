@@ -174,3 +174,15 @@ test('Portal bağlantısı: menü, sekme yetkisi ve sayfa ödeme tutarı yazmaz'
     assert.doesNotMatch(src, /\b(setDoc|updateDoc|addDoc|deleteDoc|writeBatch|runTransaction)\b/, f + ' kayıt yazmamalı');
   }
 });
+
+test('telefon görünümü: her çocuk kart, boş kalem çizilmez, açık borç gösterilir', async () => {
+  const {matrisHtml} = await import('../js/finans/odemeler/sayfa.js?v=1');
+  const m = odemeMatrisi(data(), {now});
+  const kart = matrisHtml(m, {kart: true}), tablo = matrisHtml(m);
+  assert.equal((kart.match(/class="od-kart"/g) || []).length, 3);
+  assert.doesNotMatch(kart, /<td|<table/);
+  assert.match(kart, /data-ogr="bora" data-kalem="2026-09"/);
+  assert.match(kart, /açık borç/);
+  assert.match(tablo, /<table class="fm-tablo od-tablo">/);
+  assert.equal((matrisHtml(m, {kart: true, suzgec: 'fazla'}).match(/class="od-kart"/g) || []).length, 1);
+});
