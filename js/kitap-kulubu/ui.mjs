@@ -1,3 +1,4 @@
+import { activePoster, mountPoster } from "./poster.mjs?v=1";
 import {mountMemberDirectory} from './member-directory.mjs';
 import {createModeration,canModerate,reportMessage, moderationMenu, wireModerationMenus} from './moderation.mjs';
 import {mountClubNoticePanel} from "./club-notice-panel.mjs";
@@ -87,7 +88,10 @@ export async function mountClub(root, store) {
     });
     return stop;
   }
-  root.innerHTML = `<header class="kc-heading kc-heading-illustrated"><a class="kc-hero-poster" href="assets/kitap-kulubu/annelerle-kitap-kulubu-2026-12.jpeg" target="_blank" rel="noopener" aria-label="Beni Ödülle Cezalandırma buluşma afişini büyük aç"><img src="assets/kitap-kulubu/annelerle-kitap-kulubu-2026-12.jpeg" width="1024" height="1536" alt="Annelerle Kitap Kulübü Aralık ayı kitabı: Beni Ödülle Cezalandırma, Dr. Özgür Bolat. 30 Aralık Çarşamba saat 19.00, Bir Çiçek Koleji Anaokulu." fetchpriority="high" decoding="async"></a><div class="kc-hero-copy"><p class="bk-eyebrow">ANNELER İLE · KİTAP & ÇAY</p><h1>Kitap Kulübü</h1><p class="kc-hero-tagline">Bir kitap, birçok duygu,<br>güzel bir buluşma.</p><p>Birlikte okuyalım, deneyimlerimizi paylaşalım.</p><span class="kc-hero-note">Okuduklarımızdan hayatımıza, içten bir sohbet molası.</span></div></header><p role="alert" data-error class="kc-error"></p>${clubMenuMarkup({polls:!!store.polls,privateNotes:PRIVATE_NOTES_ENABLED&&!!store.privateNotes,notices:!!store.clubNotices,directory:!!store.clubDirectory})}<div class="kc-section-admin">${access.manage ? "<a class=\"kc-admin-link\" href=\"kitap-kulubu-yonetim.html\">Kitap Kulübü Yönetimi</a>" : ""}</div><section class="kc-section-heading" data-kc-section-heading aria-live="polite"><h2></h2><p></p></section><nav class="kc-tabs" aria-label="Kitaplık"><button data-tab="active" aria-pressed="true">Buluşmalar</button><button data-tab="archive" aria-pressed="false">Geçmiş okumalar</button></nav><section data-private-notes hidden></section><section data-member-directory></section><section data-club-notice-panel><p class="kc-notice-state" data-notice-state role="status"></p><div data-notice-list hidden></div></section><section data-club-polls></section><div data-library class="kc-library" aria-live="polite">Kitaplar yükleniyor…</div><section data-book hidden></section>`;
+  root.innerHTML = `<header class="kc-heading"><a class="kc-hero-poster" data-kc-poster target="_blank" rel="noopener" hidden><img alt="" fetchpriority="high" decoding="async"></a><div class="kc-hero-copy"><p class="bk-eyebrow">ANNELER İLE · KİTAP & ÇAY</p><h1>Kitap Kulübü</h1><p class="kc-hero-tagline">Bir kitap, birçok duygu,<br>güzel bir buluşma.</p><p>Birlikte okuyalım, deneyimlerimizi paylaşalım.</p><span class="kc-hero-note">Okuduklarımızdan hayatımıza, içten bir sohbet molası.</span></div></header><p role="alert" data-error class="kc-error"></p>${clubMenuMarkup({polls:!!store.polls,privateNotes:PRIVATE_NOTES_ENABLED&&!!store.privateNotes,notices:!!store.clubNotices,directory:!!store.clubDirectory})}<div class="kc-section-admin">${access.manage ? "<a class=\"kc-admin-link\" href=\"kitap-kulubu-yonetim.html\">Kitap Kulübü Yönetimi</a>" : ""}</div><section class="kc-section-heading" data-kc-section-heading aria-live="polite"><h2></h2><p></p></section><nav class="kc-tabs" aria-label="Kitaplık"><button data-tab="active" aria-pressed="true">Buluşmalar</button><button data-tab="archive" aria-pressed="false">Geçmiş okumalar</button></nav><section data-private-notes hidden></section><section data-member-directory></section><section data-club-notice-panel><p class="kc-notice-state" data-notice-state role="status"></p><div data-notice-list hidden></div></section><section data-club-polls></section><div data-library class="kc-library" aria-live="polite">Kitaplar yükleniyor…</div><section data-book hidden></section>`;
+  const showPoster = mountPoster(root.querySelector("[data-kc-poster]"));
+  const poster = activePoster(store, value => showPoster(value || undefined));
+  unsubs.push(() => { poster.stop(); showPoster(); });
   if(store.polls){pollPanel=mountPolls(root.querySelector('[data-club-polls]'),store);pollPanel.setEnabled(access.staff);}
   let tab = "active";
   showClubSection(root,initialClubSection(params));
@@ -413,6 +417,7 @@ export async function mountClub(root, store) {
   unsubs.push(
     store.books((rows) => {
       books = rows;
+      poster.select(rows);
       library();
       if (!selected && rows.length) {
         const requested = rows.find(b => b.id === targetBook);
