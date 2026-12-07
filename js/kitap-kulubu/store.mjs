@@ -22,11 +22,14 @@ export function createStore(fb, db, auth, callPoll) {
     startAfter,
     serverTimestamp,
     runTransaction,
+    writeBatch,
   } = fb;
   const current = () => {
     if (!auth.currentUser) throw Error("Lütfen yeniden giriş yapın.");
     return auth.currentUser;
   };
+  const bookRef = id => doc(db, "kitapKulubu", id);
+  const posterRef = id => doc(db, "kitapKulubu", id, "afis", "guncel");
   const memberRef = (uid) => doc(db, "kitapKulubuUyeler", uid);
   async function identity() {
     const user = current(),
@@ -111,6 +114,11 @@ export function createStore(fb, db, auth, callPoll) {
         (s) => next(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
         error,
       ),
+    poster: (id, next) => onSnapshot(
+      posterRef(id),
+      snap => next(snap.data()?.image || ""),
+      () => next(""),
+    ),
     member: (next, error) =>
       onSnapshot(
         memberRef(current().uid),
@@ -209,11 +217,15 @@ export function createStore(fb, db, auth, callPoll) {
         image: "",
         deleted: true,
       }),
-    saveBook: (id, data) =>
-      setDoc(doc(db, "kitapKulubu", id), {
-        ...data,
-        updatedAt: serverTimestamp(),
-      }),
+    saveBook: (id, data, image) => {
+      const book = { ...data, updatedAt: serverTimestamp() };
+      if (!image) return setDoc(bookRef(id), book);
+      const poster = validatePost("", image).image;
+      const batch = writeBatch(db);
+      batch.set(bookRef(id), book);
+      batch.set(posterRef(id), { image: poster, updatedAt: serverTimestamp() });
+      return batch.commit();
+    },
     archive: (id, status) =>
       updateDoc(doc(db, "kitapKulubu", id), {
         status,

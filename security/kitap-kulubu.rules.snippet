@@ -47,6 +47,18 @@
       allow list: if kkOkur() && request.query.limit <= 100;
       allow create, update: if kkYonetici() && kkKitap(request.resource.data);
       allow delete: if false;
+      // Her kitap için tek afiş. Mevcut kulüp okuma ve yönetim rolleri geçerlidir.
+      match /afis/guncel {
+        function kkAfis(d) {
+          return d.keys().hasAll(['image','updatedAt']) && d.keys().hasOnly(['image','updatedAt'])
+            && d.image is string && d.image.size() <= 280000
+            && d.image.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$')
+            && d.updatedAt == request.time;
+        }
+        allow get: if kkOkur();
+        allow create, update: if kkYonetici() && kkAfis(request.resource.data)
+          && existsAfter(/databases/$(database)/documents/kitapKulubu/$(bookId));
+      }
       match /paylasimlar/{postId} {
         allow get: if kkOkur();
         allow list: if kkOkur() && request.query.limit <= 20;

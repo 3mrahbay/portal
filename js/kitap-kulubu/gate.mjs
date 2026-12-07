@@ -1,8 +1,10 @@
 import { auth, db, fb, onAuthStateChanged } from "./adapter.mjs";
-import { createStore } from "./store.mjs";
+import { createStore } from "./store.mjs?v=265";
+import { activePoster } from "./poster.mjs?v=1";
 let allowed = false,
   manage = false,
   epoch = 0;
+let stopBooks, poster;
 
 
 // Danışma hesabında Kitap Kulübü erişimi mevcut, fakat Portal kabuğunda
@@ -53,6 +55,7 @@ function danismaKisayollariKur() {
 }
 function apply() {
   danismaKisayollariKur();
+  window.KitapKulubu?.refreshPoster?.();
   document.querySelectorAll("[data-bk-manage]").forEach(e => { e.hidden = !manage; });
   document.querySelectorAll("[data-bk-host]").forEach((e) => {
     e.hidden = !allowed;
@@ -69,14 +72,29 @@ new MutationObserver(apply).observe(document.body, {
 });
 onAuthStateChanged(auth, async (user) => {
   const turn = ++epoch;
+  stopBooks?.();
+  stopBooks = null;
+  poster?.stop();
+  poster = null;
+  window.KitapKulubu?.setPoster?.(null);
   window.KitapKulubu?.setViewer(user?.uid);
   allowed = false;
   manage = false;
   apply();
   if (!user) return;
   try {
-    const access = await createStore(fb, db, auth).identity();
-    if (turn === epoch) { allowed = access.read; manage = access.manage; }
+    const store = createStore(fb, db, auth);
+    const access = await store.identity();
+    if (turn !== epoch) return;
+    allowed = access.read;
+    manage = access.manage;
+    if (allowed) {
+      const observed = activePoster(store, value => window.KitapKulubu?.setPoster?.(value));
+      poster = observed;
+      stopBooks = store.books(rows => {
+        if (turn === epoch) observed.select(rows);
+      }, () => {});
+    }
   } catch {}
   apply();
 });
