@@ -6,6 +6,7 @@
 // (index.html › #finansAltPanelWrap); yenileri geldikçe buradan değişir.
 // ═══════════════════════════════════════════════════════════════
 import {esc} from '../core.js';
+import {rgDugme,rgKur} from '../gizlilik.js?v=1';
 import {odemeYetkili} from '../odemeler/cekirdek.js?v=2';
 import {yetkili as faturaYetkili} from '../invoices/sayfa.js?v=258';
 
@@ -23,11 +24,12 @@ const ALT_KISA = {bildirim: 'bekleyen', fis: 'giderTalep', kk: 'talepler'};
 function css() {
   if (document.getElementById('muhasebeCss')) return;
   const l = document.createElement('link'); l.id = 'muhasebeCss'; l.rel = 'stylesheet';
-  l.href = new URL('./muhasebe.css?v=1', import.meta.url).href; document.head.append(l);
+  l.href = new URL('./muhasebe.css?v=2', import.meta.url).href; document.head.append(l);
 }
 const lucide = el => { try { window.lucideYenile ? window.lucideYenile(el) : window.lucide?.createIcons?.(); } catch (_) {} };
 
 export async function muhasebeHub(root, ctx) {
+  root.setAttribute('data-rg-kapsam', ''); rgKur();
   css();
   if (root._hub) { root._hub.ac(window._muhasebeHedef || root._hub.aktif); window._muhasebeHedef = null; return root._hub; }
   const izin = {odeme: odemeYetkili(ctx), fatura: faturaYetkili(ctx)};
@@ -35,7 +37,7 @@ export async function muhasebeHub(root, ctx) {
   const sayfa = root.closest('.tab-panel') || document;
   const eski = {wrap: document.getElementById('finansAltPanelWrap'), donem: document.getElementById('finansEskiDonem')};
   root.classList.add('mh-kok');
-  root.innerHTML = `<nav class="mh-nav" aria-label="Muhasebe bölümleri">${sekmeler.map(s => `<button type="button" data-mh="${s.kod}" data-renk="${s.renk}" aria-pressed="false"><i data-lucide="${s.ikon}" aria-hidden="true"></i><span>${esc(s.ad)}</span><b class="mh-rozet" data-rozet="${s.kod}" hidden></b></button>`).join('')}</nav>
+  root.innerHTML = `<nav class="mh-nav" aria-label="Muhasebe bölümleri">${sekmeler.map(s => `<button type="button" data-mh="${s.kod}" data-renk="${s.renk}" aria-pressed="false"><i data-lucide="${s.ikon}" aria-hidden="true"></i><span>${esc(s.ad)}</span><b class="mh-rozet" data-rozet="${s.kod}" hidden></b></button>`).join('')}<span class="mh-rg">${rgDugme()}</span></nav>
     <div class="mh-altnav" hidden></div>
     ${sekmeler.filter(s => !s.alt).map(s => `<section class="mh-panel" data-panel="${s.kod}" hidden></section>`).join('')}`;
   sayfa.classList?.add('mh-aktif');
