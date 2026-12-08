@@ -7,7 +7,7 @@ import {
 import {
   nobetGecmisi, nobetHareketDinle, nobetIzinDinle, nobetKaydet, nobetPersoneller,
   nobetPlanDinle, nobetYonetebilir, oncekiHaftadanNobetAdaylari,
-} from '../js/personel-nobet-veri.mjs?v=1';
+} from '../js/personel-nobet-veri.mjs?v=2';
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const aralik = bolum => NOBET_SAATLERI[bolum].bas + '–' + NOBET_SAATLERI[bolum].son;
@@ -118,7 +118,7 @@ export function panelRender(kok, api, { tarih, puantajaGit } = {}) {
   let dialog;
   kok.innerHTML = '<section class="nobet-panel" aria-label="Haftalık nöbet planı">'
     + '<header class="nobet-ust"><div><div class="nobet-baslik">' + ikon('calendar-clock') + '<h2>Nöbet planı</h2></div>'
-    + '<p>Okulun sabah açılışı ve akşam kapanışı için günlük görevli.</p></div><button type="button" class="nobet-buton" data-puantaj>Aylık puantaj</button></header>'
+    + '<p>Okulun sabah açılışı ve akşam kapanışı için günlük görevli.</p></div>' + (puantajaGit ? '<button type="button" class="nobet-buton" data-puantaj>Aylık puantaj</button>' : '') + '</header>'
     + '<div class="nobet-arac"><div class="nobet-hafta"><button type="button" class="nobet-buton" aria-label="Önceki hafta" data-kaydir="-7">‹</button>'
     + '<button type="button" class="nobet-buton" aria-label="Sonraki hafta" data-kaydir="7">›</button><strong data-aralik></strong><button type="button" class="nobet-buton" data-bugun>Bu hafta</button></div>'
     + '<button type="button" class="nobet-buton" data-kopyala disabled>Önceki haftadan doldur</button></div>'
