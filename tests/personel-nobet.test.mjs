@@ -78,7 +78,7 @@ test('Önceki haftadan kopyalama geçmiş, kapalı ve atanmış günleri korur',
 test('Özet, personel ana sayfası ve özlük ekranı ortak nöbet modülüne bağlanır', async () => {
   const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(index, /data-o="nobet"/);
-  assert.match(index, /ozet-personel-panel">\s+<section class="nobet-ozet"/);
+  assert.match(index, /<div class="ozet-kpi-grid">[\s\S]*?<section class="kpi-kart kpi-vardiya nobet-ozet" data-nobet-ozet[\s\S]*?<!-- Başvuru \/ Randevu -->/);
   assert.match(index, /function ogretmenHomeHTML[\s\S]{0,1600}data-nobet-ozet/);
   assert.match(index, /m\.anaSayfa\(kart, window\.PortalAPI/);
   assert.match(index, /m\.panelRender\(el, window\.PortalAPI/);

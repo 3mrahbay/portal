@@ -8080,8 +8080,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 .ozet-orta-grid {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  grid-template-areas: "gelir sag" "kartlar sag";
+  grid-template-areas: "gelir sag";
   gap: 16px;
   align-items: start;
 }
@@ -8110,6 +8109,45 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 .ozet-son-kayit-kart time { overflow-wrap: anywhere; }
 .ozet-son-kayit-kart small { color: var(--c-body); font-size: .7rem; overflow-wrap: anywhere; }
 .ozet-kayit-bas-harf { padding: 4px 7px; border-radius: 7px; background: #e9ebf4; font-weight: 800; font-size: .75rem; }
+/* Toplam Öğrenci + doluluk kartı */
+.kpi-git-dark { width: 28px; height: 28px; border: none; border-radius: 8px; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.85); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; position: relative; z-index: 1; }
+.kpi-git-dark:hover { background: rgba(255,255,255,0.2); }
+.kpi-ogrenci-govde { display: flex; flex-direction: column; gap: 9px; flex: 1; position: relative; z-index: 1; }
+.kpi-ogrenci-govde .kpi-kapasite { font-size: 18px; font-weight: 700; color: rgba(255,255,255,0.55); }
+.kpi-dark .kpi-sinif-liste { gap: 5px; margin-top: 0; }
+.kpi-dark .kpi-sinif-satir { display: grid; grid-template-columns: minmax(0, 1fr) minmax(36px, 64px) auto; gap: 8px; font-size: 12px; color: rgba(255,255,255,0.78); }
+.kpi-dark .kpi-sinif-satir strong { color: #fff; font-variant-numeric: tabular-nums; text-align: right; }
+.kpi-dark .kpi-sinif-satir.asim strong { color: #FFB4B4; }
+.kpi-sinif-ad { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-sinif-bar { height: 5px; border-radius: 100px; background: rgba(255,255,255,0.14); overflow: hidden; }
+.kpi-sinif-bar i { display: block; height: 100%; border-radius: 100px; }
+.kpi-sinif-bos { font-size: 12px; color: rgba(255,255,255,0.6); }
+/* Vardiya kartı: nöbet modülü KPI kartı görünümünde */
+.ozet-kpi-grid .kpi-vardiya.nobet-ozet { margin: 0; padding: 18px 20px; background: #fff; border: 1px solid #EDEEF3; border-radius: 18px; gap: 8px; }
+.ozet-kpi-grid .kpi-vardiya .nobet-bas { gap: 8px; flex-wrap: nowrap; }
+.ozet-kpi-grid .kpi-vardiya .nobet-baslik { gap: 9px; min-width: 0; }
+.ozet-kpi-grid .kpi-vardiya .nobet-baslik svg { width: 32px; height: 32px; padding: 8px; border-radius: 9px; background: #E7F3EC; flex-shrink: 0; }
+.ozet-kpi-grid .kpi-vardiya .nobet-bas h3 { font-size: 13.5px; font-weight: 700; color: var(--c-ink); }
+.ozet-kpi-grid .kpi-vardiya .nobet-buton { padding: 4px 10px; font-size: 11px; white-space: nowrap; }
+.ozet-kpi-grid .kpi-vardiya .nobet-kisi { margin: 2px 0 0; font-size: 15px; }
+.ozet-kpi-grid .kpi-vardiya .nobet-saatler { margin-top: auto; gap: 6px; }
+.ozet-kpi-grid .kpi-vardiya .nobet-saat { padding: 7px 8px; gap: 2px; }
+/* Personel Durumu: Eğitim İlerlemesi'nin altında */
+.ozet-personel-ic { margin-top: 18px; padding-top: 14px; border-top: 1px solid #EEF1F5; display: flex; flex-direction: column; gap: 10px; }
+.ozet-personel-ic .ozet-panel-head { margin-bottom: 0; }
+/* Son kayıtlar popup'ı */
+.ozet-son-kayit-popup { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: none; border-radius: 18px; box-shadow: 0 24px 60px rgba(15,23,42,0.28); color: var(--c-ink); }
+.ozet-son-kayit-popup::backdrop { background: rgba(15,23,42,0.45); }
+.ozet-son-kayit-popup-ic { padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 12px; }
+.ozet-son-kayit-popup .ozet-panel-head { margin-bottom: 0; }
+.ozet-popup-kapat { width: 34px; height: 34px; border: none; border-radius: 10px; background: #F1F2F7; color: var(--c-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ozet-popup-kapat:hover { background: #E4E7F0; }
+.ozet-son-kayit-popup .ozet-son-kayit-grid { display: flex; flex-direction: column; gap: 6px; }
+.ozet-son-kayit-popup .ozet-son-kayit-kart { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "harf ad tarih" "harf sinif tarih"; align-items: center; column-gap: 10px; row-gap: 1px; width: 100%; padding: 10px 12px; min-height: 52px; }
+.ozet-son-kayit-popup .ozet-kayit-bas-harf { grid-area: harf; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border-radius: 10px; font-size: .85rem; }
+.ozet-son-kayit-popup .ozet-son-kayit-kart strong { grid-area: ad; font-size: .88rem; }
+.ozet-son-kayit-popup .ozet-son-kayit-kart small { grid-area: sinif; font-size: .75rem; }
+.ozet-son-kayit-popup .ozet-son-kayit-kart time { grid-area: tarih; white-space: nowrap; }
 .ozet-personel-liste { max-height: 330px; overflow-y: auto; overscroll-behavior: contain; }
 .ozet-personel-satir { padding: 9px 0; border-bottom: 1px solid #eef0f6; }
 .ozet-personel-bas { display: flex; justify-content: space-between; align-items: start; gap: 7px; font-size: .8rem; }
@@ -8119,8 +8157,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 @media (max-width: 1000px) {
   .ozet-orta-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-    grid-template-areas: "gelir" "sag" "kartlar";
+    grid-template-areas: "gelir" "sag";
   }
 }
 @media (max-width: 640px) {
@@ -14419,7 +14456,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v275-nobet";
+window.PORTAL_SURUM = "v281-ozet-duzen";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -22455,6 +22492,8 @@ function adminHomeYukleniyorGoster() {
   if (!ogretmenMi && !danismaMi) {
     root.querySelectorAll(".kpi-buyuk, .kpi-buyuk-dark")
       .forEach(el => { el.textContent = "—"; });
+    root.querySelectorAll(".kpi-ogrenci-govde .kpi-sinif-liste, .kpi-ogrenci-govde .kpi-dark-alt, .kpi-ogrenci-govde .kpi-trend-up")
+      .forEach(el => { el.remove(); });
   }
 
   const yuklemeDurumu = document.createElement("div");
@@ -22629,6 +22668,7 @@ function renderAdminHome() {
   const ogretmenMi = !danismaMi && (typeof aktifKullaniciRol !== "undefined" && aktifKullaniciRol === "ogretmen");
   root.innerHTML = danismaMi ? danismaHomeHTML(ad) : (ogretmenMi ? ogretmenHomeHTML(ad) : yonetimHomeHTML(ad));
   void nobetAnaSayfaYukle(root);
+  if (!danismaMi && !ogretmenMi) void ozetSinifDolulukTazele();
   if (danismaMi && typeof danismaHomeVeriYukle === "function") {
     adminHomeGorevPlanla(() => danismaHomeVeriYukle(), 0, renderSurumu, "danışma operasyon verileri");
   }
@@ -23280,6 +23320,40 @@ window.caGozlemKaydet = async function() {
   }
 };
 
+// ═══ ÖZET: sınıf doluluğunu Sınıf Yönetimi kapasiteleriyle tazele + Son Kayıtlar popup'ı ═══
+window.ozetSinifDolulukTazele = async function() {
+  const yaz = () => {
+    const el = document.getElementById("ozetOgrenciDoluluk");
+    if (!el || !adminHomeVeriHazirMi) return;
+    const donem = (typeof AKTIF_DONEM !== "undefined") ? AKTIF_DONEM : "2026-2027";
+    el.innerHTML = ozetOgrenciDolulukHTML(ozetSinifDolulukHesapla(ozetAktifOgrencileri()), donem);
+  };
+  if (sinifYonetimListesi.length) return yaz();
+  if (window._ozetSinifYukleniyor) return;
+  window._ozetSinifYukleniyor = true;
+  try {
+    const snap = await getDocs(collection(db, "siniflar"));
+    if (!sinifYonetimListesi.length) {
+      const liste = [];
+      snap.forEach(d => liste.push({ id: d.id, ...d.data() }));
+      sinifYonetimListesi = liste.sort((a, b) => (a.sira || 99) - (b.sira || 99));
+    }
+    yaz();
+  } catch (e) {
+    console.warn("Özet sınıf doluluğu yüklenemedi:", e);
+  } finally {
+    window._ozetSinifYukleniyor = false;
+  }
+};
+
+window.ozetSonKayitlarAc = function() {
+  const dlg = document.getElementById("ozetSonKayitPopup");
+  if (!dlg) return;
+  if (typeof dlg.showModal === "function") { if (!dlg.open) dlg.showModal(); }
+  else dlg.setAttribute("open", "");
+  if (window.lucideYenile) window.lucideYenile();
+};
+
 function yonetimHomeHTML(ad) {
   const gundemGorunur = yonetimGundemiGorebilirMi();
   // ===== GERÇEK VERİ HESABI (AKTIF_DONEM = 2026-2027) =====
@@ -23293,14 +23367,8 @@ function yonetimHomeHTML(ad) {
   });
   const ogrenciSayisi = aktifOgrenciler.length;
 
-  const sinifAdetleri = new Map();
-  aktifOgrenciler.forEach(o => {
-    const sinif = o.sinif || "Atanmadı";
-    sinifAdetleri.set(sinif, (sinifAdetleri.get(sinif) || 0) + 1);
-  });
-  const sinifRenkleri = ["#2B3674", "#C9A227"];
-  const sinifListe = [...sinifAdetleri.entries()].sort((a, b) => b[1] - a[1]);
-  const sinifSayisi = sinifAdetleri.size - Number(sinifAdetleri.has("Atanmadı")) || 3;
+  // Sınıf doluluğu: Sınıf Yönetimi'ndeki kapasitelerle (siniflar/{id}) hesaplanır
+  const sinifDoluluk = ozetSinifDolulukHesapla(aktifOgrenciler);
 
   // Bu ay tahsilatı + toplam beklenen/ödenen
   const buAyKod = (() => {
@@ -23366,9 +23434,6 @@ function yonetimHomeHTML(ad) {
     }
   });
 
-  // Doluluk: 3 sınıf, her sınıf ~25 kapasite varsayımı (toplam ~75)
-  const kapasiteToplam = 75;
-  const dolulukYuzde = kapasiteToplam > 0 ? Math.round((ogrenciSayisi / kapasiteToplam) * 100) : 0;
 
   // Tahsilat yüzdesi (yıllık)
   const tahsilatYuzde = toplamBeklenenYil > 0 ? Math.round((toplamOdenenYil / toplamBeklenenYil) * 100) : 0;
@@ -23470,7 +23535,7 @@ function yonetimHomeHTML(ad) {
     .slice(0, 5);
   const sonKayitlarHTML = sonKayitlar.length ? `<div class="ozet-son-kayit-grid">${sonKayitlar.map(x => {
     const ad = x.o.ogrenciAdSoyad || x.o.adSoyad || "İsimsiz öğrenci";
-    return `<button type="button" class="ozet-son-kayit-kart" data-ogrenci-id="${escapeHtml(x.o.id)}" onclick="ozetOgrenciAc(this.dataset.ogrenciId)">
+    return `<button type="button" class="ozet-son-kayit-kart" data-ogrenci-id="${escapeHtml(x.o.id)}" onclick="this.closest('dialog')?.close(); ozetOgrenciAc(this.dataset.ogrenciId)">
       <span class="ozet-kayit-bas-harf" aria-hidden="true">${escapeHtml(ad.charAt(0).toLocaleUpperCase("tr"))}</span>
       <strong>${escapeHtml(ad)}</strong><small>${escapeHtml(x.sinif || "Sınıf atanmadı")}</small>
       <time class="yg-durum" style="margin:0;font-size:.68rem;" datetime="${x.tarih.toISOString()}">${kayitTarihBicimi.format(x.tarih)}</time>
@@ -23551,21 +23616,14 @@ function yonetimHomeHTML(ad) {
       <!-- ÜST KPI KARTLARI -->
       <div class="ozet-kpi-grid">
 
-        <!-- Toplam Öğrenci (koyu vurgu kart) -->
-        <div class="kpi-kart kpi-dark">
+        <!-- Toplam Öğrenci + Sınıf Doluluğu (koyu vurgu kart) -->
+        <div class="kpi-kart kpi-dark kpi-ogrenci-doluluk">
           <div class="kpi-head">
             <span class="kpi-ikon-dark"><i data-lucide="users" style="width:17px;height:17px;"></i></span>
             <span class="kpi-baslik-dark">Toplam Öğrenci</span>
-            <span class="kpi-more">···</span>
+            <button type="button" class="kpi-git-dark" onclick="adminGotoTab('siniflar')" title="Sınıf Yönetimi" aria-label="Sınıf Yönetimi'ni aç"><i data-lucide="chevron-right" style="width:15px;height:15px;"></i></button>
           </div>
-          <div class="kpi-buyuk-row">
-            <span class="kpi-buyuk">${ogrenciSayisi}</span>
-            <span class="kpi-trend-up">↑ %${dolulukYuzde}</span>
-          </div>
-          <div class="kpi-dark-alt">
-            <div class="kpi-minibar">${[42,58,50,70,64,85].map(h=>`<span style="height:${h}%;"></span>`).join("")}</div>
-            <span>${donem} · ${sinifSayisi} sınıf</span>
-          </div>
+          <div id="ozetOgrenciDoluluk" class="kpi-ogrenci-govde">${ozetOgrenciDolulukHTML(sinifDoluluk, donem)}</div>
         </div>
 
         <!-- Aidat Tahsilatı -->
@@ -23584,25 +23642,8 @@ function yonetimHomeHTML(ad) {
           <div class="kpi-alt2">${paraKisa(aidatAcik)} açık</div>
         </div>
 
-        <!-- Sınıf Doluluğu -->
-        <div class="kpi-kart">
-          <div class="kpi-head">
-            <span class="kpi-ikon" style="background:#FDECEF;"><i data-lucide="school" style="width:17px;height:17px;"></i></span>
-            <span class="kpi-baslik">Sınıf Doluluğu</span>
-            <span class="kpi-more">···</span>
-          </div>
-          <div class="kpi-buyuk-row">
-            <span class="kpi-buyuk-dark">${ogrenciSayisi}<span style="font-size:16px; color:var(--c-muted);">/${kapasiteToplam}</span></span>
-            <span class="kpi-trend-neutral">%${dolulukYuzde}</span>
-          </div>
-          <div class="kpi-sinif-liste">
-            ${sinifListe.slice(0,2).map(([s,n],i)=>`
-              <div class="kpi-sinif-satir">
-                <span><span style="width:8px;height:8px;border-radius:50%;background:${sinifRenkleri[i]};display:inline-block;margin-right:6px;"></span>${(s||"").replace(/\s*\(.*\)/,"").replace(/</g,"&lt;")}</span>
-                <strong>${n}/24</strong>
-              </div>`).join("")}
-          </div>
-        </div>
+        <!-- Vardiya: bugünün sabah açılış / akşam kapanış nöbetçisi (moduller/personel-nobet.js) -->
+        <section class="kpi-kart kpi-vardiya nobet-ozet" data-nobet-ozet aria-label="Bugünün vardiyası"></section>
 
         <!-- Başvuru / Randevu -->
         <div class="kpi-kart">
@@ -23689,6 +23730,22 @@ function yonetimHomeHTML(ad) {
               <div id="egitimIlerlemeListe">
                 <div style="font-size:12.5px; color:var(--c-muted); padding:8px 0;">Yükleniyor…</div>
               </div>
+
+              <!-- Personel Durumu (anlık) — Eğitim İlerlemesi'nin altında -->
+              <div class="ozet-personel-panel ozet-personel-ic">
+                <div class="ozet-panel-head">
+                  <div><span style="font-size:16px; display:inline-flex;"><i data-lucide="users-round" style="width:16px;height:16px;"></i></span><span class="ozet-panel-baslik">Personel Durumu</span></div>
+                  <span class="kpi-more">···</span>
+                </div>
+                <div class="ozet-ogr-durum" id="hbOgretmenSayac">
+                  <div class="ozet-ogr-stat"><span class="v" style="color:#087252">—</span><span class="l">Çalışıyor</span></div>
+                  <div class="ozet-ogr-stat"><span class="v" style="color:#95500a">—</span><span class="l">Molada</span></div>
+                  <div class="ozet-ogr-stat"><span class="v">—</span><span class="l">Dışarıda</span></div>
+                </div>
+                <div class="personel-sure-anahtar" aria-label="Süre renkleri"><span class="calisma">Çalışma</span><span class="mola">Mola</span></div>
+                <div id="hbOgretmenListe" class="ozet-personel-liste" tabindex="0" aria-label="Bugünkü personel süreleri"><p class="yg-durum">Yükleniyor…</p></div>
+                <button type="button" class="kpi-mini-btn" onclick="modulSec('ozlukM'); ozlukSekme('durum')">Özlük ve Puantaj</button>
+              </div>
             </div>
           </div>
         </div>
@@ -23725,6 +23782,8 @@ function yonetimHomeHTML(ad) {
                 <i data-lucide="message-circle"></i><span>Mesaj</span><em class="ozet-hb-rozet" id="hbRozetMesaj"></em></button>
               <button class="ozet-hizli-btn" onclick="hizliIslem('basvuru')" title="Bekleyen başvurular">
                 <i data-lucide="inbox"></i><span>Başvuru</span><em class="ozet-hb-rozet" id="hbRozetBasvuru"></em></button>
+              <button type="button" class="ozet-hizli-btn" onclick="ozetSonKayitlarAc()" title="Son kayıt olan 5 öğrenci" aria-haspopup="dialog" aria-controls="ozetSonKayitPopup">
+                <i data-lucide="user-plus"></i><span>Son Kayıtlar</span></button>
               <button class="ozet-hizli-btn" onclick="hizliIslem('yoklama')" title="Günlük yoklama al">
                 <i data-lucide="clipboard-check"></i><span>Yoklama</span></button>
               <button class="ozet-hizli-btn" onclick="giderTalepAc()" title="Yaptığınız harcamayı bildirin">
@@ -23750,35 +23809,81 @@ function yonetimHomeHTML(ad) {
           </section>`}
         </div>
 
-        <div class="ozet-alt-kartlar">
-          <section class="ozet-panel ozet-kayit-panel" aria-labelledby="ozetSonKayitBaslik">
-            <div class="ozet-panel-head">
-              <div><i data-lucide="user-plus" style="width:16px;height:16px;"></i><span id="ozetSonKayitBaslik" class="ozet-panel-baslik">Son Kayıt Olan Öğrenciler</span></div>
-              <button type="button" class="kpi-mini-btn" onclick="adminGotoTab('ogrenciler')">Öğrenci listesi</button>
-            </div>
-            ${sonKayitlarHTML}
-          </section>
-
-          <!-- Personel Durumu (anlık) -->
-          <div class="ozet-panel ozet-personel-panel">
-            <section class="nobet-ozet" data-nobet-ozet aria-label="Bugünün nöbetçisi"></section>
-            <div class="ozet-panel-head">
-              <div><span style="font-size:16px; display:inline-flex;"><i data-lucide="users-round" style="width:16px;height:16px;"></i></span><span class="ozet-panel-baslik">Personel Durumu</span></div>
-              <span class="kpi-more">···</span>
-            </div>
-            <div class="ozet-ogr-durum" id="hbOgretmenSayac">
-              <div class="ozet-ogr-stat"><span class="v" style="color:#087252">—</span><span class="l">Çalışıyor</span></div>
-              <div class="ozet-ogr-stat"><span class="v" style="color:#95500a">—</span><span class="l">Molada</span></div>
-              <div class="ozet-ogr-stat"><span class="v">—</span><span class="l">Dışarıda</span></div>
-            </div>
-            <div class="personel-sure-anahtar" aria-label="Süre renkleri"><span class="calisma">Çalışma</span><span class="mola">Mola</span></div>
-            <div id="hbOgretmenListe" class="ozet-personel-liste" tabindex="0" aria-label="Bugünkü personel süreleri"><p class="yg-durum">Yükleniyor…</p></div>
-            <button type="button" class="kpi-mini-btn" onclick="modulSec('ozlukM'); ozlukSekme('durum')">Özlük ve Puantaj</button>
-          </div>
-        </div>
       </div>
+
+      <!-- Son kayıt olan 5 öğrenci — lacivert menüdeki "Son Kayıtlar" ikonuyla açılır -->
+      <dialog id="ozetSonKayitPopup" class="ozet-son-kayit-popup" aria-labelledby="ozetSonKayitBaslik" onclick="if (event.target === this) this.close()">
+        <div class="ozet-son-kayit-popup-ic">
+          <div class="ozet-panel-head">
+            <div><i data-lucide="user-plus" style="width:16px;height:16px;"></i><span id="ozetSonKayitBaslik" class="ozet-panel-baslik">Son Kayıt Olan Öğrenciler</span></div>
+            <button type="button" class="ozet-popup-kapat" onclick="this.closest('dialog').close()" aria-label="Kapat"><i data-lucide="x" style="width:16px;height:16px;"></i></button>
+          </div>
+          ${sonKayitlarHTML}
+          <button type="button" class="kpi-mini-btn" onclick="this.closest('dialog').close(); adminGotoTab('ogrenciler')">Öğrenci listesi →</button>
+        </div>
+      </dialog>
     </div>
   `;
+}
+
+// ═══ ÖZET: SINIF DOLULUĞU (Toplam Öğrenci kartı) ═══
+// Kaynak: Sınıf Yönetimi (siniflar/{id}: ad, kapasite, renk, sira, durum).
+// Liste henüz yüklenmediyse öğrencilerin sınıflarından 25'er kapasiteyle
+// türetilir; ozetSinifDolulukTazele() gerçek listeyi okuyup kartı yeniler.
+function ozetAktifOgrencileri() {
+  return (typeof ogrenciList !== "undefined" ? ogrenciList : []).filter(o => {
+    const ayar = (typeof ayarListesi !== "undefined") ? ayarListesi[o.id] : null;
+    return !!ayar && getOgrenciDurum(o, ayar) === "aktif";
+  });
+}
+
+function ozetSinifDolulukHesapla(aktifOgrenciler) {
+  const tanimli = (typeof sinifYonetimListesi !== "undefined" && Array.isArray(sinifYonetimListesi))
+    ? sinifYonetimListesi.filter(x => x.durum !== "pasif" && (x.ad || "").trim())
+      .sort((a, b) => (a.sira || 99) - (b.sira || 99)) : [];
+  const adlar = new Set(tanimli.map(x => x.ad.trim()));
+  const sayim = new Map();
+  let atanmamis = 0;
+  aktifOgrenciler.forEach(o => {
+    const ayar = (typeof ayarListesi !== "undefined" && ayarListesi[o.id]) || {};
+    let sinif = ((ayar.kayit && ayar.kayit.sinif) || o.sinif || o.sinifi || "").trim();
+    if (sinif && adlar.size && !adlar.has(sinif) && typeof sinifAdiResmiEsle === "function") {
+      const resmi = sinifAdiResmiEsle(sinif);
+      if (adlar.has(resmi)) sinif = resmi;
+    }
+    if (!sinif || (adlar.size && !adlar.has(sinif))) { atanmamis++; return; }
+    sayim.set(sinif, (sayim.get(sinif) || 0) + 1);
+  });
+  const siniflar = tanimli.length
+    ? tanimli.map(x => ({ ad: x.ad.trim(), renk: x.renk, kapasite: Number(x.kapasite) || 25, sayi: sayim.get(x.ad.trim()) || 0 }))
+    : [...sayim.entries()].sort((a, b) => a[0].localeCompare(b[0], "tr"))
+        .map(([ad, sayi]) => ({ ad, renk: "", kapasite: 25, sayi }));
+  const kapasite = siniflar.reduce((t, x) => t + x.kapasite, 0);
+  const ogrenci = aktifOgrenciler.length;
+  return { siniflar, atanmamis, kapasite, ogrenci, yuzde: kapasite > 0 ? Math.round(ogrenci / kapasite * 100) : null };
+}
+
+function ozetOgrenciDolulukHTML(d, donem) {
+  const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const varsayilanRenk = ["#F9E5A0", "#B8D4E8", "#F4C2C2", "#C5E1B5", "#D4C4E8", "#FFD4A8"];
+  const satirlar = d.siniflar.map((x, i) => {
+    const oran = x.kapasite > 0 ? Math.min(100, Math.round(x.sayi / x.kapasite * 100)) : 0;
+    const renk = /^#[0-9a-f]{3,8}$/i.test(x.renk || "") ? x.renk : varsayilanRenk[i % varsayilanRenk.length];
+    const kisa = x.ad.replace(/\s*\(.*\)/, "").replace(/\s*Sınıfı\s*$/i, "");
+    return `<div class="kpi-sinif-satir${x.sayi > x.kapasite ? " asim" : ""}" title="${esc(x.ad)}: ${x.sayi} öğrenci / ${x.kapasite} kapasite">
+      <span class="kpi-sinif-ad">${esc(kisa)}</span>
+      <span class="kpi-sinif-bar" aria-hidden="true"><i style="width:${oran}%; background:${renk};"></i></span>
+      <strong>${x.sayi}/${x.kapasite}</strong>
+    </div>`;
+  }).join("");
+  const bos = Math.max(0, d.kapasite - d.ogrenci);
+  return `
+    <div class="kpi-buyuk-row">
+      <span class="kpi-buyuk">${d.ogrenci}${d.kapasite ? `<span class="kpi-kapasite">/${d.kapasite}</span>` : ""}</span>
+      ${d.yuzde !== null ? `<span class="kpi-trend-up">%${d.yuzde} dolu</span>` : ""}
+    </div>
+    <div class="kpi-sinif-liste">${satirlar || '<span class="kpi-sinif-bos">Sınıf tanımlı değil</span>'}${d.atanmamis ? `<div class="kpi-sinif-satir"><span class="kpi-sinif-ad">Sınıf atanmadı</span><span></span><strong>${d.atanmamis}</strong></div>` : ""}</div>
+    <div class="kpi-dark-alt"><span>${esc(donem)} · ${d.siniflar.length} sınıf</span>${d.kapasite ? `<span>${bos} boş kontenjan</span>` : ""}</div>`;
 }
 
 // ═══════════════════════════════════════════════════════════════════
@@ -50175,13 +50280,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=275-nobet");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=281");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v275-nobet";
+          const anahtar = "portalSwReload_v281";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();
