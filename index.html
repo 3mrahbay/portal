@@ -8135,6 +8135,12 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 /* Personel Durumu: Eğitim İlerlemesi'nin altında */
 .ozet-personel-ic { margin-top: 18px; padding-top: 14px; border-top: 1px solid #EEF1F5; display: flex; flex-direction: column; gap: 10px; }
 .ozet-personel-ic .ozet-panel-head { margin-bottom: 0; }
+/* Nöbet planı penceresi (Özlük'e erişimi olmayan eğitim koordinatörü) */
+.nobet-plan-pencere { position: fixed; inset: 0; margin: auto; width: min(1040px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); height: fit-content; padding: 0; border: none; border-radius: 18px; box-shadow: 0 24px 60px rgba(15,23,42,0.28); overflow: auto; }
+.nobet-plan-pencere::backdrop { background: rgba(15,23,42,0.45); }
+.nobet-plan-pencere-ic { padding: 18px 18px 20px; }
+.nobet-plan-pencere-kapat { position: sticky; top: 10px; float: right; margin: 10px 10px 0 0; z-index: 2; width: 36px; height: 36px; border: none; border-radius: 10px; background: #F1F2F7; color: var(--c-ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.nobet-plan-pencere-kapat svg { width: 18px; height: 18px; }
 /* Son kayıtlar popup'ı */
 .ozet-son-kayit-popup { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: none; border-radius: 18px; box-shadow: 0 24px 60px rgba(15,23,42,0.28); color: var(--c-ink); }
 .ozet-son-kayit-popup::backdrop { background: rgba(15,23,42,0.45); }
@@ -14456,7 +14462,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v281-ozet-duzen";
+window.PORTAL_SURUM = "v282-nobet-koordinator";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -22468,10 +22474,32 @@ async function nobetAnaSayfaYukle(root) {
   if (currentUser !== oturum || adminHomeRenderSurumu !== surum || !kart.isConnected || !adminHomeSekmesiAktifMi()) return;
   if (!m) { kart.textContent = "Nöbet kartı yüklenemedi."; return; }
   m.anaSayfa(kart, window.PortalAPI, tarih => {
-    nobetPanelTarihi = tarih;
-    ozlukSekme("nobet", false);
-    modulSec("ozlukM");
+    // Özlük & Puantaj'a erişen yönetim plana o sayfada gider; eğitim koordinatörü
+    // Özlük'ü göremez (maaş/kimlik verisi), planı ana sayfadan pencerede yönetir.
+    if (okulQrYonetebilirMi() && sekmeyeErisim("ozluk")) {
+      nobetPanelTarihi = tarih;
+      ozlukSekme("nobet", false);
+      modulSec("ozlukM");
+      return;
+    }
+    nobetPlanPenceresiAc(m, tarih);
   });
+}
+
+function nobetPlanPenceresiAc(m, tarih) {
+  document.getElementById("nobetPlanPencere")?.close();
+  const d = document.createElement("dialog");
+  d.id = "nobetPlanPencere";
+  d.className = "nobet-plan-pencere";
+  d.setAttribute("aria-label", "Nöbet planı");
+  d.innerHTML = '<button type="button" class="nobet-plan-pencere-kapat" aria-label="Kapat"><i data-lucide="x"></i></button><div class="nobet-plan-pencere-ic"></div>';
+  d.querySelector(".nobet-plan-pencere-kapat").onclick = () => d.close();
+  d.addEventListener("click", e => { if (e.target === d) d.close(); });
+  d.addEventListener("close", () => { m.panelDurdur(); d.remove(); }, { once: true });
+  document.body.appendChild(d);
+  d.showModal();
+  m.panelRender(d.querySelector(".nobet-plan-pencere-ic"), window.PortalAPI, { tarih });
+  if (window.lucideYenile) window.lucideYenile();
 }
 
 function adminHomeYukleniyorGoster() {
@@ -50280,13 +50308,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=281");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=282");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v281";
+          const anahtar = "portalSwReload_v282";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

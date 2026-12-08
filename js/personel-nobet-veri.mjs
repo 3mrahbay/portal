@@ -2,7 +2,8 @@ import { okulGunu } from './personel-puantaj-core.js?v=2';
 import { DEVIR_NEDENLERI, nobetEmail, nobetGunEkle, nobetIzinCakisiyor, nobetKisiUygun, nobetPlanDegisikligi, sabahKorunur } from './personel-nobet-core.mjs?v=1';
 
 const koleksiyon = 'personelNobetleri';
-export const nobetYonetebilir = state => Boolean(state.isAdmin || ['kurucu_mudur', 'mudur'].includes(state.rol));
+// Nöbet atama/devir: admin, kurucu müdür, müdür ve eğitim koordinatörü (firestore nobetYonetim() ile aynı)
+export const nobetYonetebilir = state => Boolean(state.isAdmin || ['kurucu_mudur', 'mudur', 'egitim_koordinator'].includes(state.rol));
 const veriler = snap => snap.docs.map(d => d.data());
 const kisiAdi = p => p.adSoyad || [p.ad, p.soyad].filter(Boolean).join(' ') || p.email;
 

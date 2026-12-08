@@ -5,7 +5,8 @@
     }
 
     function nobetYonetim() {
-      return isAdmin() || (isYonetim() && nobetPersonelAktif(personelEmail()));
+      // Nöbet atama/devir: admin, kurucu müdür, müdür ve eğitim koordinatörü
+      return isAdmin() || ((isYonetim() || isKoordinator()) && nobetPersonelAktif(personelEmail()));
     }
 
     function nobetKisiGecerli(kisi) {

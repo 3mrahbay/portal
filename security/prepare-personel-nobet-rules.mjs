@@ -10,7 +10,7 @@ const konum = '    match /puantaj/{kayitId} {';
 if (kaynak.includes('match /personelNobetleri/') || kaynak.split(konum).length !== 2) {
   throw new Error('Mevcut kurallar gözden geçirilmeli. Nöbet bölümü mevcut veya ekleme konumu tekil değil.');
 }
-for (const fn of ['isAdmin', 'isYonetim', 'personelEmail', 'userEmail', 'isPersonel']) {
+for (const fn of ['isAdmin', 'isYonetim', 'isKoordinator', 'personelEmail', 'userEmail', 'isPersonel']) {
   if (!kaynak.includes('function ' + fn + '(')) throw new Error('Gerekli kural yardımcısı eksik: ' + fn);
 }
 const genelKural = "      allow read, write: if collection != 'mufredatDenetim'";

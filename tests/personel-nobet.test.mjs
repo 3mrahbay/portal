@@ -5,7 +5,7 @@ import {
   haftaSonu, nobetDuzenlenebilir, nobetGerceklesen, nobetHaftaBasi,
   nobetIzinCakisiyor, nobetPlanDegisikligi,
 } from '../js/personel-nobet-core.mjs';
-import { oncekiHaftadanNobetAdaylari } from '../js/personel-nobet-veri.mjs';
+import { nobetYonetebilir, oncekiHaftadanNobetAdaylari } from '../js/personel-nobet-veri.mjs';
 
 const tarih = '2026-12-07';
 const asil = { email: 'asil@example.test', ad: 'Öğretmen A' };
@@ -82,4 +82,18 @@ test('Özet, personel ana sayfası ve özlük ekranı ortak nöbet modülüne ba
   assert.match(index, /function ogretmenHomeHTML[\s\S]{0,1600}data-nobet-ozet/);
   assert.match(index, /m\.anaSayfa\(kart, window\.PortalAPI/);
   assert.match(index, /m\.panelRender\(el, window\.PortalAPI/);
+});
+
+test('eğitim koordinatörü nöbet atar; öğretmen ve danışma yalnızca görür', async () => {
+  for (const rol of ['kurucu_mudur', 'mudur', 'egitim_koordinator']) assert.equal(nobetYonetebilir({ rol }), true, rol);
+  for (const rol of ['ogretmen', 'danisma', 'muhasebe', 'pdr', null]) assert.equal(nobetYonetebilir({ rol }), false, String(rol));
+  assert.equal(nobetYonetebilir({ isAdmin: true, rol: null }), true);
+  const kural = await readFile(new URL('../security/personel-nobet.rules.snippet', import.meta.url), 'utf8');
+  assert.match(kural, /function nobetYonetim\(\) \{[\s\S]*?isAdmin\(\) \|\| \(\(isYonetim\(\) \|\| isKoordinator\(\)\) && nobetPersonelAktif\(personelEmail\(\)\)\)/);
+  // Özlük'e erişemeyen koordinatör planı ana sayfadan pencerede açar; puantaja geçiş düğmesi çıkmaz
+  const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(index, /if \(okulQrYonetebilirMi\(\) && sekmeyeErisim\("ozluk"\)\) \{[\s\S]*?nobetPlanPenceresiAc\(m, tarih\);/);
+  assert.match(index, /function nobetPlanPenceresiAc[\s\S]*?d\.addEventListener\("close", \(\) => \{ m\.panelDurdur\(\); d\.remove\(\); \}[\s\S]*?m\.panelRender\(d\.querySelector\("\.nobet-plan-pencere-ic"\), window\.PortalAPI, \{ tarih \}\)/);
+  const modul = await readFile(new URL('../moduller/personel-nobet.js', import.meta.url), 'utf8');
+  assert.match(modul, /\(puantajaGit \? '<button type="button" class="nobet-buton" data-puantaj>Aylık puantaj<\/button>' : ''\)/);
 });
