@@ -10175,8 +10175,10 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
 
     <!-- FİNANSAL YÖNETİM TAB -->
     <div class="tab-panel" id="tab-finans">
-      <!-- Modül hero -->
-      <div style="background:linear-gradient(135deg,#4338CA 0%,#6366F1 100%); border-radius:20px; padding:24px 28px; margin-bottom:20px; color:#fff; position:relative; overflow:hidden;">
+      <!-- Muhasebe çatısı: Özet · Ödemeler · Faturalar · Gelir & Gider · Talepler · Raporlar (js/finans/muhasebe/hub.js) -->
+      <div id="muhasebeHubKok"></div>
+      <!-- Eski modül hero (yeni çatı açıkken gizli) -->
+      <div class="finans-eski-hero" style="background:linear-gradient(135deg,#4338CA 0%,#6366F1 100%); border-radius:20px; padding:24px 28px; margin-bottom:20px; color:#fff; position:relative; overflow:hidden;">
         <div style="position:absolute; top:-30%; right:-6%; width:260px; height:260px; background:radial-gradient(circle, rgba(255,255,255,0.10) 0%, transparent 70%); pointer-events:none;"></div>
         <div style="position:relative; z-index:1;">
           <div style="font-size:11px; font-weight:700; letter-spacing:1.8px; opacity:0.85; display:flex; align-items:center; gap:7px;"><i data-lucide="wallet" style="width:15px;height:15px;"></i> MALİ YÖNETİM</div>
@@ -10214,7 +10216,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
       </div>
 
       <!-- DÖNEM SEÇİCİ (Alt sekmelerden sonra) -->
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; padding:14px 18px; background:white; border:1px solid var(--gray-300); border-radius:12px;">
+      <div id="finansEskiDonem" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; padding:14px 18px; background:white; border:1px solid var(--gray-300); border-radius:12px;">
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <div style="font-size:13px; color:var(--gray-600); margin-right:4px;">Görünüm:</div>
           <button class="btn-mini" id="finansView-buAy" onclick="finansSetView('buAy')" style="background:#2d6a4f; color:white; border:none;">Bu Ay</button>
@@ -14475,7 +14477,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v284-pesin-odeme";
+window.PORTAL_SURUM = "v285-muhasebe-yeniden";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -22462,7 +22464,7 @@ function muhasebeHomeBaslat(root) {
   const token = String(++adminHomeRenderSurumu);
   root.dataset.financeRender = token;
   root.innerHTML = '<p>Muhasebe çalışma alanı yükleniyor…</p>';
-  import('./js/finans/portal-entry.js?v=260').then(m => {
+  import('./js/finans/portal-entry.js?v=261').then(m => {
     if (root.dataset.financeRender === token && adminHomeSekmesiAktifMi()) {
       return Promise.resolve(m.portalMuhasebeAnaSayfa(root)).then(() => {
         if (root.dataset.financeRender === token && adminHomeSekmesiAktifMi()) void nobetAnaSayfaYukle(root);
@@ -22529,6 +22531,7 @@ function adminHomeYukleniyorGoster() {
   // ana sayfa kabuğu ve hızlı menüler hemen kullanılabilir; veri isteyen kartlar
   // ise kesin öğrenci/dönem verisi gelene kadar sorgu başlatmaz.
   root.innerHTML = danismaMi ? danismaHomeHTML(ad) : (ogretmenMi ? ogretmenHomeHTML(ad) : yonetimHomeHTML(ad));
+  if (typeof ozetGelirGiderCiz === "function") ozetGelirGiderCiz();
   void nobetAnaSayfaYukle(root);
   if (!ogretmenMi && !danismaMi) {
     root.querySelectorAll(".kpi-buyuk, .kpi-buyuk-dark")
@@ -22708,6 +22711,7 @@ function renderAdminHome() {
   const ad = (document.getElementById("userName")?.textContent || "Yönetici").trim();
   const ogretmenMi = !danismaMi && (typeof aktifKullaniciRol !== "undefined" && aktifKullaniciRol === "ogretmen");
   root.innerHTML = danismaMi ? danismaHomeHTML(ad) : (ogretmenMi ? ogretmenHomeHTML(ad) : yonetimHomeHTML(ad));
+  if (typeof ozetGelirGiderCiz === "function") ozetGelirGiderCiz();
   void nobetAnaSayfaYukle(root);
   if (!danismaMi && !ogretmenMi) void ozetSinifDolulukTazele();
   if (danismaMi && typeof danismaHomeVeriYukle === "function") {
@@ -23395,6 +23399,20 @@ window.ozetSonKayitlarAc = function() {
   if (window.lucideYenile) window.lucideYenile();
 };
 
+// Özet › Gelir, Gider & Tahsilat kartı: tahsilat ve gider aynı grafikte (bellekteki dönem kayıtları + giderler)
+function ozetGelirGiderCiz() {
+  const el = document.getElementById("ozetGelirGiderGrafik");
+  if (!el || !window.PortalAPI) return;
+  const donem = (typeof AKTIF_DONEM !== "undefined") ? AKTIF_DONEM : "";
+  const ayarlar = (typeof ayarListesi !== "undefined") ? ayarListesi : {};
+  const ogrenciler = (typeof ogrenciList !== "undefined" ? ogrenciList : [])
+    .filter(o => ayarlar[o.id] && getOgrenciDurum(o, ayarlar[o.id]) === "aktif")
+    .map(o => ({ id: o.id, veri: ayarlar[o.id] }));
+  import("./js/finans/muhasebe/ana-grafik.js?v=1")
+    .then(m => m.anaGelirGider(el, { ogrenciler, fb: window.PortalAPI.fb, db: window.PortalAPI.db, donem }))
+    .catch(e => console.warn("Gelir-gider grafiği:", e));
+}
+
 function yonetimHomeHTML(ad) {
   const gundemGorunur = yonetimGundemiGorebilirMi();
   // ===== GERÇEK VERİ HESABI (AKTIF_DONEM = 2026-2027) =====
@@ -23708,16 +23726,12 @@ function yonetimHomeHTML(ad) {
           <div class="ozet-panel-head">
             <div>
               <span style="font-size:16px; display:inline-flex;"><i data-lucide="trending-up" style="width:16px;height:16px;"></i></span>
-              <span class="ozet-panel-baslik">Gelir & Tahsilat Özeti</span>
+              <span class="ozet-panel-baslik">Gelir, Gider & Tahsilat</span>
             </div>
-            <span class="ozet-panel-etiket">Son ${grafikAylar.length || 6} ay</span>
+            <button type="button" class="ozet-panel-etiket" style="border:0; cursor:pointer;" onclick="muhasebeAc('ozet')" title="Muhasebe özetini aç">Dönem · ay ay →</button>
           </div>
-          <div class="ozet-legend">
-            <span><span class="lg" style="background:#2B3674;"></span>Tahsil edilen</span>
-            <span><span class="lg" style="background:#7FA88B;"></span>Beklenen</span>
-            <span><span class="lg" style="background:#D8DCE9;"></span>Geciken</span>
-          </div>
-          ${grafikBarlarHTML2}
+          <!-- Tahsilat ve gider aynı grafikte, ay ay fark; kaydırmalı (js/finans/muhasebe/ana-grafik.js) -->
+          <div id="ozetGelirGiderGrafik">${grafikBarlarHTML2}</div>
 
           <!-- ALT YARIM: Okul Zili (sol) + Eğitim İlerlemesi (sağ) -->
           <div class="ozet-ikili-alt">
@@ -25474,7 +25488,7 @@ window.veliOdemeBildirGonder = async function(ayKod, ayAdi, beklenen) {
 
 function veliRenderOdemeler() {
   const el=document.getElementById('veliOdemelerContent');if(!el)return;
-  import('./js/finans/portal-entry.js?v=260').then(m=>m.portalVeli(el)).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
+  import('./js/finans/portal-entry.js?v=261').then(m=>m.portalVeli(el)).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
 }
 
 window.veliKopyaIBAN = function(iban) {
@@ -32769,6 +32783,26 @@ window.finansSetView = function(view) {
     }
   });
   renderFinansalAltSekme();
+};
+
+// Muhasebe çatısından eski paneli aç (ilk açılışta gelir/gider verisini bir kez okur)
+let finansEskiVeriHazir = false;
+window.finansEskiAc = async function(alt) {
+  if (!finansEskiVeriHazir) {
+    finansEskiVeriHazir = true;
+    try { await window.portalAracYukle("chart"); } catch (e) { console.warn("Finans grafikleri yüklenemedi:", e); }
+    finansalGelirler = hesaplaFinansGelirler();
+    try { const snap = await getDocs(collection(db, "giderler")); finansalGiderler = snap.docs.map(d => ({ id: d.id, ...d.data() })); }
+    catch (e) { console.warn("Giderler yüklenemedi:", e); finansalGiderler = []; }
+  }
+  finansSwitchAlt(alt);
+};
+// Ödemeler ve Faturalar Muhasebe'nin içinde açılır: muhasebeAc("faturalar"), muhasebeAc("talepler:fis") …
+window.muhasebeAc = function(hedef) {
+  window._muhasebeHedef = hedef || "ozet";
+  modulSec("muhasebe");
+  const el = document.getElementById("muhasebeHubKok");
+  if (el && el._hub) { el._hub.ac(window._muhasebeHedef); window._muhasebeHedef = null; }
 };
 
 window.finansSwitchAlt = function(alt) {
@@ -41179,7 +41213,7 @@ function hesaplaFinansGecikenler() {
 
 function renderFinansalOzet() {
  const el=document.getElementById('finansOzetIcerik');if(!el)return;
- import('./js/finans/portal-entry.js?v=260').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
+ import('./js/finans/portal-entry.js?v=261').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
 }
 
 // ============ FİNANSAL GRAFİKLER (Chart.js) ============
@@ -44769,6 +44803,7 @@ let aktifModul = "ozet";
 
 // Modül seç: alt sekmeleri filtrele + varsayılan sekmeye geç
 window.modulSec = function(modulKey, tabTikla = true) {
+  if ((modulKey === "odemeler" || modulKey === "faturalar") && typeof window.muhasebeAc === "function") return window.muhasebeAc(modulKey);
   ++galeriOnayGezinmeSurumu;
   const tanim = MODUL_HARITASI[modulKey];
   if (!tanim) return;
@@ -44952,10 +44987,11 @@ document.querySelectorAll(".tab").forEach(tab => {
 
     // Finansal Yönetim sekmesine geçildiyse yükle
     if (tab.dataset.tab === "finans") {
-      setTimeout(async () => {
-        try { await window.portalAracYukle("chart"); }
-        catch (e) { console.warn("Finans grafikleri yüklenemedi:", e); }
-        if (typeof loadFinansalData === "function") loadFinansalData();
+      // Muhasebe çatısı; eski paneller (Gelir & Gider, Talepler, Raporlar) finansEskiAc ile açılır
+      setTimeout(() => {
+        const el = document.getElementById("muhasebeHubKok");
+        if (!el) return;
+        import('./js/finans/portal-entry.js?v=261').then(m => m.portalMuhasebe(el)).catch(e => { el.textContent = 'Muhasebe yüklenemedi: ' + e.message; });
       }, 50);
     }
 
@@ -45049,14 +45085,14 @@ document.querySelectorAll(".tab").forEach(tab => {
       setTimeout(() => {
         const el = document.getElementById("odemelerKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=260').then(m => m.portalOdemeler(el)).catch(e => { el.textContent = 'Ödemeler yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=261').then(m => m.portalOdemeler(el)).catch(e => { el.textContent = 'Ödemeler yüklenemedi: ' + e.message; });
       }, 50);
     }
     if (tab.dataset.tab === "faturalar") {
       setTimeout(() => {
         const el = document.getElementById("faturalarKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=260').then(m => m.portalFaturalar(el)).catch(e => { el.textContent = 'Faturalar yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=261').then(m => m.portalFaturalar(el)).catch(e => { el.textContent = 'Faturalar yüklenemedi: ' + e.message; });
       }, 50);
     }
     if (tab.dataset.tab === "eksikDers") {
@@ -47908,7 +47944,7 @@ function aylikFaturaDugmesi(ayKod, odenen) {
 window.aylikFaturaAc = function(ayKod) {
   if (!currentOgrenci) return;
   const ogrenciId = currentOgrenci.id;
-  import('./js/finans/portal-entry.js?v=260')
+  import('./js/finans/portal-entry.js?v=261')
     .then(m => m.portalFaturaKes({ ogrenciId, kalemId: ayKod, onSaved: mesaj => { showToast(mesaj, "success"); aylikFaturaRozetleri(); } }))
     .catch(e => showToast("Fatura penceresi açılamadı: " + e.message, "error"));
 };
@@ -47916,7 +47952,7 @@ let aylikFaturaRozetSira = 0;
 function aylikFaturaRozetleri() {
   if (!currentOgrenci || !document.querySelector("[data-fatura-ay]")) return;
   const sira = ++aylikFaturaRozetSira, ogrenciId = currentOgrenci.id;
-  import('./js/finans/portal-entry.js?v=260').then(m => m.portalAidatFaturaDurumlari(ogrenciId)).then(durumlar => {
+  import('./js/finans/portal-entry.js?v=261').then(m => m.portalAidatFaturaDurumlari(ogrenciId)).then(durumlar => {
     if (sira !== aylikFaturaRozetSira || currentOgrenci?.id !== ogrenciId) return;
     document.querySelectorAll("[data-fatura-ay]").forEach(el => {
       const d = durumlar[el.dataset.faturaAy];
@@ -50373,13 +50409,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=284");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=285");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v284";
+          const anahtar = "portalSwReload_v285";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

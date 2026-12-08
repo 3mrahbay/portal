@@ -40,13 +40,14 @@ const modulAc = (ctx, m) => { try { if (ctx.git) ctx.git(m); else window.modulSe
 const kartGorunumu = () => !!globalThis.matchMedia?.('(max-width: 700px)').matches;
 
 // Faturalar sayfasıyla aynı satırlar (taslak + İşbaşı eşleştirmesi) → hücre göstergesi
-async function faturaKayitlariOku(ctx, data) {
+// Muhasebe özeti de kullanır (js/finans/muhasebe/ozet.js)
+export async function faturaKayitlariOku(ctx, data) {
   if (!faturaYetkili(ctx)) return {kayitlar: [], hata: ''};
   try {
     const rows = zenginlestir(await draftRows(data, await readDrafts(ctx))).filter(d => !d.unavailable);
     return {kayitlar: rows.map(d => {
       const durum = faturaDurumu(d);
-      return {ogrenciId: d.source.ogrenciId, kalemId: d.source.kalemId, hareketId: d.source.hareketId, durum, oncelik: DURUMLAR[durum]?.oncelik || 0, no: d.mevcut?.no || '', uyari: !!d.uyari, sonGun: d.sure?.sonGun || '', tutar: d.amountMinor / 100, tarih: d.date};
+      return {ogrenciId: d.source.ogrenciId, kalemId: d.source.kalemId, hareketId: d.source.hareketId, durum, oncelik: DURUMLAR[durum]?.oncelik || 0, no: d.mevcut?.no || '', faturaTarihi: d.mevcut?.tarih || '', ogrenci: d.name || '', uyari: !!d.uyari, sonGun: d.sure?.sonGun || '', tutar: d.amountMinor / 100, tarih: d.date};
     }), hata: ''};
   } catch (e) { return {kayitlar: [], hata: e.message}; }
 }
@@ -289,7 +290,9 @@ export async function odemelerSayfasi(root, ctx) {
   theme(root); css(); root.classList.add('fm-sayfa', 'od-sayfa');
   if (!odemeYetkili(ctx)) { root.textContent = 'Ödemeler için muhasebe veya yönetim yetkisi gerekir.'; return; }
   const faturaGorunur = faturaYetkili(ctx);
-  let gorunum = 'cocuk', ara = '', sinif = '', suzgec = '', sutun = 'tum', planSec = '', data, m, fatura = {kayitlar: [], hata: ''}, ayar = {aralikGun: VARSAYILAN_HATIRLATMA_ARALIGI}, adaylar = [], yuklenme = '', dinleyici = null, ilkBildirim = null;
+  // Muhasebe özetinden açılış: ctx.acilis.alt = "hatirlatma" | bir süzgeç | "pesin"
+  const acilis = ctx.acilis?.alt || '';
+  let gorunum = acilis === 'hatirlatma' ? 'hatirlatma' : 'cocuk', ara = '', sinif = '', suzgec = SUZGECLER[acilis] !== undefined && acilis ? acilis : '', sutun = 'tum', planSec = acilis === 'pesin' ? 'pesin' : '', data, m, fatura = {kayitlar: [], hata: ''}, ayar = {aralikGun: VARSAYILAN_HATIRLATMA_ARALIGI}, adaylar = [], yuklenme = '', dinleyici = null, ilkBildirim = null;
   let basari = null, tamSayfa = false, sayfaKonumu = 0;
   // sessiz: tahsilat sonrası yenileme — tablo yerinde kalır, kaydırma konumu korunur
   async function yukle(sessiz = false) {
