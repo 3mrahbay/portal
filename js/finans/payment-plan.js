@@ -2,8 +2,9 @@ import {esc,para,bugun} from './core.js';
 const SCHOOL='Bir Çiçek Koleji Anaokulu';
 export const planDurumu=r=>r.beklenen<=0?'Tanımlanmamış':r.kalan<=0?'Ödendi':r.odenen>0?'Kısmen ödendi':'Bekliyor';
 export function planGruplari(plan){return [
+ ['Peşin ödeme',plan.satirlar.filter(r=>r.id==='__pesin')],
  ['Ön ödeme',plan.satirlar.filter(r=>r.id==='__onOdeme')],
- ['Aylık ödemeler',plan.satirlar.filter(r=>!r.id.startsWith('diger-')&&r.id!=='__onOdeme')],
+ ['Aylık ödemeler',plan.satirlar.filter(r=>!r.id.startsWith('diger-')&&!r.id.startsWith('__'))],
  ['Diğer ödemeler',plan.satirlar.filter(r=>r.id.startsWith('diger-'))]
 ].filter(([,rows])=>rows.length);}
 export function planTablosu(plan){return `<table class="payment-plan-table"><thead><tr><th>Ödeme kalemi</th><th>Planlanan</th><th>Ödenen</th><th>Kalan</th><th>Durum</th></tr></thead><tbody>${planGruplari(plan).map(([name,rows])=>`<tr class="plan-group"><th colspan="5">${name}</th></tr>${rows.map(r=>`<tr><td>${esc(r.ad)}</td><td>${para(r.beklenen)}</td><td>${para(r.odenen)}</td><td>${para(r.kalan)}</td><td><span class="plan-status ${r.beklenen>0&&r.kalan===0?'paid':''}">${planDurumu(r)}</span></td></tr>`).join('')}`).join('')||'<tr><td colspan="5">Ödeme planı henüz oluşturulmadı.</td></tr>'}</tbody><tfoot><tr><th>TOPLAM</th><td>${para(plan.toplam)}</td><td>${para(plan.odenen)}</td><td>${para(plan.kalan)}</td><td></td></tr></tfoot></table>`;}

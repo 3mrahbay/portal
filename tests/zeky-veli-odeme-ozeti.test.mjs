@@ -69,9 +69,11 @@ test('ödenmemiş ön ödeme aylık taksitlerden önce gösterilir', () => {
 });
 
 test('peşin ödeme planı tek başına tahsilat kanıtı sayılmaz', () => {
+  // Tam peşinde aylar yok; yıllık peşin tutarı (38.500 × 10 × %90) tahsilat girilene kadar bekler
   const result = veliOdemeOzetiHesapla(plan({ pesinOdeme: true }), eylul);
   assert.equal(result.durum, 'bekliyor');
-  assert.equal(result.tutar, 38500);
+  assert.equal(result.baslik, 'Peşin ödeme');
+  assert.equal(result.tutar, 346500);
 });
 
 test('Eylül kısmi borcu Ekim ödemesiyle gizlenmez', () => {
