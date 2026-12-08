@@ -74,7 +74,7 @@ export async function veliEkrani(root,ctx){
   const repeatButton=d.querySelector('[data-repeat-confirm]');if(repeatButton)repeatButton.onclick=()=>{tekrarOnayli=true;const box=d.querySelector('[data-duplicate]'),reason=d.querySelector('[data-repeat-reason]'),submit=d.querySelector('button[type="submit"]');box.hidden=false;repeatButton.hidden=true;reason.hidden=false;submit.disabled=false;submit.textContent='Tekrar bildir';};
   d.querySelector('form').onsubmit=async e=>{
    e.preventDefault();const f=new FormData(e.target),amount=Number(f.get('amount'));if(!Number.isFinite(amount)||amount<=0||amount>r.kalan)return;
-   const kalemTipi=r.id.startsWith('diger-')||r.id==='__onOdeme'?r.id:'aidat-'+r.id;
+   const kalemTipi=r.id.startsWith('diger-')||r.id==='__onOdeme'||r.id==='__pesin'?r.id:'aidat-'+r.id;
    const candidate={ogrenciId:selected,donem:period,kalemTipi,ayKod:r.id,bildirilenTutar:amount,tutar:amount,odemeTarihi:String(f.get('date')||'')};
    const reason=String(f.get('repeatReason')||'');
    if(tekrarOnayli&&!reason){const x=d.querySelector('.error');x.hidden=false;x.textContent='Tekrar bildirim nedenini seçin.';return;}

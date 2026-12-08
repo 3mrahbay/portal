@@ -6,7 +6,8 @@
 // digerOdemeler) ve odemePlani(). Ödeme girildikçe bu ekran aynı kayıttan hesaplanır;
 // burada hiçbir tutar yazılmaz.
 // ═══════════════════════════════════════════════════════════════
-import {bugun,kurus,bildirimKalemi,KALEM} from '../core.js';
+import {bugun,kurus,bildirimKalemi,KALEM,planTuru,PLAN_TURLERI,pesinBilgisi} from '../core.js';
+export {PLAN_TURLERI};
 
 export const AY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const ODEME_ROLLERI = ['kurucu_mudur', 'mudur', 'muhasebe'];
@@ -22,8 +23,13 @@ export const ODEME_DURUMLARI = {
   bekliyor: {ad: 'Ödeme bekleniyor', kisa: 'Bekliyor', oncelik: 4},
   fazla: {ad: 'Fazla ödendi', kisa: 'Fazla', oncelik: 3},
   odendi: {ad: 'Ödendi', kisa: '✓', oncelik: 2},
-  gelecek: {ad: 'Vadesi gelmedi', kisa: '·', oncelik: 1}
+  gelecek: {ad: 'Vadesi gelmedi', kisa: '·', oncelik: 1},
+  // Planda olmayan kalem (tutar yok, hesaba girmez)
+  pesinKapsar: {ad: 'Peşin ödemeye dahil', kisa: 'Peşin', oncelik: 0},
+  yok: {ad: 'Bu ödeme planında yok', kisa: 'Yok', oncelik: 0}
 };
+// Hesaba girmeyen hücreler (boş, planda yok, peşine dahil)
+export const sayilmaz = h => !h || ['bos', 'yok', 'pesinKapsar'].includes(h.durum);
 // Fatura göstergesi: Faturalar sayfasındaki durumların kısa karşılığı (renk grubu).
 export const FATURA_GRUBU = {
   kesildi: 'kesildi', istisna: 'yok', hazir: 'hazirlaniyor', taslak: 'hazirlaniyor',
@@ -40,11 +46,12 @@ const ayUzun = k => new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, 15))
   .toLocaleDateString('tr-TR', {month: 'long', year: 'numeric', timeZone: 'UTC'});
 export function kalemEtiketi(id, ad = '') {
   if (id === '__onOdeme') return 'Peşinat';
+  if (id === '__pesin') return 'Peşin';
   if (AY_RE.test(id)) return ayEtiketi(id);
   if (id.startsWith('diger-')) return KALEM[id.slice(6)] || ad || id.slice(6);
   return ad || id;
 }
-export const kalemUzunAdi = (id, ad = '') => AY_RE.test(id) ? ayUzun(id) + ' aidatı' : id === '__onOdeme' ? 'Kayıt ön ödemesi (peşinat)' : kalemEtiketi(id, ad);
+export const kalemUzunAdi = (id, ad = '') => AY_RE.test(id) ? ayUzun(id) + ' aidatı' : id === '__onOdeme' ? 'Kayıt ön ödemesi (peşinat)' : id === '__pesin' ? (ad || 'Peşin ödeme') : kalemEtiketi(id, ad);
 
 // Tek plan satırının (odemePlani().satirlar[i]) hücre durumu.
 // Aylık kalemde: ayın kendisi gelmediyse "vadesi gelmedi"; bu ay ve önceki aylar
@@ -67,11 +74,12 @@ export function sutunlar(satirlar = []) {
   for (const r of satirlar) if ((kurus(r.beklenen) > 0 || kurus(r.odenen) > 0) && !adlar.has(r.id)) adlar.set(r.id, r.ad || r.kalem || '');
   const ids = [...adlar.keys()];
   const sira = [
+    ...ids.filter(k => k === '__pesin'),
     ...ids.filter(k => k === '__onOdeme'),
     ...ids.filter(k => AY_RE.test(k)).sort(),
     ...ids.filter(k => k.startsWith('diger-')).sort((a, b) => kalemEtiketi(a, adlar.get(a)).localeCompare(kalemEtiketi(b, adlar.get(b)), 'tr'))
   ];
-  return sira.map(id => ({id, etiket: kalemEtiketi(id, adlar.get(id)), tur: AY_RE.test(id) ? 'ay' : id === '__onOdeme' ? 'pesinat' : 'ek'}));
+  return sira.map(id => ({id, etiket: kalemEtiketi(id, adlar.get(id)), tur: AY_RE.test(id) ? 'ay' : id === '__onOdeme' ? 'pesinat' : id === '__pesin' ? 'pesin' : 'ek'}));
 }
 
 const anahtar = (ogrenciId, kalemId) => ogrenciId + '|' + kalemId;
@@ -88,6 +96,13 @@ export function faturaOzeti(liste = []) {
   return {durum: en.durum, grup, ad: FATURA_GRUP_ADI[grup], sayi: liste.length, uyari: liste.some(f => f.uyari), no: liste.map(f => f.no).filter(Boolean)};
 }
 
+// Öğrencinin planında olmayan sütun: peşinatsız planda "Yok", tam peşinde aylar "Peşin".
+function bosHucre(k, plan) {
+  if (k.tur === 'pesinat' && plan !== 'onodemeli') return {durum: 'yok', neden: plan === 'esit' ? 'Eşit taksitte peşinat yok' : plan === 'pesin' ? 'Peşin ödemede peşinat yok' : 'Kısmi peşinde ayrı peşinat yok'};
+  if (k.tur === 'ay' && plan === 'pesin') return {durum: 'pesinKapsar', kalemId: '__pesin', neden: 'Bu ay yıllık peşin ödemeye dahil'};
+  return {durum: 'bos'};
+}
+
 // Çocuk × kalem matrisi. data: okulVerisi() çıktısı.
 export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {}, now = new Date()} = {}) {
   const kolonlar = sutunlar(data.satirlar || []);
@@ -99,12 +114,13 @@ export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {},
   const bekleyenOgrenci = new Set((data.bildirimler || []).filter(b => ['bekliyor', 'beklemede'].includes(b.durum)).map(b => b.ogrenciId));
   const ogrenciler = (data.ogrenciler || []).map(o => {
     const satirlar = new Map((o.plan?.satirlar || []).map(r => [r.id, r]));
+    const ayar = o.veri?.aidatAyarlari || {}, plan = planTuru(ayar);
     const hucreler = {};
     let beklenen = 0, odenen = 0, kalan = 0, acik = 0, geciken = 0, fazla = 0, elle = 0, faturaAcik = 0;
     const gecikenKalemler = [];
     for (const k of kolonlar) {
       const r = satirlar.get(k.id);
-      if (!r) { hucreler[k.id] = {durum: 'bos'}; continue; }
+      if (!r) { hucreler[k.id] = bosHucre(k, plan); continue; }
       const durum = odemeDurumu(r, now);
       const hareketler = r.record?.hareketler || [];
       const hucre = {
@@ -121,9 +137,10 @@ export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {},
       if (hucre.elle) elle++;
       if (hucre.fatura && ['bekliyor', 'gecikti', 'kontrol'].includes(hucre.fatura.grup)) faturaAcik++;
     }
-    const durumlar = Object.values(hucreler).map(h => h.durum).filter(d => d !== 'bos');
+    const durumlar = Object.values(hucreler).filter(h => !sayilmaz(h)).map(h => h.durum);
     return {
       id: o.id, ad: o.ad, sinif: o.sinif || '', veli: o.veli || '', hucreler,
+      plan, planAdi: PLAN_TURLERI[plan], pesinOrani: pesinBilgisi(ayar).oran,
       beklenen: beklenen / 100, odenen: odenen / 100, kalan: kalan / 100, acik: acik / 100, geciken: geciken / 100, fazla: fazla / 100,
       gecikenKalemler, elle, faturaAcik, plansiz: !!o.plan?.plansiz,
       bildirim: bekleyenOgrenci.has(o.id),
@@ -136,7 +153,7 @@ export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {},
 
 function matrisOzeti(ogrenciler, kolonlar, data, now) {
   const buAy = bugun(now).slice(0, 7), sum = k => ogrenciler.reduce((s, o) => s + kurus(o[k]), 0) / 100;
-  const buAyHucreler = ogrenciler.map(o => o.hucreler[buAy]).filter(h => h && h.durum !== 'bos');
+  const buAyHucreler = ogrenciler.map(o => o.hucreler[buAy]).filter(h => !sayilmaz(h));
   const beklenen = sum('beklenen'), odenen = sum('odenen');
   const tumHucreler = ogrenciler.flatMap(o => Object.values(o.hucreler));
   return {
@@ -161,6 +178,8 @@ export const SUZGECLER = {
   '': 'Tüm çocuklar', gecikti: 'Gecikmiş ödemesi olanlar', kismi: 'Eksik (kısmi) ödeyenler', fazla: 'Fazla ödeyenler',
   bildirim: 'Veli bildirimi bekleyenler', fatura: 'Faturası bekleyenler', elle: 'Hareket kaydı eksik olanlar', borcsuz: 'Açık borcu olmayanlar'
 };
+// Ödeme planı süzgeci (çocuk satırındaki rozetle aynı adlar)
+export const PLAN_SUZGECLERI = {'': 'Tüm planlar', ...PLAN_TURLERI};
 export function suzgecUygun(o, s) {
   if (!s) return true;
   if (s === 'gecikti') return o.geciken > 0;
@@ -184,11 +203,12 @@ const gunFarki = (a, b) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse
 export function aySatirlari(matris, faturaKayitlari = [], now = new Date()) {
   const bugunStr = bugun(now);
   const satirlar = matris.kolonlar.filter(k => k.tur === 'ay').map(k => satirHesapla(k.id, k.etiket, [k.id]));
-  const disi = matris.kolonlar.filter(k => k.tur !== 'ay').map(k => k.id);
+  if (matris.kolonlar.some(k => k.tur === 'pesin')) satirlar.unshift(satirHesapla('pesin', 'Peşin ödemeler', ['__pesin']));
+  const disi = matris.kolonlar.filter(k => k.tur === 'pesinat' || k.tur === 'ek').map(k => k.id);
   if (disi.length) satirlar.push(satirHesapla('ek', 'Peşinat ve ek kalemler', disi));
   return satirlar;
   function satirHesapla(id, etiket, kalemIdleri) {
-    const hucreler = matris.ogrenciler.flatMap(o => kalemIdleri.map(k => o.hucreler[k])).filter(h => h && h.durum !== 'bos');
+    const hucreler = matris.ogrenciler.flatMap(o => kalemIdleri.map(k => o.hucreler[k])).filter(h => !sayilmaz(h));
     const f = faturaKayitlari.filter(x => kalemIdleri.includes(x.kalemId));
     const fs = g => f.filter(x => (FATURA_GRUBU[x.durum] || 'kontrol') === g).length;
     const beklenen = hucreler.reduce((s, h) => s + kurus(h.beklenen), 0), odenen = hucreler.reduce((s, h) => s + Math.min(kurus(h.odenen), kurus(h.beklenen)), 0);

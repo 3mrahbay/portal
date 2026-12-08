@@ -27,16 +27,73 @@ export function satir(id,ad,beklenen,record={},sonTarih='',now=new Date()){
   const durum=b===0?'tanimsiz':k===0?'odendi':o>0?'kismi':gecikmis?'gecikmis':'bekliyor';
   return {id,ad,beklenen:b/100,odenen:o/100,kalan:k/100,fazla:Math.max(0,o-b)/100,durum,gecikmis,vade:sonTarih,record};
 }
+// ── Peşin ödeme ────────────────────────────────────────────────
+// Tam peşin: yıllık aidat tek seferde; ay satırı yok, tek "__pesin" kalemi.
+//   Tutar: aidatAyarlari.toplamAidatBeklenen (aidat ekranının indirim ve peşin
+//   indirimi uygulanmış neti), yoksa aylık × ay × (1−indirim) × (1−peşin oranı).
+// Kısmi peşin: yıllık tutarın bir kısmı peşin (kismiPesinTutar), kalan aylar
+//   aidat ekranında elle girilen tutarlarla (beklenenTutar) ödenir.
+// Peşin oranı öğrenciye göre (pesinIndirimOrani), yoksa %10.
+// "Peşin" işareti tek başına tahsilat kanıtı değildir: peşin kalemi, tahsilatı
+// (Ödemeler ekranı / veli bildirimi) girilene kadar "bekliyor" görünür.
+export const PESIN_VARSAYILAN_ORAN=10;
+export function pesinBilgisi(a={}){
+  const tur=a.pesinTuru==='kismi'?'kismi':(a.pesinTuru==='tam'||a.pesinOdeme===true)?'tam':'';
+  const ham=a.pesinIndirimOrani??(Number(a.pesinOdemeIndirim)>0?a.pesinOdemeIndirim:undefined), oran=Number(ham);
+  return {tur,oran:!tur?0:(ham!==undefined&&ham!==''&&Number.isFinite(oran)&&oran>=0&&oran<=100?oran:PESIN_VARSAYILAN_ORAN),kismiTutar:tur==='kismi'?Math.max(0,Number(a.kismiPesinTutar)||0):0};
+}
+export function pesinNetTutar(a={}){
+  const p=pesinBilgisi(a);
+  if(p.tur==='kismi') return p.kismiTutar;
+  if(p.tur!=='tam') return 0;
+  if(Number(a.toplamAidatBeklenen)>0) return Math.round(Number(a.toplamAidatBeklenen));
+  const n=Number(a.gercekAySayisi||a.taksitSayisi)||0, brut=(Number(a.aylikAidat)||0)*n, ind=Math.min(100,Math.max(0,Number(a.indirimOrani)||0));
+  return Math.round(brut*(1-ind/100)*(1-p.oran/100));
+}
+// Peşin indirimi dahil yıllık aidat neti (indirim tüm yıllık tutara uygulanır)
+export function yillikAidatNet(a={}){
+  const p=pesinBilgisi(a), n=Number(a.gercekAySayisi||a.taksitSayisi)||0, brut=(Number(a.aylikAidat)||0)*n, ind=Math.min(100,Math.max(0,Number(a.indirimOrani)||0));
+  return Math.round(brut*(1-ind/100)*(1-p.oran/100));
+}
+// Ödeme planı türü: tablo ve rozetler için
+export const PLAN_TURLERI={pesin:'Peşin',kismi_pesin:'Kısmi peşin',onodemeli:'Önödemeli',esit:'Eşit taksit'};
+export function planTuru(a={}){
+  const p=pesinBilgisi(a);
+  if(p.tur==='tam')return 'pesin';
+  if(p.tur==='kismi')return 'kismi_pesin';
+  return a.hesapTuru==='cift_donem'||(!a.hesapTuru&&Number(a.onOdeme)>0)?'onodemeli':'esit';
+}
 export function odemePlani(veri,now=new Date()){
   if(!veri) return {satirlar:[],toplam:0,odenen:0,kalan:0,fazla:0,geciken:0,plansiz:true};
-  const a=veri.aidatAyarlari||{}, od=veri.aylikOdemeler||{}, rows=[];
-  if(Number(a.onOdeme)>0) rows.push(satir('__onOdeme','Kayıt ön ödemesi',a.onOdeme,od.__onOdeme,a.onOdemeTarihi||'',now));
+  const a=veri.aidatAyarlari||{}, od=veri.aylikOdemeler||{}, rows=[], ps=pesinBilgisi(a);
+
+  if(ps.tur){
+    const t=pesinNetTutar(a);
+    rows.push(satir('__pesin',ps.tur==='tam'?'Peşin ödeme (yıllık)':'Kısmi peşin ödeme',t,od.__pesin,a.pesinOdemeTarihi||'',now));
+  }
+  if(ps.tur==='tam'){
+    // Tam peşinde ay ve peşinat satırı yok; yine de bu kalemlere tahsilat
+    // girilmişse gizlenmez (fazla ödeme olarak görünür).
+    if(kurus(od.__onOdeme?.odenenTutar)>0) rows.push(satir('__onOdeme','Kayıt ön ödemesi',0,od.__onOdeme,'',now));
+    for(const code of Object.keys(od).filter(k=>/^\d{4}-(0[1-9]|1[0-2])$/.test(k)).sort()) if(kurus(od[code]?.odenenTutar)>0){const [y,m]=code.split('-').map(Number);rows.push(satir(code,`${AY[m-1]} ${y}`,0,od[code],'',now));}
+  } else if(Number(a.onOdeme)>0) rows.push(satir('__onOdeme','Kayıt ön ödemesi',a.onOdeme,od.__onOdeme,a.onOdemeTarihi||'',now));
   const n=Number(a.gercekAySayisi||a.taksitSayisi);
-  if(/^\d{4}-(0[1-9]|1[0-2])$/.test(a.baslangicAyi||'') && Number.isInteger(n) && n>0 && n<=36){
+  if(ps.tur!=='tam' && /^\d{4}-(0[1-9]|1[0-2])$/.test(a.baslangicAyi||'') && Number.isInteger(n) && n>0 && n<=36){
     const [y,m]=a.baslangicAyi.split('-').map(Number);
+    // Kısmi peşin: aylık tutarlar aidat ekranında elle girilir; girilmemiş
+    // aylar (yıllık net − peşin − elle girilenler) kalanını eşit paylaşır.
+    let kismiPay=null;
+    if(ps.tur==='kismi'){
+      const kodlar=Array.from({length:n},(_,i)=>new Date(Date.UTC(y,m-1+i,1)).toISOString().slice(0,7));
+      const elle=kodlar.filter(k=>od[k]?.beklenenTutar!==undefined&&od[k]?.beklenenTutar!==null&&od[k]?.beklenenTutar!=='');
+      const bos=kodlar.filter(k=>!elle.includes(k));
+      const kalanK=Math.max(0,kurus(yillikAidatNet(a))-kurus(ps.kismiTutar)-elle.reduce((t,k)=>t+kurus(od[k].beklenenTutar),0));
+      const pay=bos.length?Math.floor(kalanK/bos.length/100)*100:0;
+      kismiPay=Object.fromEntries(bos.map((k,i)=>[k,(i===bos.length-1?kalanK-pay*(bos.length-1):pay)/100]));
+    }
     for(let i=0;i<n;i++){
       const d=new Date(Date.UTC(y,m-1+i,1)), mm=d.getUTCMonth()+1, code=d.toISOString().slice(0,7), r=od[code]||{};
-      const expected=r.beklenenTutar ?? ((mm>=9||mm<=1)?(a.iDonemAylik??a.aylikAidat):(a.iiDonemAylik??a.aylikAidat));
+      const expected=r.beklenenTutar ?? (kismiPay ? kismiPay[code] : (mm>=9||mm<=1)?(a.iDonemAylik??a.aylikAidat):(a.iiDonemAylik??a.aylikAidat));
       rows.push(satir(code,`${AY[mm-1]} ${d.getUTCFullYear()}`,expected,r,vade(code,r,a),now));
     }
   }
@@ -55,7 +112,7 @@ export function odemePlani(veri,now=new Date()){
 }
 export function kartOzeti(veri,now=new Date()){
   const p=odemePlani(veri,now), ay=bugun(now).slice(0,7), open=p.satirlar.filter(r=>r.kalan>0);
-  const older=open.find(r=>r.gecikmis || r.id==='__onOdeme' || (/^\d{4}-\d{2}$/.test(r.id)&&r.id<ay));
+  const older=open.find(r=>r.gecikmis || r.id==='__onOdeme' || r.id==='__pesin' || (/^\d{4}-\d{2}$/.test(r.id)&&r.id<ay));
   const r=older||p.satirlar.find(r=>r.id===ay)||open[0];
   const gecikmis=p.geciken>0;
   return {...p,secilen:r,renk:gecikmis?'turuncu':r?.durum==='odendi'||(!p.plansiz&&p.toplam>0&&p.kalan===0)?'yesil':'normal',baslik:p.plansiz?'Ödeme planı henüz oluşturulmadı':r?`${r.ad} · ${r.durum==='odendi'?'Ödendi':r.durum==='kismi'?'Kısmen ödendi':r.gecikmis?'Ödemesi gecikti':'Ödemesi bekleniyor'}`:'Ödemeler tamamlandı',ekler:p.satirlar.filter(r=>r.id.startsWith('diger-'))};
