@@ -57,3 +57,20 @@ test('galeri onayı kazanım açıklaması, aşama ve öğrenci bağlamını gö
   assert.match(s, /onayliKayitlariOnar/);
   assert.match(s, /m\.durum==='onaylandi'/);
 });
+
+test('veli ana sayfası okuma sürerken kendi "yükleniyor" yazısıyla yeniden başlamaz', async () => {
+  const s = await readFile(new URL('js/zeky-veli-ogrenme-deneyimi.js', kok), 'utf8');
+  const govde = s.slice(s.indexOf('async function anaSayfayiZenginlestir'), s.indexOf('function anaSayfayiPlanla'));
+  const bekleme = govde.indexOf("son.dataset.zvoDurum==='yukleniyor'&&akis.dataset.zvoOgrenci===o.id&&akis.dataset.zvoDurum==='yukleniyor')return;");
+  assert.ok(bekleme > 0, 'aynı çocuk için süren okuma korunmalı');
+  assert.ok(bekleme < govde.indexOf('++anaSayfaIstek'), 'istek sayacı artmadan önce dönmeli; yoksa süren okuma sonucu atılır');
+  assert.ok(bekleme < govde.indexOf("son.dataset.zvoDurum='yukleniyor'"), 'yükleniyor yazısı basılmadan önce dönmeli');
+});
+
+test('service worker ön belleğinde aynı adres iki kez yok (Cache.addAll kurulumu reddeder)', async () => {
+  const sw = await readFile(new URL('serviceworker.js', kok), 'utf8');
+  const liste = [...sw.match(/const PRECACHE = \[([\s\S]*?)\];/)[1].matchAll(/"([^"]+)"/g)]
+    .map(x => new URL(x[1], 'https://portal.bircicekkoleji.com/').href);
+  const tekrar = liste.filter((u, i) => liste.indexOf(u) !== i);
+  assert.deepEqual(tekrar, []);
+});

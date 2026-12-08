@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v282-nobet-koordinator";
+const CACHE_VERSION = "v283-veli-dongu";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -102,7 +102,6 @@ const PRECACHE = [
   "./js/portal-bildirim-basliklari.js?v=165",
   "./js/portal-mesaj-bildirim.js?v=164",
   "./js/portal-bildirim-merkezi.js?v=187",
-  "./js/zeky-bildirim-koprusu.js?v=227",
   "./js/zeky-bildirim-koprusu.js?v=227",
   "./js/zeky-operasyon-push.js",
   "./js/sabah-giris-kaydi.js?v=2",
