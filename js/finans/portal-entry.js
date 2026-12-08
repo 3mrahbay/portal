@@ -12,4 +12,6 @@ export async function portalFaturalar(root){css();const m=await import('./invoic
 export async function portalFaturaKes(opts){css();const m=await import('./invoices/sayfa.js?v=257');await m.faturaKes(faturaCtx(),opts);}
 export async function portalAidatFaturaDurumlari(ogrenciId){const m=await import('./invoices/sayfa.js?v=257');return m.aidatFaturaDurumlari(faturaCtx(),ogrenciId);}
 // Sol menü › Ödemeler: çocuk × kalem ödeme takibi, hatırlatma ve fatura akışı (7 Ara 2026)
-export async function portalOdemeler(root){css();const m=await import('./odemeler/sayfa.js?v=3');await m.odemelerSayfasi(root,faturaCtx());}
+export async function portalOdemeler(root){css();const m=await import('./odemeler/sayfa.js?v=4');await m.odemelerSayfasi(root,faturaCtx());}
+// Sol menü › Muhasebe: tek çatı (Özet · Ödemeler · Faturalar · Gelir & Gider · Talepler · Raporlar) (9 Ara 2026)
+export async function portalMuhasebe(root){css();const m=await import('./muhasebe/hub.js?v=1');return m.muhasebeHub(root,faturaCtx());}
