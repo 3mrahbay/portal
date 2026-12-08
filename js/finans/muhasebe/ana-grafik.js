@@ -158,14 +158,11 @@ function baglan(el, git) {
   serit.style.scrollBehavior = 'auto'; serit.scrollLeft = ilk * serit.clientWidth; serit.style.scrollBehavior = ''; isaretle(ilk);
 }
 
-// ctx: faturaCtx() · kayitlar: [{id, o, v}] (ana sayfanın bellekteki aktif öğrencileri)
-export async function anaGelirGider(el, {kayitlar = [], ctx = {}, now = new Date(), faturaOku, git = h => window.muhasebeAc?.(h)} = {}) {
-  if (!el) return;
+// Hazır okul verisiyle çiz (okulVerisi çıktısı: ogrenciler, satirlar, gelirler, giderler…)
+// faturaOku(data) verilirse Faturalar slaytı da gelir. git(hedef): "ayrıntı →" düğmeleri
+export async function anaGrafikCiz(el, {data, now = new Date(), faturaOku = null, git = h => window.muhasebeAc?.(h)} = {}) {
+  if (!el || !data) return;
   css();
-  const {fb, db, donem} = ctx;
-  let giderler = [];
-  try { const s = await fb.getDocs(fb.collection(db, 'giderler')); giderler = s.docs.map(d => ({id: d.id, ...d.data()})); } catch (_) {}
-  const data = anaVeri(kayitlar, {donem, giderler});
   let aktif = 0; try { aktif = Number(localStorage.getItem('oggSlayt')) || 0; } catch (_) {}
   let z = muhasebeOzeti(data, {now});
   const faturaGorunur = typeof faturaOku === 'function';
@@ -174,13 +171,19 @@ export async function anaGelirGider(el, {kayitlar = [], ctx = {}, now = new Date
   el.innerHTML = anaSlaytlarHtml(z, {faturaGorunur, faturaDurum: 'yukleniyor', aktif});
   baglan(el, git);
   if (!faturaGorunur) return;
+  const s = () => el.querySelector('.ogg-slayt[data-kod="faturalar"] .ogg-govde');
   try {
     const {kayitlar: faturaKayitlari = []} = await faturaOku(data) || {};
     z = muhasebeOzeti(data, {faturaKayitlari, now});
-    const s = el.querySelector('.ogg-slayt[data-kod="faturalar"] .ogg-govde');
-    if (s) s.innerHTML = slaytGovde('faturalar', z, 'hazir');
-  } catch (e) {
-    const s = el.querySelector('.ogg-slayt[data-kod="faturalar"] .ogg-govde');
-    if (s) s.innerHTML = '<p class="ogg-bos">Fatura durumları okunamadı.</p>';
-  }
+    if (s()) s().innerHTML = slaytGovde('faturalar', z, 'hazir');
+  } catch (e) { if (s()) s().innerHTML = '<p class="ogg-bos">Fatura durumları okunamadı.</p>'; }
+}
+
+// ctx: faturaCtx() · kayitlar: [{id, o, v}] (ana sayfanın bellekteki aktif öğrencileri)
+export async function anaGelirGider(el, {kayitlar = [], ctx = {}, now = new Date(), faturaOku, git = h => window.muhasebeAc?.(h)} = {}) {
+  if (!el) return;
+  const {fb, db, donem} = ctx;
+  let giderler = [];
+  try { const s = await fb.getDocs(fb.collection(db, 'giderler')); giderler = s.docs.map(d => ({id: d.id, ...d.data()})); } catch (_) {}
+  return anaGrafikCiz(el, {data: anaVeri(kayitlar, {donem, giderler}), now, faturaOku, git});
 }
