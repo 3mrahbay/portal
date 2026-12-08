@@ -9776,8 +9776,6 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <button class="side-item" data-hizli-erisim data-modul="galeri" onclick="modulSec('galeri')"><span class="side-ikon"><i data-lucide="image"></i></span><span class="side-ad">Galeri</span></button>
         <button class="side-item" data-hizli-erisim data-modul="mesaj" onclick="modulSec('mesaj')"><span class="side-ikon"><i data-lucide="message-circle"></i></span><span class="side-ad">Mesajlar</span></button>
         <button class="side-item" data-hizli-erisim data-modul="muhasebe" onclick="modulSec('muhasebe')"><span class="side-ikon"><i data-lucide="wallet"></i></span><span class="side-ad">Muhasebe</span></button>
-        <button class="side-item" data-hizli-erisim data-modul="odemeler" onclick="modulSec('odemeler')"><span class="side-ikon"><i data-lucide="banknote"></i></span><span class="side-ad">Ödemeler</span></button>
-        <button class="side-item" data-hizli-erisim data-modul="faturalar" onclick="modulSec('faturalar')"><span class="side-ikon"><i data-lucide="receipt"></i></span><span class="side-ad">Faturalar</span></button>
         <button class="side-item" data-hizli-erisim data-modul="ogrencilerM" onclick="modulSec('ogrencilerM')"><span class="side-ikon"><i data-lucide="users"></i></span><span class="side-ad">Öğrenciler</span></button>
         <button class="side-item" data-hizli-erisim data-modul="ozlukM" onclick="modulSec('ozlukM')"><span class="side-ikon"><i data-lucide="clock"></i></span><span class="side-ad">Özlük &amp; Puantaj</span></button>
         <button class="side-item" data-hizli-erisim data-modul="personel" onclick="modulSec('personel')"><span class="side-ikon"><i data-lucide="briefcase"></i></span><span class="side-ad">Personel</span></button>
@@ -9801,8 +9799,6 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <button class="side-item" data-modul="pdr" onclick="modulSec('pdr')"><span class="side-ikon"><i data-lucide="brain"></i></span><span class="side-ad">PDR</span></button>
         <a class="side-item" data-bk-manage hidden href="kitap-kulubu-yonetim.html"><span class="side-ikon"><i data-lucide="library"></i></span><span class="side-ad">Kitap Kulübü Yönetimi</span></a>
         <button class="side-item" data-modul="muhasebe" onclick="modulSec('muhasebe')"><span class="side-ikon"><i data-lucide="wallet"></i></span><span class="side-ad">Muhasebe</span></button>
-        <button class="side-item" data-modul="odemeler" onclick="modulSec('odemeler')"><span class="side-ikon"><i data-lucide="banknote"></i></span><span class="side-ad">Ödemeler</span></button>
-        <button class="side-item" data-modul="faturalar" onclick="modulSec('faturalar')"><span class="side-ikon"><i data-lucide="receipt"></i></span><span class="side-ad">Faturalar</span></button>
         <button class="side-item" data-modul="profilim" onclick="modulSec('profilim')"><span class="side-ikon"><i data-lucide="user-circle"></i></span><span class="side-ad">Profilim</span></button>
         <button class="side-item" data-modul="denetim" onclick="modulSec('denetim')"><span class="side-ikon"><i data-lucide="clipboard-check"></i></span><span class="side-ad">MEB Denetim</span></button>
         <button class="side-item" data-modul="webSitesi" onclick="modulSec('webSitesi')"><span class="side-ikon"><i data-lucide="globe"></i></span><span class="side-ad">Web Sitesi</span></button>
@@ -14477,7 +14473,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v285-muhasebe-yeniden";
+window.PORTAL_SURUM = "v286-muhasebe-grafik-fatura";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -22464,7 +22460,7 @@ function muhasebeHomeBaslat(root) {
   const token = String(++adminHomeRenderSurumu);
   root.dataset.financeRender = token;
   root.innerHTML = '<p>Muhasebe çalışma alanı yükleniyor…</p>';
-  import('./js/finans/portal-entry.js?v=261').then(m => {
+  import('./js/finans/portal-entry.js?v=262').then(m => {
     if (root.dataset.financeRender === token && adminHomeSekmesiAktifMi()) {
       return Promise.resolve(m.portalMuhasebeAnaSayfa(root)).then(() => {
         if (root.dataset.financeRender === token && adminHomeSekmesiAktifMi()) void nobetAnaSayfaYukle(root);
@@ -23403,13 +23399,13 @@ window.ozetSonKayitlarAc = function() {
 function ozetGelirGiderCiz() {
   const el = document.getElementById("ozetGelirGiderGrafik");
   if (!el || !window.PortalAPI) return;
-  const donem = (typeof AKTIF_DONEM !== "undefined") ? AKTIF_DONEM : "";
   const ayarlar = (typeof ayarListesi !== "undefined") ? ayarListesi : {};
   const ogrenciler = (typeof ogrenciList !== "undefined" ? ogrenciList : [])
     .filter(o => ayarlar[o.id] && getOgrenciDurum(o, ayarlar[o.id]) === "aktif")
-    .map(o => ({ id: o.id, veri: ayarlar[o.id] }));
-  import("./js/finans/muhasebe/ana-grafik.js?v=1")
-    .then(m => m.anaGelirGider(el, { ogrenciler, fb: window.PortalAPI.fb, db: window.PortalAPI.db, donem }))
+    .map(o => ({ id: o.id, o, v: ayarlar[o.id] }));
+  // Kaydırmalı grafik slaytları: gelir-gider, aidat tahsilatı, giderler, faturalar, sınıflar
+  import("./js/finans/portal-entry.js?v=262")
+    .then(m => m.portalAnaGrafik(el, ogrenciler))
     .catch(e => console.warn("Gelir-gider grafiği:", e));
 }
 
@@ -23728,10 +23724,10 @@ function yonetimHomeHTML(ad) {
               <span style="font-size:16px; display:inline-flex;"><i data-lucide="trending-up" style="width:16px;height:16px;"></i></span>
               <span class="ozet-panel-baslik">Gelir, Gider & Tahsilat</span>
             </div>
-            <button type="button" class="ozet-panel-etiket" style="border:0; cursor:pointer;" onclick="muhasebeAc('ozet')" title="Muhasebe özetini aç">Dönem · ay ay →</button>
+            <button type="button" class="ozet-panel-etiket" style="border:0; cursor:pointer;" onclick="muhasebeAc('ozet')" title="Muhasebe özetini aç">Muhasebe →</button>
           </div>
-          <!-- Tahsilat ve gider aynı grafikte, ay ay fark; kaydırmalı (js/finans/muhasebe/ana-grafik.js) -->
-          <div id="ozetGelirGiderGrafik">${grafikBarlarHTML2}</div>
+          <!-- Sağa-sola kaydırılan grafik slaytları (js/finans/muhasebe/ana-grafik.js) -->
+          <div id="ozetGelirGiderGrafik"><div style="min-height:420px; display:grid; place-items:center; color:var(--c-muted); font-size:13px;">Grafikler yükleniyor…</div></div>
 
           <!-- ALT YARIM: Okul Zili (sol) + Eğitim İlerlemesi (sağ) -->
           <div class="ozet-ikili-alt">
@@ -25488,7 +25484,7 @@ window.veliOdemeBildirGonder = async function(ayKod, ayAdi, beklenen) {
 
 function veliRenderOdemeler() {
   const el=document.getElementById('veliOdemelerContent');if(!el)return;
-  import('./js/finans/portal-entry.js?v=261').then(m=>m.portalVeli(el)).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
+  import('./js/finans/portal-entry.js?v=262').then(m=>m.portalVeli(el)).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
 }
 
 window.veliKopyaIBAN = function(iban) {
@@ -41213,7 +41209,7 @@ function hesaplaFinansGecikenler() {
 
 function renderFinansalOzet() {
  const el=document.getElementById('finansOzetIcerik');if(!el)return;
- import('./js/finans/portal-entry.js?v=261').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
+ import('./js/finans/portal-entry.js?v=262').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
 }
 
 // ============ FİNANSAL GRAFİKLER (Chart.js) ============
@@ -44991,7 +44987,7 @@ document.querySelectorAll(".tab").forEach(tab => {
       setTimeout(() => {
         const el = document.getElementById("muhasebeHubKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=261').then(m => m.portalMuhasebe(el)).catch(e => { el.textContent = 'Muhasebe yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=262').then(m => m.portalMuhasebe(el)).catch(e => { el.textContent = 'Muhasebe yüklenemedi: ' + e.message; });
       }, 50);
     }
 
@@ -45085,14 +45081,14 @@ document.querySelectorAll(".tab").forEach(tab => {
       setTimeout(() => {
         const el = document.getElementById("odemelerKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=261').then(m => m.portalOdemeler(el)).catch(e => { el.textContent = 'Ödemeler yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=262').then(m => m.portalOdemeler(el)).catch(e => { el.textContent = 'Ödemeler yüklenemedi: ' + e.message; });
       }, 50);
     }
     if (tab.dataset.tab === "faturalar") {
       setTimeout(() => {
         const el = document.getElementById("faturalarKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=261').then(m => m.portalFaturalar(el)).catch(e => { el.textContent = 'Faturalar yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=262').then(m => m.portalFaturalar(el)).catch(e => { el.textContent = 'Faturalar yüklenemedi: ' + e.message; });
       }, 50);
     }
     if (tab.dataset.tab === "eksikDers") {
@@ -47944,7 +47940,7 @@ function aylikFaturaDugmesi(ayKod, odenen) {
 window.aylikFaturaAc = function(ayKod) {
   if (!currentOgrenci) return;
   const ogrenciId = currentOgrenci.id;
-  import('./js/finans/portal-entry.js?v=261')
+  import('./js/finans/portal-entry.js?v=262')
     .then(m => m.portalFaturaKes({ ogrenciId, kalemId: ayKod, onSaved: mesaj => { showToast(mesaj, "success"); aylikFaturaRozetleri(); } }))
     .catch(e => showToast("Fatura penceresi açılamadı: " + e.message, "error"));
 };
@@ -47952,7 +47948,7 @@ let aylikFaturaRozetSira = 0;
 function aylikFaturaRozetleri() {
   if (!currentOgrenci || !document.querySelector("[data-fatura-ay]")) return;
   const sira = ++aylikFaturaRozetSira, ogrenciId = currentOgrenci.id;
-  import('./js/finans/portal-entry.js?v=261').then(m => m.portalAidatFaturaDurumlari(ogrenciId)).then(durumlar => {
+  import('./js/finans/portal-entry.js?v=262').then(m => m.portalAidatFaturaDurumlari(ogrenciId)).then(durumlar => {
     if (sira !== aylikFaturaRozetSira || currentOgrenci?.id !== ogrenciId) return;
     document.querySelectorAll("[data-fatura-ay]").forEach(el => {
       const d = durumlar[el.dataset.faturaAy];
@@ -50409,13 +50405,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=285");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=286");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v285";
+          const anahtar = "portalSwReload_v286";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

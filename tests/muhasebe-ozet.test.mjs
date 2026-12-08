@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {odemePlani} from '../js/finans/core.js';
 import {ogrenciKaydi,planSatirlari} from '../js/finans/data.js';
 import {muhasebeOzeti,aylikGelirGider,donemAylari,giderGrubu,degisim,gelirAyi} from '../js/finans/muhasebe/hesap.js';
-import {gelirHareketleri,anaGrafikHtml} from '../js/finans/muhasebe/ana-grafik.js';
+import {anaVeri,anaSlaytlarHtml,SLAYTLAR} from '../js/finans/muhasebe/ana-grafik.js';
 
 const now = new Date('2026-12-07T10:00:00+03:00');
 const donem = '2026-2027';
@@ -80,16 +80,23 @@ test('muhasebe özeti: kpi, kuyruklar, kontroller, grafik verileri, listeler', (
   assert.equal(z.sonGiderler[0].tarih, '2026-12-03');
 });
 
-test('Özet sayfası grafiği: hareketler, tarihsiz eski kayıt, kaydırmalı HTML', () => {
+test('Ana sayfa kaydırmalı grafikler: bellekteki kayıtlardan aynı hesap, 5 slayt', () => {
   const d = veri();
-  const g = gelirHareketleri(d.ogrenciler.map(o => ({id: o.id, veri: o.veri})));
-  assert.ok(g.some(x => x.tarih === '' && x.kalemId === '2026-09' && x.tutar === 30000));
-  const seri = aylikGelirGider(g, d.giderler, ['2026-11', '2026-12']);
-  const html = anaGrafikHtml(seri);
-  assert.match(html, /ogg-kaydir/); assert.match(html, /data-tur="gider"/);
-  assert.equal((html.match(/class="ogg-ay"/g) || []).length, 2);
-  assert.match(html, /data-arti="true">\+10K/);
-  assert.match(anaGrafikHtml([]), /Henüz veri yok/);
+  const kayitlar = d.ogrenciler.map(o => ({id: o.id, o: {ogrenciAdSoyad: o.ad}, v: o.veri}));
+  const data = anaVeri(kayitlar, {donem, giderler: d.giderler});
+  assert.equal(data.ogrenciler.length, 4);
+  const z = muhasebeOzeti(data, {now, faturaKayitlari: [{durum: 'kesildi', no: 'X1'}, {durum: 'gecikti', sonGun: '2026-12-01', ogrenci: 'Bora', tutar: 35000}]});
+  assert.equal(z.kpi.buAyGelir, 30000);
+  const html = anaSlaytlarHtml(z, {faturaGorunur: true});
+  assert.equal((html.match(/class="ogg-slayt"/g) || []).length, 5);
+  for (const s of SLAYTLAR) assert.match(html, new RegExp(`data-kod="${s.kod}"`));
+  assert.match(html, /role="tablist"/); assert.match(html, /ogg-serit/); assert.match(html, /data-yon="1"/);
+  assert.match(html, /Bu ay tahsilat/); assert.match(html, /Dönem tahsilat oranı/); assert.match(html, /Okul geneli/);
+  assert.match(html, /%50<\/b> tahsilatın faturası kesildi/);
+  const yetkisiz = anaSlaytlarHtml(z, {faturaGorunur: false});
+  assert.equal((yetkisiz.match(/class="ogg-slayt"/g) || []).length, 4);
+  assert.doesNotMatch(yetkisiz, /data-kod="faturalar"/);
+  assert.match(anaSlaytlarHtml(muhasebeOzeti(anaVeri([], {donem}), {now}), {}), /Henüz/);
 });
 
 test('Portal bağlantısı: Muhasebe çatısı, yönlendirme ve Özet grafiği', () => {
@@ -100,6 +107,8 @@ test('Portal bağlantısı: Muhasebe çatısı, yönlendirme ve Özet grafiği',
   assert.match(html, /modulKey === "odemeler" \|\| modulKey === "faturalar"\) && typeof window\.muhasebeAc/);
   assert.match(html, /id="ozetGelirGiderGrafik"/);
   assert.match(html, /ozetGelirGiderCiz\(\);/);
+  assert.match(html, /m\.portalAnaGrafik\(el, ogrenciler\)/);
+  assert.doesNotMatch(html, /class="side-item"[^>]*data-modul="(odemeler|faturalar)"/);
   assert.match(html, /id="finansEskiDonem"/);
   const hub = readFileSync(new URL('../js/finans/muhasebe/hub.js', import.meta.url), 'utf8');
   for (const k of ['ozet', 'odemeler', 'faturalar', 'gelirgider', 'talepler', 'raporlar']) assert.match(hub, new RegExp(`kod: '${k}'`));

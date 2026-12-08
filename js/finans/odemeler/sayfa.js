@@ -9,10 +9,10 @@
 // ═══════════════════════════════════════════════════════════════
 import {esc,para,bugun,kurus} from '../core.js';
 import {okulVerisi,sinirliMap} from '../data.js?v=256';
-import {theme} from '../invoices/ui.js?v=256';
+import {theme} from '../invoices/ui.js?v=258';
 import {readDrafts,draftRows} from '../invoices/drafts.js?v=256';
-import {zenginlestir} from '../invoices/workspace.js?v=257';
-import {faturaDurumu,DURUMLAR,yetkili as faturaYetkili,faturaKes} from '../invoices/sayfa.js?v=257';
+import {zenginlestir} from '../invoices/workspace.js?v=258';
+import {faturaDurumu,DURUMLAR,yetkili as faturaYetkili,faturaKes} from '../invoices/sayfa.js?v=258';
 import {hesapAc,hatirlatmaAc} from '../payment-workspace.js';
 import {hesapOku,hatirlatmaTaslagi,hatirlatmaGonder,planSatiriImzasi} from '../payment-actions.js';
 import {TAHSILAT_YONTEMLERI,muhasebeTahsilatiKaydet,muhasebeTahsilatiGeriAl} from './tahsilat.js?v=1';
@@ -22,7 +22,7 @@ import {
 } from './cekirdek.js?v=2';
 
 function css() {
-  if (!document.getElementById('faturaSayfaCss')) { const l = document.createElement('link'); l.id = 'faturaSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('../invoices/sayfa.css?v=256', import.meta.url).href; document.head.append(l); }
+  if (!document.getElementById('faturaSayfaCss')) { const l = document.createElement('link'); l.id = 'faturaSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('../invoices/sayfa.css?v=258', import.meta.url).href; document.head.append(l); }
   if (!document.getElementById('odemelerSayfaCss')) { const l = document.createElement('link'); l.id = 'odemelerSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('./sayfa.css?v=3', import.meta.url).href; document.head.append(l); }
 }
 const trTarih = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? new Date(s.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('tr-TR', {day: 'numeric', month: 'short', timeZone: 'UTC'}) : '';

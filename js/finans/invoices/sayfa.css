@@ -22,9 +22,11 @@
 .fm-tablo tbody th small{color:#7a7f8f;font-size:11.5px}
 .fm-tablo td{padding:4px;text-align:center;border-bottom:1px solid #f0f1f6}
 .fm-tablo tbody tr:hover th,.fm-tablo tbody tr:hover td{background:#fafaff}
-.fm-hucre{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:58px;height:30px;padding:0 8px;border-radius:9px;border:1px solid transparent;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.fm-hucre{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:56px;height:36px;padding:0 6px;border-radius:9px;border:1px solid transparent;font:inherit;font-size:12px;font-weight:700;line-height:1.1;cursor:pointer}
+.fm-hucre small{font-size:9.5px;font-weight:650;opacity:.8;margin-top:1px;white-space:nowrap}
+.fm-hucre[data-durum=odeme_yok]{background:transparent;color:#c4c7d2;border-color:transparent;font-size:18px;cursor:default;height:30px;min-width:0}
 .fm-hucre i{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;background:#dc2626;color:#fff;font-style:normal;font-size:10px;line-height:16px}
-.fm-hucre sub{font-size:9px;margin-left:3px;opacity:.75}
+.fm-hucre sub{position:absolute;left:-5px;top:-6px;display:grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#4b5064;color:#fff;font-size:9px;font-weight:800;border:2px solid #fff;opacity:1}
 .fm-hucre[data-durum=kesildi]{background:#e5f6ec;color:#11703b;border-color:#bfe6cd}
 .fm-hucre[data-durum=hazir]{background:#e8edff;color:#3730a3;border-color:#c7d0fb}
 .fm-hucre[data-durum=taslak]{background:#f1f2f8;color:#4b5064;border-color:#dfe1ec}
@@ -43,3 +45,26 @@
 .fm-secenek{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;width:100%;text-align:left;font:inherit;border:1px solid #e3e5ef;background:#fff;border-radius:12px;padding:12px 14px;margin-top:8px;cursor:pointer}
 .fm-secenek span{color:#5b6170;font-size:13px}.fm-secenek em{font-style:normal;font-size:12px;font-weight:700}
 @media(max-width:700px){.fm-arac input:not([type=checkbox]),.fm-arac select{min-width:0;width:100%}.fm-arac label{flex:1 1 100%}.fm-arac button{margin-left:0}.fm-tablo tbody th{min-width:130px}}
+
+/* Yeni Faturalar (Ödemeler tasarım dili, mor vurgu) */
+.fm-mor .od-tam-btn{color:#6d4bd8;border-color:#ddd3fb}
+.fm-mor.od-tam-sayfa .od-tam-btn{background:#6d4bd8;color:#fff;border-color:#6d4bd8}
+.fm-mor .fm-sekmeler button[aria-pressed="true"]{color:#6d4bd8}
+.fm-mor .od-ozet>[data-tone=info]{background:#f1edff}
+.fm-mor .od-ozet>button[aria-pressed=true]{outline:2px solid #6d4bd8}
+.fm-saat{margin-left:auto;font-size:12px;color:#7a7f8f}
+.fm-tablo-yeni td{padding:4px 3px}
+.fm-tablo-yeni thead th[data-tur=ek]{background:#f1f5f4;color:#35605a}
+.fm-tablo-yeni thead th[data-odak],.fm-tablo-yeni td[data-odak]{background:#f4f0ff}
+.fm-tablo-yeni .od-sag{text-align:right;white-space:nowrap;padding-right:12px;font-size:12.5px}
+.fm-tablo-yeni .fm-kesilen{color:#6d4bd8;font-weight:750}
+.fm-tablo-yeni tfoot th,.fm-tablo-yeni tfoot td{position:sticky;bottom:0;background:#f6f7fb;font-weight:700;font-size:12.5px;padding:9px 12px;border-top:1px solid #e6e8f2;text-align:right}
+.fm-tablo-yeni tfoot th{left:0;z-index:2;text-align:left}
+.fm-tablo-yeni tfoot td:last-child{text-align:center;color:#b42318}
+.fm-odak{display:inline-flex;align-items:center;gap:6px;align-self:center;background:#f1edff;color:#4c2fb0;border-radius:999px;padding:6px 6px 6px 12px;font-size:12.5px;font-weight:650}
+.fm-odak button{border:0!important;background:#fff!important;border-radius:50%!important;width:22px;height:22px;padding:0!important;margin:0!important;line-height:1;cursor:pointer}
+.fm-ay-git{font:inherit;font-size:12px;font-weight:700;border:1px solid #ddd3fb;background:#fff;color:#6d4bd8;border-radius:999px;padding:5px 11px;cursor:pointer;white-space:nowrap}
+.fm-ay-git:hover{background:#f4f0ff}
+.fm-oran i{background:linear-gradient(90deg,#9b7cf0,#6d4bd8)!important}
+.fm-mor .od-ay-tablo td,.fm-mor .od-ay-tablo th{vertical-align:middle}
+@media(max-width:700px){.fm-saat{display:none}.fm-hucre{min-width:50px;height:34px;font-size:11px}.fm-tablo-yeni thead th:nth-last-child(2),.fm-tablo-yeni tbody td:nth-last-child(2),.fm-tablo-yeni tfoot td:nth-last-child(2){display:none}}

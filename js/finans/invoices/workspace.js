@@ -1,5 +1,5 @@
 import {esc,para} from '../core.js';
-import {theme,header,recipient,rowTable} from './ui.js?v=256';
+import {theme,header,recipient,rowTable} from './ui.js?v=258';
 import {readDrafts,draftRows,saveDraft,draftIssues,taxBreakdown,DRAFT_COLLECTION,aliciHatasi} from './drafts.js?v=256';
 import {kesimSuresi,sureMetni,faturaTarihAraligi,trTarih,mevcutFatura,mevcutFaturaGerekcesi,mukerrerUyarilari,kalemDonemi,sureEsasMetni,VARSAYILAN_KDV,KDV_SECENEKLERI,varsayilanUrunKodu,URUN_ADLARI,ESKI_FATURA_BASLANGIC,DUZELTME_YOLLARI,tutarCoz,tahsilatTarihiHatasi} from './sure.js?v=257';
 
@@ -88,49 +88,66 @@ export function taslakPenceresi(root,ctx,d,{onSaved,kesilecek=false}={}){
   !d.mevcut&&`<p class="bilgi"><b>Kesim süresi:</b> ${esc(sureEsasMetni(d.sure))}.</p>`,
   `<p class="bilgi">Fatura tarihi kesim anında seçilir: en erken <b>${esc(trTarih(enErken))}</b>, en geç bugün (<b>${esc(trTarih(enGec))}</b>).</p>`
  ].filter(Boolean).join('');
- dialog.innerHTML=`<div class="invoice-dialog-heading"><h2>Fatura taslağı</h2><button type="button" data-close aria-label="Kapat">×</button></div>
- <div class="invoice-locked">${recipient({...d,decision:{}})}<p>Öğrenci bilgisi kayıttan gelir ve burada değiştirilemez.</p></div>
- <div class="invoice-facts editable">
-  <label>Hizmet<input name="itemName" form="draftForm" maxlength="120" value="${esc(d.item)}"><small>${d.item!==d.kaynak.item?'Kayıtta: '+esc(d.kaynak.item):''}</small></label>
-  <label>Tahsilat (KDV dahil, ₺)<input name="amount" form="draftForm" inputmode="decimal" value="${esc((d.amountMinor/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}))}"><small data-tutar-not>${d.amountMinor!==d.kaynak.amountMinor?'Kayıtta: '+esc(para(d.kaynak.amountMinor/100)):''}</small></label>
-  <label>Tahsilat tarihi<input name="paymentDate" form="draftForm" type="date" min="${ESKI_FATURA_BASLANGIC}" max="${esc(enGec)}" value="${esc(d.date)}"><small>${d.date!==d.kaynak.date?'Kayıtta: '+esc(trTarih(d.kaynak.date)||'yok'):''}</small></label>
- </div>
- <div class="invoice-alerts">${uyarilar}</div>
- <p class="invoice-validation" data-eksik>${esc(draftIssues(d,p).join(' · '))}</p>
- <form id="draftForm"><div class="invoice-form-grid">
-  <label class="invoice-full">Bu tahsilat için ne yapılacak?<select name="requirement">
-   <option value="review">Henüz karar verilmedi</option>
-   <option value="required">Fatura kesilecek</option>
-   <option value="existing">İşbaşı'nda zaten kesildi</option>
-   <option value="excluded">Fatura kesilmeyecek · gerekçeli istisna</option></select></label>
-  <label data-grup="existing">İşbaşı fatura numarası<input name="existingNo" maxlength="60" value="${esc(d.mevcut?.no||'')}" placeholder="Örn. GIB2026000001234"></label>
-  <label data-grup="existing">İşbaşı fatura tarihi<input name="existingDate" type="date" min="${ESKI_FATURA_BASLANGIC}" max="${esc(enGec)}" value="${esc(d.mevcut?.tarih||'')}"></label>
-  <label class="invoice-full" data-grup="required">Fatura kime kesilecek?<select name="aliciTur"><option value="student">Öğrenci adına (varsayılan)</option><option value="parent">Veli adına</option><option value="company">Şirket adına · şahıs, limited, anonim</option></select></label>
-  <label data-grup="alici">Vergi no / T.C. kimlik no<input name="aliciNo" inputmode="numeric" maxlength="11" value="${esc(alici.taxId)}" placeholder="Şirket: 10 hane VKN · Kişi: 11 hane TCKN"></label>
-  <label data-grup="alici">Ad soyad / unvan<input name="aliciAd" maxlength="200" value="${esc(alici.name)}" placeholder="Şirkette boş bırakılabilir"></label>
-  <p class="invoice-full invoice-hint" data-grup="sirket">İşbaşı vergi numarasıyla unvanı ve adresi getirir; e-Fatura mükellefiyse fatura e-Fatura (GID…), değilse e-Arşiv (ARV…) olarak kesilir.</p>
-  <label data-grup="required">Hizmet dönemi<input name="servicePeriod" maxlength="40" value="${esc(donem)}" placeholder="Örn. Kasım 2026"></label>
-  <label data-grup="required">İşbaşı ürün kodu<input name="productCode" maxlength="80" value="${esc(urunKodu)}" placeholder="Örn. B00006"><small data-urun-adi>${esc(URUN_ADLARI[urunKodu]||'')}</small></label>
-  <label data-grup="required">KDV oranı<select name="tax"><option value="">Oran seçin</option>${[...KDV_SECENEKLERI,...(p.taxRateBps!==null?[p.taxRateBps/100]:[])].filter((x,i,a)=>a.indexOf(x)===i).sort((a,b)=>a-b).map(x=>`<option value="${x}">%${x}${x===VARSAYILAN_KDV?' · varsayılan':''}</option>`).join('')}</select></label>
-  <div class="invoice-full" data-grup="required"><div data-tax-summary aria-live="polite"></div></div>
-  <label class="invoice-full" data-grup="required">Fatura açıklaması<textarea name="note" maxlength="500" rows="2" placeholder="İsteğe bağlı. Faturanın açıklama alanına yazılır.">${esc(p.note||'')}</textarea></label>
-  <div class="invoice-fixbox" data-grup="duzeltme">
-   <label class="invoice-checkbox"><input type="checkbox" name="fixOn" ${p.correction?'checked':''}> Bu tahsilat için daha önce <b>yanlış kesilmiş</b> bir fatura var</label>
-   <div class="invoice-form-grid" data-fix-alanlari>
+ const durum=d.mevcut?'kesildi':p.correction?'duzeltme':p.requirement==='excluded'?'istisna':p.requirement==='required'?(p.reviewed&&!d.stale?'hazir':'taslak'):d.sure?.durum==='doldu'?'gecikti':'eksik';
+ const DURUM_AD={kesildi:"İşbaşı'nda kesildi",duzeltme:'Düzeltme',istisna:'Fatura kesilmeyecek',hazir:'Kesime hazır',taslak:'Taslak',gecikti:'Süresi geçti',eksik:'Fatura bekliyor'};
+ const sureYazi=d.mevcut?`No ${esc(d.mevcut.no)} · ${esc(trTarih(d.mevcut.tarih))}`:d.sure?.sonGun?`Son gün ${esc(trTarih(d.sure.sonGun))}${d.sure.kalan!=null?` · ${d.sure.kalan<0?-d.sure.kalan+' gün geçti':d.sure.kalan===0?'bugün':d.sure.kalan+' gün kaldı'}`:''}`:'';
+ const SECENEK=[['required','🧾','Fatura kesilecek','Taslak hazırlanır, İşbaşı\'nda kesilir'],['existing','🔗',"İşbaşı'nda zaten kesildi",'Kesilen faturayı numarasıyla eşleştir'],['excluded','⛔','Fatura kesilmeyecek','Gerekçeli istisna (burs, iade vb.)'],['review','⏳','Sonra karar ver','Taslak olarak bekler']];
+ dialog.className='invoice-dialog ft-pencere';
+ dialog.innerHTML=`<form id="draftForm" class="ft-form">
+ <header class="ft-ust"><div class="ft-kimlik"><span class="ft-avatar" aria-hidden="true">${esc((d.name||'?').slice(0,1))}</span><div><small>FATURA TASLAĞI</small><h2>${esc(d.name||'Öğrenci')}</h2><p>${esc(d.donemEtiket||d.item||'')} · ${esc(para(d.amountMinor/100))}${d.date?' · tahsilat '+esc(trTarih(d.date)):''}</p></div></div>
+  <div class="ft-ust-sag"><span class="ft-durum" data-durum="${durum}">${esc(DURUM_AD[durum])}</span>${sureYazi?`<small class="ft-sure" data-gec="${!d.mevcut&&d.sure?.durum==='doldu'}">${sureYazi}</small>`:''}<button type="button" class="ft-kapat" data-close aria-label="Kapat">×</button></div></header>
+ <div class="ft-govde"><div class="ft-sol">
+  <section class="ft-bolum"><h3><b>1</b>Bu tahsilat için ne yapılacak?</h3>
+   <select name="requirement" class="ft-gizli" tabindex="-1" aria-hidden="true">
+    <option value="review">Henüz karar verilmedi</option><option value="required">Fatura kesilecek</option><option value="existing">İşbaşı'nda zaten kesildi</option><option value="excluded">Fatura kesilmeyecek · gerekçeli istisna</option></select>
+   <div class="ft-secenekler" role="radiogroup" aria-label="Yapılacak işlem">${SECENEK.map(([v,i,ad,acik])=>`<button type="button" role="radio" data-req="${v}"><i aria-hidden="true">${i}</i><b>${esc(ad)}</b><small>${esc(acik)}</small></button>`).join('')}</div>
+   <div class="ft-izgara">
+    <label data-grup="existing">İşbaşı fatura numarası<input name="existingNo" maxlength="60" value="${esc(d.mevcut?.no||'')}" placeholder="Örn. GIB2026000001234"></label>
+    <label data-grup="existing">İşbaşı fatura tarihi<input name="existingDate" type="date" min="${ESKI_FATURA_BASLANGIC}" max="${esc(enGec)}" value="${esc(d.mevcut?.tarih||'')}"></label>
+    <label class="ft-tam" data-grup="not">Not / istisna gerekçesi<input name="reason" maxlength="400" value="${esc(d.mevcut?d.mevcut.not:p.reason)}"></label>
+   </div></section>
+  <section class="ft-bolum" data-grup="required"><h3><b>2</b>Fatura kime kesilecek?</h3>
+   <select name="aliciTur" class="ft-gizli" tabindex="-1" aria-hidden="true"><option value="student">Öğrenci adına (varsayılan)</option><option value="parent">Veli adına</option><option value="company">Şirket adına · şahıs, limited, anonim</option></select>
+   <div class="ft-hap" role="radiogroup" aria-label="Fatura alıcısı"><button type="button" role="radio" data-tur="student">👧 Öğrenci</button><button type="button" role="radio" data-tur="parent">👤 Veli</button><button type="button" role="radio" data-tur="company">🏢 Şirket</button></div>
+   <div class="ft-alici-kart" data-alici-ogrenci>${recipient({...d,decision:{}})}<p>Öğrenci bilgisi kayıttan gelir; burada değiştirilemez.</p></div>
+   <div class="ft-izgara">
+    <label data-grup="alici">Vergi no / T.C. kimlik no<input name="aliciNo" inputmode="numeric" maxlength="11" value="${esc(alici.taxId)}" placeholder="Şirket: 10 hane VKN · Kişi: 11 hane TCKN"></label>
+    <label data-grup="alici">Ad soyad / unvan<input name="aliciAd" maxlength="200" value="${esc(alici.name)}" placeholder="Şirkette boş bırakılabilir"></label>
+    <p class="ft-tam ft-ipucu" data-grup="sirket">İşbaşı vergi numarasıyla unvanı ve adresi getirir; e-Fatura mükellefiyse fatura e-Fatura (GID…), değilse e-Arşiv (ARV…) olarak kesilir.</p>
+   </div></section>
+  <section class="ft-bolum"><h3><b data-adim-no>3</b>Hizmet ve tutar</h3>
+   <div class="ft-izgara">
+    <label class="ft-tam">Hizmet (faturadaki satır)<input name="itemName" maxlength="120" value="${esc(d.item)}"><small>${d.item!==d.kaynak.item?'Kayıtta: '+esc(d.kaynak.item):''}</small></label>
+    <label>Tahsilat (KDV dahil, ₺)<input name="amount" inputmode="decimal" value="${esc((d.amountMinor/100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2}))}"><small data-tutar-not>${d.amountMinor!==d.kaynak.amountMinor?'Kayıtta: '+esc(para(d.kaynak.amountMinor/100)):''}</small></label>
+    <label>Tahsilat tarihi<input name="paymentDate" type="date" min="${ESKI_FATURA_BASLANGIC}" max="${esc(enGec)}" value="${esc(d.date)}"><small>${d.date!==d.kaynak.date?'Kayıtta: '+esc(trTarih(d.kaynak.date)||'yok'):''}</small></label>
+    <label data-grup="required">Hizmet dönemi<input name="servicePeriod" maxlength="40" value="${esc(donem)}" placeholder="Örn. Kasım 2026"></label>
+    <label data-grup="required">KDV oranı<select name="tax"><option value="">Oran seçin</option>${[...KDV_SECENEKLERI,...(p.taxRateBps!==null?[p.taxRateBps/100]:[])].filter((x,i,a)=>a.indexOf(x)===i).sort((a,b)=>a-b).map(x=>`<option value="${x}">%${x}${x===VARSAYILAN_KDV?' · varsayılan':''}</option>`).join('')}</select></label>
+    <label class="ft-tam" data-grup="required">İşbaşı ürün kodu<input name="productCode" maxlength="80" value="${esc(urunKodu)}" placeholder="Örn. B00006"><small data-urun-adi>${esc(URUN_ADLARI[urunKodu]||'')}</small></label>
+    <label class="ft-tam" data-grup="required">Fatura açıklaması<textarea name="note" maxlength="500" rows="2" placeholder="İsteğe bağlı. Faturanın açıklama alanına yazılır.">${esc(p.note||'')}</textarea></label>
+   </div></section>
+  <section class="ft-bolum ft-duzeltme" data-grup="duzeltme">
+   <label class="ft-onay"><input type="checkbox" name="fixOn" ${p.correction?'checked':''}><span>Bu tahsilat için daha önce <b>yanlış kesilmiş</b> bir fatura var</span></label>
+   <div class="ft-izgara" data-fix-alanlari>
     <label>Yanlış faturanın numarası<input name="fixNo" maxlength="60" value="${esc(p.correction?.wrongNo||'')}" placeholder="Örn. ARV2026000000226"></label>
     <label>Düzeltme yolu<select name="fixType"><option value="cancel">İptal</option><option value="return">İade faturası</option></select></label>
-    <label class="invoice-full">Düzeltme notu<input name="fixNote" maxlength="300" value="${esc(p.correction?.note||'')}" placeholder="Örn. Yanlış öğrenciye kesildi"></label>
-    <p class="invoice-full invoice-hint">“Fatura kesilecek” seçiliyse doğru fatura yeniden kesilir; “Fatura kesilmeyecek” seçiliyse yalnız yanlış fatura iptal/iade edilir. İşaretlenen yanlış fatura mükerrer sayılmaz.</p>
-   </div>
-  </div>
-  <label class="invoice-full" data-grup="not">Not / istisna gerekçesi<input name="reason" maxlength="400" value="${esc(d.mevcut?d.mevcut.not:p.reason)}"></label>
+    <label class="ft-tam">Düzeltme notu<input name="fixNote" maxlength="300" value="${esc(p.correction?.note||'')}" placeholder="Örn. Yanlış öğrenciye kesildi"></label>
+    <p class="ft-tam ft-ipucu">“Fatura kesilecek” seçiliyse doğru fatura yeniden kesilir; “Fatura kesilmeyecek” seçiliyse yalnız yanlış fatura iptal/iade edilir. İşaretlenen yanlış fatura mükerrer sayılmaz.</p>
+   </div></section>
+  <details class="invoice-audit ft-gecmis"><summary>İşlem geçmişi</summary><div id="draftHistory">Geçmişi görmek için açın.</div></details>
  </div>
- <label class="invoice-checkbox" data-grup="required"><input type="checkbox" name="taxApproved" ${p.taxApproved?'checked':''}> Hizmet ve KDV bilgisini kontrol ettim</label>
- <label class="invoice-checkbox"><input type="checkbox" name="reviewed" ${p.reviewed&&!d.stale?'checked':''}> Taslak kontrolünü tamamladım · gönderim onayı değildir</label>
- <p role="alert"></p>
- <div class="invoice-copy"><button type="button" data-kopyala>İşbaşı için bilgileri kopyala</button><a href="https://app.isbasi.com/invoice/sales" target="_blank" rel="noopener">İşbaşı satış faturalarını aç ↗</a><span data-kopya-sonuc role="status"></span></div>
- <div class="invoice-dialog-footer"><span>Yalnız taslak kaydedilir; fatura kesilmez</span><button ${d.unavailable?'disabled':''} class="invoice-primary">Taslağı kaydet</button></div></form>
- <details class="invoice-audit"><summary>İşlem geçmişi</summary><div id="draftHistory">Geçmişi görmek için açın.</div></details>`;
+ <aside class="ft-sag">
+  <div class="ft-kagit" aria-label="Fatura önizlemesi"><div class="ft-kagit-ust"><b>Bir Çiçek Koleji</b><span data-on-tur>e-Arşiv / e-Fatura · İşbaşı</span></div>
+   <dl><div><dt>Alıcı</dt><dd data-on-alici></dd></div><div><dt>Hizmet</dt><dd data-on-hizmet></dd></div><div><dt>Dönem</dt><dd data-on-donem></dd></div></dl>
+   <div class="ft-toplam" data-tax-summary aria-live="polite"></div>
+   <p class="ft-kagit-not" data-on-not></p></div>
+  <div class="invoice-alerts ft-uyarilar">${uyarilar}</div>
+  <p class="invoice-validation ft-eksik" data-eksik>${esc(draftIssues(d,p).join(' · '))}</p>
+  <div class="invoice-copy ft-kopya"><button type="button" data-kopyala>📋 İşbaşı için bilgileri kopyala</button><a href="https://app.isbasi.com/invoice/sales" target="_blank" rel="noopener">İşbaşı satış faturalarını aç ↗</a><span data-kopya-sonuc role="status"></span></div>
+ </aside></div>
+ <footer class="ft-alt"><div class="ft-onaylar"><label class="ft-onay" data-grup="required"><input type="checkbox" name="taxApproved" ${p.taxApproved?'checked':''}><span>Hizmet ve KDV bilgisini kontrol ettim</span></label><label class="ft-onay"><input type="checkbox" name="reviewed" ${p.reviewed&&!d.stale?'checked':''}><span>Taslak kontrolünü tamamladım <small>gönderim onayı değildir</small></span></label></div>
+  <p role="alert" class="ft-hata"></p>
+  <div class="ft-dugmeler"><span>Yalnız taslak kaydedilir; fatura kesilmez</span><button type="button" class="ft-ikincil" data-vazgec>Vazgeç</button><button ${d.unavailable?'disabled':''} class="invoice-primary ft-birincil">Taslağı kaydet</button></div></footer>
+ </form>`;
  root.append(dialog);
  const reqSel=dialog.querySelector('[name=requirement]');reqSel.value=secim;
  const turSel=dialog.querySelector('[name=aliciTur]');turSel.value=alici.type;
@@ -153,10 +170,21 @@ export function taslakPenceresi(root,ctx,d,{onSaved,kesilecek=false}={}){
  };
  dialog.querySelector('[name=productCode]').oninput=e=>{dialog.querySelector('[data-urun-adi]').textContent=URUN_ADLARI[e.target.value.trim()]||'';};
  reqSel.onchange=()=>{dialog.querySelector('[name=reviewed]').checked=false;gruplar();};gruplar();
+ // Seçenek kartları ve alıcı hapları gizli select'leri sürer; önizleme her değişiklikte yenilenir
+ const isaretle=()=>{dialog.querySelectorAll('[data-req]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.req===reqSel.value)));dialog.querySelectorAll('[data-tur]').forEach(b=>b.setAttribute('aria-checked',String(b.dataset.tur===turSel.value)));dialog.querySelector('[data-alici-ogrenci]').hidden=turSel.value!=='student';dialog.querySelector('[data-adim-no]').textContent=reqSel.value==='required'?'3':'2';};
+ const onizle=()=>{const v=n=>String(dialog.querySelector(`[name=${n}]`)?.value||'').trim(),t=turSel.value,r=reqSel.value;
+  dialog.querySelector('[data-on-alici]').textContent=t==='student'?`${d.recipient?.name||d.name} · öğrenci`:t==='parent'?`${v('aliciAd')||'Veli adı yazılmadı'} · veli`:`${v('aliciAd')||'Unvan İşbaşı\'ndan gelir'} · ${v('aliciNo')||'VKN yok'}`;
+  dialog.querySelector('[data-on-hizmet]').textContent=v('itemName')||'—';dialog.querySelector('[data-on-donem]').textContent=v('servicePeriod')||'—';
+  dialog.querySelector('[data-on-not]').textContent=r==='existing'?`İşbaşı'nda kesildi${v('existingNo')?' · No '+v('existingNo'):''}`:r==='excluded'?'Bu tahsilat için fatura kesilmeyecek':r==='review'?'Karar bekliyor · taslak':v('note');
+  dialog.querySelector('.ft-kagit').dataset.tur=r;};
+ dialog.querySelectorAll('[data-req]').forEach(b=>b.onclick=()=>{reqSel.value=b.dataset.req;reqSel.dispatchEvent(new Event('change'));isaretle();onizle();});
+ dialog.querySelectorAll('[data-tur]').forEach(b=>b.onclick=()=>{turSel.value=b.dataset.tur;turSel.dispatchEvent(new Event('change'));isaretle();onizle();});
+ dialog.querySelector('form').addEventListener('input',onizle);isaretle();onizle();
+ dialog.querySelector('[data-vazgec]').onclick=()=>{if(!busy)dialog.close();};
  const taxSelect=dialog.querySelector('[name=tax]');taxSelect.value=p.taxRateBps===null?String(VARSAYILAN_KDV):String(p.taxRateBps/100);
- const updateTax=()=>{const el=dialog.querySelector('[data-tax-summary]');const tutar=tutarCoz(dialog.querySelector('[name=amount]').value)??d.amountMinor;if(taxSelect.value===''){el.textContent='KDV dahil toplam: '+para(tutar/100)+' · KDV hariç tutar için oran seçin.';return;}const t=taxBreakdown(tutar,Math.round(Number(taxSelect.value)*100));el.textContent='KDV hariç: '+para(t.net/100)+' · KDV (%'+taxSelect.value+'): '+para(t.tax/100)+' · KDV dahil: '+para(t.gross/100);};taxSelect.onchange=()=>{dialog.querySelector('[name=taxApproved]').checked=false;dialog.querySelector('[name=reviewed]').checked=false;updateTax();};updateTax();
+ const updateTax=()=>{const el=dialog.querySelector('[data-tax-summary]');const tutar=tutarCoz(dialog.querySelector('[name=amount]').value)??d.amountMinor;if(taxSelect.value===''){el.innerHTML=`<div><span>KDV hariç</span><b>Oran seçin</b></div><div class="ft-genel"><span>Toplam (KDV dahil)</span><b>${esc(para(tutar/100))}</b></div>`;return;}const t=taxBreakdown(tutar,Math.round(Number(taxSelect.value)*100));el.innerHTML=`<div><span>KDV hariç</span><b>${esc(para(t.net/100))}</b></div><div><span>KDV %${esc(taxSelect.value)}</span><b>${esc(para(t.tax/100))}</b></div><div class="ft-genel"><span>Toplam (KDV dahil)</span><b>${esc(para(t.gross/100))}</b></div>`;};taxSelect.onchange=()=>{dialog.querySelector('[name=taxApproved]').checked=false;dialog.querySelector('[name=reviewed]').checked=false;updateTax();};updateTax();
  dialog.showModal();dialog.onclose=()=>dialog.remove();dialog.querySelector('[data-close]').onclick=()=>{if(!busy)dialog.close();};dialog.oncancel=e=>{if(busy)e.preventDefault();};
- dialog.querySelector('details').ontoggle=async e=>{if(!e.target.open)return;const el=dialog.querySelector('#draftHistory');if(!d.saved){el.textContent='Henüz kaydedilmedi.';return;}try{const s=await ctx.fb.getDocs(ctx.fb.query(ctx.fb.collection(ctx.db,DRAFT_COLLECTION,d.id,'history'),ctx.fb.orderBy('version','desc'),ctx.fb.limit(20)));el.innerHTML=s.docs.map(x=>{const h=x.data(),m=mevcutFatura(h.decision);return `<p>Sürüm ${h.version} · ${esc(h.at?.toDate?.().toLocaleString('tr-TR')||'')} · ${m?"İşbaşı'nda kesildi · No "+esc(m.no):h.decision.reviewed?'Kontrol edildi':'Taslak kaydedildi'}${!m&&h.decision.reason?' · '+esc(h.decision.reason):''}</p>`;}).join('');}catch{el.textContent='İşlem geçmişi okunamadı.';}};
+ dialog.querySelector('details.invoice-audit').ontoggle=async e=>{if(!e.target.open)return;const el=dialog.querySelector('#draftHistory');if(!d.saved){el.textContent='Henüz kaydedilmedi.';return;}try{const s=await ctx.fb.getDocs(ctx.fb.query(ctx.fb.collection(ctx.db,DRAFT_COLLECTION,d.id,'history'),ctx.fb.orderBy('version','desc'),ctx.fb.limit(20)));el.innerHTML=s.docs.map(x=>{const h=x.data(),m=mevcutFatura(h.decision);return `<p>Sürüm ${h.version} · ${esc(h.at?.toDate?.().toLocaleString('tr-TR')||'')} · ${m?"İşbaşı'nda kesildi · No "+esc(m.no):h.decision.reviewed?'Kontrol edildi':'Taslak kaydedildi'}${!m&&h.decision.reason?' · '+esc(h.decision.reason):''}</p>`;}).join('');}catch{el.textContent='İşlem geçmişi okunamadı.';}};
  dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();if(busy)return;const alert=dialog.querySelector('[role=alert]');const button=e.target.querySelector('button.invoice-primary'),f=new FormData(e.target);
   let patch;
   try{
