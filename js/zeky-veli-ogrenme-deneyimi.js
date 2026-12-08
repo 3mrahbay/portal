@@ -82,11 +82,17 @@ async function bugununEtkinlikleri(o){const p=P();if(!p?.fb||!p?.db)return[];con
 
 async function anaSayfayiZenginlestir(){
   const o=ogrenci(),ozet=document.getElementById('caHomeEgitimOzet'),dash=document.querySelector('.ca-page .ca-dash');if(!o?.id||!ozet||!dash)return;
-  const istek=++anaSayfaIstek;const p=P();
+  const p=P();
   let son=document.getElementById('zekyHomeSonSunum');if(!son){son=document.createElement('div');son.id='zekyHomeSonSunum';ozet.parentElement.insertBefore(son,ozet);}
   let bas=document.getElementById('zekyHomeTumKazanimlar');if(!bas){bas=document.createElement('div');bas.id='zekyHomeTumKazanimlar';bas.style.cssText='font-size:11px;font-weight:850;color:#6F7F76;letter-spacing:.65px;margin:2px 1px 9px';bas.textContent='TÜM KAZANIMLAR';ozet.parentElement.insertBefore(bas,ozet);}
   let akis=document.getElementById('zekyHomeGunlukAkisBolum');if(!akis){akis=document.createElement('div');akis.id='zekyHomeGunlukAkisBolum';dash.insertBefore(akis,dash.firstChild);}
   if(son.dataset.zvoOgrenci===o.id&&son.dataset.zvoDurum==='hazir'&&akis.dataset.zvoOgrenci===o.id&&akis.dataset.zvoDurum==='hazir')return;
+  // Aynı çocuk için okuma sürerken yeniden başlatma: "yükleniyor" yazısı da bir DOM
+  // değişikliğidir ve gözlemciyi tetikler. Kontrol olmadan her 80 ms'de yeni istek
+  // başlar, önceki istek sonucu atılır ve sayfa belleği dolana kadar döngü sürer
+  // (telefonlarda tarayıcı sekmeyi çökertip yeniden yükler).
+  if(son.dataset.zvoOgrenci===o.id&&son.dataset.zvoDurum==='yukleniyor'&&akis.dataset.zvoOgrenci===o.id&&akis.dataset.zvoDurum==='yukleniyor')return;
+  const istek=++anaSayfaIstek;
   son.dataset.zvoOgrenci=o.id;son.dataset.zvoDurum='yukleniyor';akis.dataset.zvoOgrenci=o.id;akis.dataset.zvoDurum='yukleniyor';
   son.innerHTML='<div class="zvo-son" style="cursor:default;padding:18px;text-align:center;color:#7C8B82;font-size:12px">Son eğitim sunumu yükleniyor…</div>';
   akis.innerHTML='<div class="ca-sectionhead"><h3 class="ca-head" style="font-size:15px">Günlük Akış</h3></div><div class="ca-card" style="padding:18px;text-align:center;color:var(--c-muted);font-size:12px">Bugünün adımları yükleniyor…</div>';
