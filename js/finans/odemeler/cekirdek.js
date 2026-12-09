@@ -6,8 +6,8 @@
 // digerOdemeler) ve odemePlani(). Ödeme girildikçe bu ekran aynı kayıttan hesaplanır;
 // burada hiçbir tutar yazılmaz.
 // ═══════════════════════════════════════════════════════════════
-import {bugun,kurus,bildirimKalemi,KALEM,planTuru,PLAN_TURLERI,pesinBilgisi} from '../core.js';
-export {PLAN_TURLERI};
+import {bugun,kurus,bildirimKalemi,KALEM,planTuru,PLAN_TURLERI,pesinBilgisi,ucretsizBilgisi,UCRETSIZ_TURLERI} from '../core.js';
+export {PLAN_TURLERI,UCRETSIZ_TURLERI};
 
 export const AY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const ODEME_ROLLERI = ['kurucu_mudur', 'mudur', 'muhasebe'];
@@ -26,10 +26,13 @@ export const ODEME_DURUMLARI = {
   gelecek: {ad: 'Vadesi gelmedi', kisa: '·', oncelik: 1},
   // Planda olmayan kalem (tutar yok, hesaba girmez)
   pesinKapsar: {ad: 'Peşin ödemeye dahil', kisa: 'Peşin', oncelik: 0},
+  // Ücretsiz / mahsup: veli ödemez, borç ve tahsilat toplamlarına girmez
+  ucretsiz: {ad: 'Ücretsiz (veli ödemez)', kisa: 'Ücretsiz', oncelik: 0},
+  mahsup: {ad: 'Mahsup (iş karşılığı düşüldü)', kisa: 'Mahsup', oncelik: 0},
   yok: {ad: 'Bu ödeme planında yok', kisa: 'Yok', oncelik: 0}
 };
 // Hesaba girmeyen hücreler (boş, planda yok, peşine dahil)
-export const sayilmaz = h => !h || ['bos', 'yok', 'pesinKapsar'].includes(h.durum);
+export const sayilmaz = h => !h || ['bos', 'yok', 'pesinKapsar', 'ucretsiz', 'mahsup'].includes(h.durum);
 // Fatura göstergesi: Faturalar sayfasındaki durumların kısa karşılığı (renk grubu).
 export const FATURA_GRUBU = {
   kesildi: 'kesildi', istisna: 'yok', hazir: 'hazirlaniyor', taslak: 'hazirlaniyor',
@@ -58,7 +61,7 @@ export const kalemUzunAdi = (id, ad = '') => AY_RE.test(id) ? ayUzun(id) + ' aid
 // vadesine göre bekliyor / gecikti. Ek kalemlerde vade yoksa "bekliyor".
 export function odemeDurumu(r, now = new Date()) {
   const b = kurus(r.beklenen), o = kurus(r.odenen);
-  if (b === 0 && o === 0) return 'bos';
+  if (b === 0 && o === 0) return UCRETSIZ_TURLERI[r.ucretsiz] ? r.ucretsiz : 'bos';
   if (o > b) return 'fazla';
   if (o === b) return 'odendi';
   if (r.gecikmis) return 'gecikti';
@@ -71,7 +74,7 @@ export function odemeDurumu(r, now = new Date()) {
 // Sütunlar: peşinat, dönem ayları (sıralı), ek kalemler (ada göre).
 export function sutunlar(satirlar = []) {
   const adlar = new Map();
-  for (const r of satirlar) if ((kurus(r.beklenen) > 0 || kurus(r.odenen) > 0) && !adlar.has(r.id)) adlar.set(r.id, r.ad || r.kalem || '');
+  for (const r of satirlar) if ((kurus(r.beklenen) > 0 || kurus(r.odenen) > 0 || kurus(r.normalTutar) > 0) && !adlar.has(r.id)) adlar.set(r.id, r.ad || r.kalem || '');
   const ids = [...adlar.keys()];
   const sira = [
     ...ids.filter(k => k === '__pesin'),
@@ -125,12 +128,13 @@ export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {},
       const hareketler = r.record?.hareketler || [];
       const hucre = {
         durum, kalemId: r.id, ad: r.ad, beklenen: r.beklenen, odenen: r.odenen, kalan: r.kalan, fazla: r.fazla, vade: r.vade || '',
+        ...(r.normalTutar !== undefined ? {normalTutar: r.normalTutar} : {}), ...(r.mahsup ? {mahsup: r.mahsup} : {}),
         hareketSayisi: hareketler.length, elle: kurus(r.odenen) > 0 && !hareketler.length,
         bildirim: bekleyenBildirim.get(anahtar(o.id, r.id)) || 0,
         fatura: kurus(r.odenen) > 0 ? faturaOzeti(faturalar.get(anahtar(o.id, r.id))) : null
       };
       hucreler[k.id] = hucre;
-      if (durum === 'bos') continue;
+      if (durum === 'bos' || durum === 'ucretsiz' || durum === 'mahsup') continue;
       beklenen += kurus(r.beklenen); odenen += kurus(r.odenen); kalan += kurus(r.kalan); fazla += kurus(r.fazla);
       if (durum !== 'gelecek') acik += kurus(r.kalan);
       if (durum === 'gecikti') { geciken += kurus(r.kalan); gecikenKalemler.push(k.etiket); }
@@ -138,7 +142,9 @@ export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {},
       if (hucre.fatura && ['bekliyor', 'gecikti', 'kontrol'].includes(hucre.fatura.grup)) faturaAcik++;
     }
     const durumlar = Object.values(hucreler).filter(h => !sayilmaz(h)).map(h => h.durum);
+    const ub = ucretsizBilgisi(ayar);
     return {
+      ucretsiz: ub.tur, ucretsizKapsam: ub.kapsam, mahsupAylik: ub.aylikMahsup, ucretsizNot: ub.not, digerUcretsiz: ub.diger, vazgecilen: o.plan?.vazgecilen || 0,
       id: o.id, ad: o.ad, sinif: o.sinif || '', veli: o.veli || '', hucreler,
       plan, planAdi: PLAN_TURLERI[plan], pesinOrani: pesinBilgisi(ayar).oran,
       beklenen: beklenen / 100, odenen: odenen / 100, kalan: kalan / 100, acik: acik / 100, geciken: geciken / 100, fazla: fazla / 100,
@@ -160,6 +166,8 @@ function matrisOzeti(ogrenciler, kolonlar, data, now) {
     ogrenci: ogrenciler.length, beklenen, odenen, kalan: sum('kalan'), acik: sum('acik'), geciken: sum('geciken'), fazla: sum('fazla'),
     oran: beklenen > 0 ? Math.round(Math.min(odenen, beklenen) / beklenen * 100) : 0,
     gecikenCocuk: ogrenciler.filter(o => o.geciken > 0).length,
+    ucretsizCocuk: ogrenciler.filter(o => o.ucretsiz === 'ucretsiz').length, mahsupCocuk: ogrenciler.filter(o => o.ucretsiz === 'mahsup').length,
+    vazgecilen: sum('vazgecilen'),
     kismiHucre: tumHucreler.filter(h => h.durum === 'kismi' || (h.durum === 'gecikti' && kurus(h.odenen) > 0)).length,
     fazlaHucre: tumHucreler.filter(h => h.durum === 'fazla').length,
     elleHucre: tumHucreler.filter(h => h.elle).length,
@@ -176,7 +184,8 @@ function matrisOzeti(ogrenciler, kolonlar, data, now) {
 // Süzgeçler (tablo üstündeki "Göster" seçimi)
 export const SUZGECLER = {
   '': 'Tüm çocuklar', gecikti: 'Gecikmiş ödemesi olanlar', kismi: 'Eksik (kısmi) ödeyenler', fazla: 'Fazla ödeyenler',
-  bildirim: 'Veli bildirimi bekleyenler', fatura: 'Faturası bekleyenler', elle: 'Hareket kaydı eksik olanlar', borcsuz: 'Açık borcu olmayanlar'
+  bildirim: 'Veli bildirimi bekleyenler', fatura: 'Faturası bekleyenler', elle: 'Hareket kaydı eksik olanlar', borcsuz: 'Açık borcu olmayanlar',
+  ucretsiz: 'Ücretsiz / mahsup öğrenciler'
 };
 // Ödeme planı süzgeci (çocuk satırındaki rozetle aynı adlar)
 export const PLAN_SUZGECLERI = {'': 'Tüm planlar', ...PLAN_TURLERI};
@@ -189,6 +198,7 @@ export function suzgecUygun(o, s) {
   if (s === 'fatura') return o.faturaAcik > 0;
   if (s === 'elle') return o.elle > 0;
   if (s === 'borcsuz') return o.acik === 0 && o.beklenen > 0;
+  if (s === 'ucretsiz') return !!o.ucretsiz || o.digerUcretsiz?.length > 0;
   return true;
 }
 
