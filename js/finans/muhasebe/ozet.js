@@ -7,10 +7,10 @@
 // Renkler her yerde aynı anlamdadır: yeşil gelir, mercan gider, lacivert net,
 // amber bekleyen, kırmızı gecikmiş, mor fatura.
 // ═══════════════════════════════════════════════════════════════
-import {esc,para,bugun} from '../core.js';
-import {okulVerisi} from '../data.js?v=256';
-import {faturaKayitlariOku} from '../odemeler/sayfa.js?v=7';
-import {muhasebeOzeti,degisim,ayKisa,GIDER_GRUPLARI} from './hesap.js?v=2';
+import {esc,para,bugun} from '../core.js?v=290';
+import {okulVerisi} from '../data.js?v=257';
+import {faturaKayitlariOku} from '../odemeler/sayfa.js?v=8';
+import {muhasebeOzeti,degisim,ayKisa,GIDER_GRUPLARI} from './hesap.js?v=3';
 
 export const RENK = {gelir: '#12a36b', gider: '#e0614f', net: '#3b3fb6', bekleyen: '#f0a020', gecikmis: '#d62f3a', fatura: '#7c5cdb', notr: '#cfd5e3'};
 const GIDER_RENK = {personel: '#3b3fb6', sabit: '#7c5cdb', isletme: '#f0a020', diger: '#9aa3b8'};

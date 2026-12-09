@@ -6,7 +6,7 @@
 // digerOdemeler) ve odemePlani(). Ödeme girildikçe bu ekran aynı kayıttan hesaplanır;
 // burada hiçbir tutar yazılmaz.
 // ═══════════════════════════════════════════════════════════════
-import {bugun,kurus,bildirimKalemi,KALEM,planTuru,PLAN_TURLERI,pesinBilgisi,ucretsizBilgisi,UCRETSIZ_TURLERI} from '../core.js';
+import {bugun,kurus,bildirimKalemi,KALEM,planTuru,PLAN_TURLERI,pesinBilgisi,ucretsizBilgisi,UCRETSIZ_TURLERI} from '../core.js?v=290';
 export {PLAN_TURLERI,UCRETSIZ_TURLERI};
 
 export const AY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -130,7 +130,7 @@ export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {},
       const hucre = {
         durum, kalemId: r.id, ad: r.ad, beklenen: r.beklenen, odenen: r.odenen, kalan: r.kalan, fazla: r.fazla, vade: r.vade || '',
         ...(r.normalTutar !== undefined ? {normalTutar: r.normalTutar} : {}), ...(r.mahsup ? {mahsup: r.mahsup} : {}),
-        ...(r.kalanOdeme ? {kalanOdeme: true} : {}), ...(r.kapsar ? {kapsar: r.kapsar} : {}),
+        ...(r.kalanOdeme ? {kalanOdeme: true} : {}), ...(r.kapsar ? {kapsar: r.kapsar} : {}), ...(r.pesindenOdenen !== undefined ? {pesindenOdenen: r.pesindenOdenen, anlasilan: r.anlasilan} : {}),
         hareketSayisi: hareketler.length, elle: kurus(r.odenen) > 0 && !hareketler.length,
         bildirim: bekleyenBildirim.get(anahtar(o.id, r.id)) || 0,
         fatura: kurus(r.odenen) > 0 ? faturaOzeti(faturalar.get(anahtar(o.id, r.id))) : null

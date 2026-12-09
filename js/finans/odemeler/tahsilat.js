@@ -8,7 +8,7 @@
 // Kayıt yerleri: ogrenciler/{id}/donemler/{donem} (aylikOdemeler / digerOdemeler)
 // ve odemeler/{muhasebe_id}. Portal ve ZEKY bu dosyayı birebir paylaşır.
 // ═══════════════════════════════════════════════════════════════
-import {odemePlani,tahsilatUygula,kurus,gecerliTarih} from '../core.js';
+import {odemePlani,tahsilatUygula,kurus,gecerliTarih} from '../core.js?v=290';
 import {gecerliDonem,planSatiriImzasi} from '../payment-actions.js';
 
 export const TAHSILAT_YONTEMLERI = {havale: 'Havale / EFT', nakit: 'Nakit', kart: 'Kredi / banka kartı', diger: 'Diğer'};

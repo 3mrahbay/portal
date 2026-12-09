@@ -1,5 +1,5 @@
 // Compatibility API; all payment calculations now use the shared finance core.
-import {kartOzeti,bugun} from './finans/core.js';
+import {kartOzeti,bugun} from './finans/core.js?v=290';
 export function veliOdemeOzetiHesapla(veri,now=new Date()){
  const p=kartOzeti(veri,now),r=p.secilen;
  if(p.plansiz)return {durum:'plansiz',baslik:'Ödeme planı',rozet:'Hazırlanıyor',tutar:null,aciklama:'Gerçek ödeme planınız henüz oluşturulmamış.',eylem:'Ödemeleri Gör'};

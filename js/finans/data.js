@@ -1,4 +1,4 @@
-import {odemePlani,kurus,bildirimOnayla} from './core.js';
+import {odemePlani,kurus,bildirimOnayla} from './core.js?v=290';
 
 // Portal getOgrenciDurum ile aynı öncelik: dönem durumu > ana kayıt durumu
 // > aktif. Dönem belgesinin varlığı tek başına aktif öğrenci anlamına gelmez.

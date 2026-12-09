@@ -4,12 +4,12 @@
 // eksik / gecikti / düzeltme / istisna). Gerçek fatura kesme kapalıdır;
 // pencere taslağı hazırlar, İşbaşı'nda kesilen fatura numarasıyla eşleştirir.
 // ═══════════════════════════════════════════════════════════════
-import {esc,para} from '../core.js';
-import {okulVerisi,ogrenciVerisi} from '../data.js?v=256';
-import {theme} from './ui.js?v=258';
-import {readDrafts,draftRows} from './drafts.js?v=256';
-import {zenginlestir,taslakPenceresi,invoiceWorkspace} from './workspace.js?v=258';
-import {trTarih,mevcutFatura} from './sure.js?v=257';
+import {esc,para} from '../core.js?v=290';
+import {okulVerisi,ogrenciVerisi} from '../data.js?v=257';
+import {theme} from './ui.js?v=259';
+import {readDrafts,draftRows} from './drafts.js?v=257';
+import {zenginlestir,taslakPenceresi,invoiceWorkspace} from './workspace.js?v=259';
+import {trTarih,mevcutFatura} from './sure.js?v=258';
 
 export const FATURA_ROLLERI = ['kurucu_mudur', 'mudur', 'muhasebe'];
 export const yetkili = ctx => !!ctx.isAdmin || FATURA_ROLLERI.includes(ctx.rol);

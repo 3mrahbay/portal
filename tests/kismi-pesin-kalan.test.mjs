@@ -32,7 +32,7 @@ test('İpek: kalan 133.333 Ocak ayında kapatılır', () => {
   assert.equal(a.find(r => r.id === '2027-02').durum, 'pesinKapsar'); assert.equal(a.find(r => r.id === '2027-03').durum, 'kalanKapsar');
   assert.equal(p.kalan, 141333); assert.equal(p.geciken, 0);
   assert.equal(kartOzeti({aidatAyarlari: {...ipek, kismiKalanAyi: '2027-01', digerUcretler: {}}, aylikOdemeler: {__pesin: {odenenTutar: 200000}}}, now).secilen.id, '2027-01', 'veli kartı sıradaki açık kalemi gösterir');
-  assert.equal(planDurumu(a[0]), 'Peşine dahil'); assert.equal(planDurumu(a.find(r => r.id === '2027-03')), 'Kalan ödemeye dahil');
+  assert.equal(planDurumu(a[0]), 'Peşinden ödendi'); assert.equal(oca.pesindenOdenen, 33333, 'Ocak ayının kendi ücreti peşinden'); assert.equal(planDurumu(a.find(r => r.id === '2027-03')), 'Kalan ödemeye dahil');
 });
 
 test('kalan aylara aylık: peşinin kapatmadığı aylar anlaşılan ücretle; artan peşin kalan aylara eşit dağılır', () => {
@@ -76,4 +76,41 @@ test('Portal bağlantısı: aidat ayarlarında kalan ödeme seçimi, Ödemeler p
   assert.doesNotMatch(h, /girilmeyen aylar kalanı eşit paylaşır/);
   const s = readFileSync(new URL('../js/finans/odemeler/sayfa.js', import.meta.url), 'utf8');
   assert.match(s, /data-kismi>💎 Kalan ödeme ayarı…/); assert.match(s, /kismiPenceresi\(kok, ctx, \{o, veri: veri\?\.veri, yenile\}\)/);
+});
+
+test('peşine dahil aylar peşin ödemesinden sırayla pay alır (gösterim; toplamlar değişmez)', () => {
+  const plan = o => aylar(odemePlani({aidatAyarlari: {...ipek, kismiKalanAyi: '2027-01'}, aylikOdemeler: {__pesin: {odenenTutar: o}}}, now));
+  const tam = plan(200000);
+  assert.deepEqual(tam.filter(r => r.kapsar === 'pesin').map(r => r.pesindenOdenen), Array(6).fill(33333), 'Eylül–Şubat, Ocak dahil');
+  assert.equal(tam.find(r => r.id === '2027-01').beklenen, 133333, 'Ocak: kendi ücreti peşinden, kalan ödeme bu ayda');
+  assert.equal(planDurumu(tam[0]), 'Peşinden ödendi');
+  const yarim = plan(100000);
+  assert.deepEqual(yarim.filter(r => r.kapsar === 'pesin').map(r => r.pesindenOdenen), [33333, 33333, 33333, 1, 0, 0]);
+  assert.equal(planDurumu(yarim[3]), 'Peşinden kısmen ödendi'); assert.equal(planDurumu(yarim[5]), 'Peşine dahil');
+  const p = odemePlani({aidatAyarlari: {...ipek, digerUcretler: {}, kismiKalanAyi: '2027-01'}, aylikOdemeler: {__pesin: {odenenTutar: 200000}}}, now);
+  assert.deepEqual([p.toplam, p.odenen, p.kalan], [333333, 200000, 133333], 'peşin satırı sayılır, aylara ayrıca eklenmez');
+});
+
+test('Aidat sekmesi: kısmi peşin planı, ay şeridi, peşinden ödendi kartları, toplu işaretleme', () => {
+  const h = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(h, /function aidatKismiPlani\(\)/); assert.match(h, /id="kismiPlanOnizleme"/);
+  assert.match(h, /class="kismi-kalan-secenek"><input type="radio" name="ayarKismiKalanSekli" value="tek" checked/);
+  assert.match(h, /toplamBeklenen \+= kp\.pesin;\s*toplamOdenen \+= pesinOdenen;/);
+  assert.match(h, /"✓ Peşinden ödendi"/); assert.match(h, /aylik-karti kapsar-kart/);
+  assert.match(h, /if \(kismiPl && !\(tutar > 0\)\) continue;/, 'toplu işaretleme peşine dahil ayları atlar');
+  assert.match(h, /Tam peşinde aylar ayrıca ödenmez/);
+  assert.doesNotMatch(h, /girilmeyen aylar kalanı eşit paylaşır/);
+});
+
+test('önbellek: core.js tek sürümle yüklenir, servis çalışanı HTTP önbelleğini atlar', () => {
+  const h = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const sw = readFileSync(new URL('../serviceworker.js', import.meta.url), 'utf8');
+  assert.match(sw, /fetch\(req, \{ cache: "no-cache" \}\)/);
+  const surumler = new Set([...h.matchAll(/js\/finans\/core\.js\?v=(\d+)/g)].map(m => m[1]));
+  for (const f of ['odemeler/ucretsiz.js', 'odemeler/kismi.js', 'odemeler/cekirdek.js', 'odemeler/sayfa.js', 'payment-plan.js', 'parent.js', 'muhasebe/hesap.js']) {
+    const s = readFileSync(new URL('../js/finans/' + f, import.meta.url), 'utf8');
+    for (const m of s.matchAll(/core\.js\?v=(\d+)'/g)) surumler.add(m[1]);
+    assert.doesNotMatch(s, /from '\.\.?\/core\.js'/, f + ' sürümsüz core.js içe aktarmasın');
+  }
+  assert.equal(surumler.size, 1, 'tek core.js sürümü: ' + [...surumler]);
 });

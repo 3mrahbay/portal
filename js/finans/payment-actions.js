@@ -1,4 +1,4 @@
-import {odemePlani,tahsilatUygula,bildirimKalemi,kurus,bugun,para,esc} from './core.js';
+import {odemePlani,tahsilatUygula,bildirimKalemi,kurus,bugun,para,esc} from './core.js?v=290';
 
 export const bekleyen = b => ['bekliyor','beklemede'].includes(b?.durum);
 export function gecerliDonem(s){return typeof s==='string'&&/^\d{4}-\d{4}$/.test(s)&&Number(s.slice(5))===Number(s.slice(0,4))+1;}

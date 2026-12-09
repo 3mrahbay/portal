@@ -1,5 +1,5 @@
-import {candidates} from './core.js?v=249';
-import {odemePlani} from '../core.js';
+import {candidates} from './core.js?v=250';
+import {odemePlani} from '../core.js?v=290';
 export const DRAFT_COLLECTION='faturaHazirlik';
 export const hashText=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
 export const draftFingerprint=d=>JSON.stringify([d.source,d.amountMinor,d.date,d.item,d.recipient,d.blockers]);

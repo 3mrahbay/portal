@@ -1,6 +1,6 @@
-import {esc,para,bugun} from './core.js';
+import {esc,para,bugun} from './core.js?v=290';
 const SCHOOL='Bir Çiçek Koleji Anaokulu';
-export const planDurumu=r=>r.kapsar&&r.beklenen<=0&&!(r.odenen>0)?(r.kapsar==='pesin'?'Peşine dahil':'Kalan ödemeye dahil'):r.ucretsiz&&r.beklenen<=0&&!(r.odenen>0)?(r.ucretsiz==='mahsup'?'Mahsup':'Ücretsiz'):r.beklenen<=0?'Tanımlanmamış':r.kalan<=0?'Ödendi':r.odenen>0?'Kısmen ödendi':'Bekliyor';
+export const planDurumu=r=>r.kapsar&&r.beklenen<=0&&!(r.odenen>0)?(r.kapsar==='pesin'?(r.pesindenOdenen>0&&r.pesindenOdenen>=r.anlasilan-0.01?'Peşinden ödendi':r.pesindenOdenen>0?'Peşinden kısmen ödendi':'Peşine dahil'):'Kalan ödemeye dahil'):r.ucretsiz&&r.beklenen<=0&&!(r.odenen>0)?(r.ucretsiz==='mahsup'?'Mahsup':'Ücretsiz'):r.beklenen<=0?'Tanımlanmamış':r.kalan<=0?'Ödendi':r.odenen>0?'Kısmen ödendi':'Bekliyor';
 export function planGruplari(plan){return [
  ['Peşin ödeme',plan.satirlar.filter(r=>r.id==='__pesin')],
  ['Ön ödeme',plan.satirlar.filter(r=>r.id==='__onOdeme')],

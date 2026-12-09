@@ -6,7 +6,7 @@
 // Hesap core.kismiPlani'dedir; bu dosya yalnız seçimi doğrular ve kaydeder.
 // Portal ve ZEKY bu dosyayı birebir paylaşır.
 // ═══════════════════════════════════════════════════════════════
-import {esc, para, kismiPlani, pesinBilgisi, KISMI_KALAN_SEKILLERI} from '../core.js';
+import {esc, para, kismiPlani, pesinBilgisi, KISMI_KALAN_SEKILLERI} from '../core.js?v=290';
 import {gecerliDonem} from '../payment-actions.js';
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -86,7 +86,7 @@ export function kismiPenceresi(kok, ctx, {o, veri, yenile}) {
 // Tablo ipucu metinleri
 export function kismiNeden(h, kismi) {
   if (!kismi) return '';
-  if (h.durum === 'pesinKapsar') return `Kısmi peşine dahil (peşin ${para(kismi.pesin)} ilk ${kismi.pesinAySayisi} ayı kapatır)`;
+  if (h.durum === 'pesinKapsar') return `Kısmi peşine dahil (peşin ${para(kismi.pesin)} ilk ${kismi.pesinAySayisi} ayı kapatır)${h.pesindenOdenen > 0 ? ` · peşinden ödendi ${para(h.pesindenOdenen)}${h.pesindenOdenen < h.anlasilan - 0.01 ? ' / ' + para(h.anlasilan) : ''}` : ' · peşin henüz ödenmedi'}`;
   if (h.durum === 'kalanKapsar') return `Kalan ödemeye dahil: ${ayAdi(kismi.ay)} ayında ${para(kismi.kalan)} tek seferde`;
   if (h.kalanOdeme) return `Kalan ödeme: ${para(kismi.kalan)} · peşinin kapatmadığı ayları kapatır`;
   return '';

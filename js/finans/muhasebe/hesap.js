@@ -4,7 +4,7 @@
 // bildirimleri), fatura kayıtları (Faturalar ile aynı satırlar), fiş ve
 // kredi kartı talepleri. Burada hiçbir şey yazılmaz.
 // ═══════════════════════════════════════════════════════════════
-import {kurus,bugun,planTuru,PLAN_TURLERI,ucretsizBilgisi,UCRETSIZ_TURLERI} from '../core.js';
+import {kurus,bugun,planTuru,PLAN_TURLERI,ucretsizBilgisi,UCRETSIZ_TURLERI} from '../core.js?v=290';
 
 const AY = /^\d{4}-(0[1-9]|1[0-2])$/;
 const KISA = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];

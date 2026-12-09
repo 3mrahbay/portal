@@ -1,4 +1,4 @@
-import {kurus,esc,para,bugun} from './core.js';
+import {kurus,esc,para,bugun} from './core.js?v=290';
 import {toplam} from './data.js';
 export function finansAnalizi(data,month,today=bugun()){
  const groups=new Map();const cash=data.gelirler.filter(r=>String(r.tarih).startsWith(month));
