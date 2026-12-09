@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════════
 import {esc,para,bugun} from '../core.js';
 import {okulVerisi} from '../data.js?v=256';
-import {faturaKayitlariOku} from '../odemeler/sayfa.js?v=4';
+import {faturaKayitlariOku} from '../odemeler/sayfa.js?v=5';
 import {muhasebeOzeti,degisim,ayKisa,GIDER_GRUPLARI} from './hesap.js?v=1';
 
 export const RENK = {gelir: '#12a36b', gider: '#e0614f', net: '#3b3fb6', bekleyen: '#f0a020', gecikmis: '#d62f3a', fatura: '#7c5cdb', notr: '#cfd5e3'};

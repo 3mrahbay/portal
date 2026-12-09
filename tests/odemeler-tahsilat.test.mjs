@@ -122,7 +122,7 @@ test('sayfa: yazım yalnız tahsilat.js üzerinden; tam sayfa düğmesi var', ()
 });
 
 test('tutar girişi: binlik nokta ve ondalık virgül', async () => {
-  const {tlCoz} = await import('../js/finans/odemeler/sayfa.js?v=4');
+  const {tlCoz} = await import('../js/finans/odemeler/sayfa.js?v=5');
   assert.equal(tlCoz('9.000'), 9000); assert.equal(tlCoz('37.000,50'), 37000.5); assert.equal(tlCoz('37000'), 37000);
   assert.equal(tlCoz('1.234.567'), 1234567); assert.equal(tlCoz('37000,5'), 37000.5); assert.equal(tlCoz('37000.50'), 37000.5);
   assert.equal(tlCoz('₺ 17.000'), 17000); assert.ok(Number.isNaN(tlCoz('abc'))); assert.ok(Number.isNaN(tlCoz('')));

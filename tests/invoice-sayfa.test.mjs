@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {faturaDurumu, ogrenciAyMatrisi, matrisHtml, yetkili} from '../js/finans/invoices/sayfa.js';
+import {faturaDurumu, ogrenciAyMatrisi, matrisHtml, yetkili, aySatirlari} from '../js/finans/invoices/sayfa.js';
 import {zenginlestir} from '../js/finans/invoices/workspace.js';
 import {mevcutFaturaGerekcesi} from '../js/finans/invoices/sure.js';
 
@@ -55,6 +55,29 @@ test('çocuk × ay matrisi: ay sütunları plandan, ay dışı kalemler "Diğer"
   assert.match(html, /data-durum="gecikti"/);
   assert.match(matrisHtml(m, {ara: 'bora'}), /Bora Kaya/);
   assert.match(matrisHtml(m, {sinif: 'Yok'}), /Eşleşen çocuk yok/);
+  // Yeni tablo: süzgeç, ay odağı, toplam satırı, kesilen no'nun son 4 hanesi
+  assert.match(matrisHtml(m, {suzgec: 'gecikti'}), /Ada Yılmaz/);
+  assert.doesNotMatch(matrisHtml(m, {suzgec: 'gecikti'}), /Bora Kaya/);
+  assert.match(matrisHtml(m, {suzgec: 'kesildi'}), /Bora Kaya/);
+  assert.doesNotMatch(matrisHtml(m, {odak: '2026-10'}), /Bora Kaya/);
+  assert.match(matrisHtml(m, {odak: '2026-10'}), /data-odak/);
+  assert.match(matrisHtml(m, {}), /<tfoot><tr><th scope="row">2 çocuk/);
+  assert.match(matrisHtml(m, {}), /…ARV2/);
+  assert.equal(ada.bekleyenTutar, 7400000); assert.equal(ada.gecikenTutar, 3700000); assert.equal(bora.kesildi, 1);
+  const aylar = aySatirlari(m);
+  assert.deepEqual(aylar.map(a => [a.kalem, a.tahsilat, a.kesildi, a.eksik, a.gecikti, a.oran, a.sonGun]), [
+    ['2026-10', 1, 0, 0, 1, 0, '2026-11-07'], ['2026-11', 2, 1, 1, 0, 50, '2026-12-07'], ['diger', 1, 1, 0, 0, 100, '']]);
+});
+
+test('fatura taslağı penceresi: ortada, iki sütun, alan adları korunur', () => {
+  const w = readFileSync(new URL('../js/finans/invoices/workspace.js', import.meta.url), 'utf8');
+  assert.match(w, /dialog\.className='invoice-dialog ft-pencere'/);
+  for (const n of ['requirement', 'aliciTur', 'existingNo', 'existingDate', 'reason', 'aliciNo', 'aliciAd', 'itemName', 'amount', 'paymentDate', 'servicePeriod', 'tax', 'productCode', 'note', 'fixOn', 'fixNo', 'fixType', 'fixNote', 'taxApproved', 'reviewed'])
+    assert.match(w, new RegExp(`name="${n}"`), n);
+  assert.match(w, /data-req="\$\{v\}"/); assert.match(w, /data-tur="company"/); assert.match(w, /data-tax-summary/); assert.match(w, /details\.invoice-audit/);
+  const css = readFileSync(new URL('../js/finans/invoices/ui.css', import.meta.url), 'utf8');
+  assert.match(css, /dialog\.invoice-dialog\{margin:auto\}/, 'portalın * { margin:0 } sıfırlaması pencereyi köşeye itmesin');
+  assert.match(css, /dialog\.invoice-dialog\.ft-pencere\.ft-pencere\.ft-pencere\{position:fixed;inset:0;margin:auto/);
 });
 
 test('yetki: yalnız yönetim ve muhasebe', () => {
@@ -64,9 +87,10 @@ test('yetki: yalnız yönetim ve muhasebe', () => {
   assert.equal(yetkili({isAdmin: true}), true);
 });
 
-test('portal: sol menüde Faturalar, aidat kutucuğunda "Faturasını kes"', () => {
+test('portal: Faturalar Muhasebe içinde, aidat kutucuğunda "Faturasını kes"', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /data-modul="faturalar" onclick="modulSec\('faturalar'\)"/);
+  assert.doesNotMatch(html, /class="side-item"[^>]*data-modul="faturalar"/, 'sol menüde ayrı Faturalar yok');
+  assert.match(html, /modulKey === "odemeler" \|\| modulKey === "faturalar"\) && typeof window\.muhasebeAc/);
   assert.match(html, /faturalar:\s*\["kurucu_mudur", "mudur", "muhasebe"\]/);
   assert.match(html, /faturalar:\s*\{ tablar: \["faturalar"\]/);
   assert.match(html, /id="tab-faturalar"/);

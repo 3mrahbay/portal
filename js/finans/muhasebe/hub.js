@@ -6,8 +6,9 @@
 // (index.html › #finansAltPanelWrap); yenileri geldikçe buradan değişir.
 // ═══════════════════════════════════════════════════════════════
 import {esc} from '../core.js';
+import {rgDugme,rgKur} from '../gizlilik.js?v=1';
 import {odemeYetkili} from '../odemeler/cekirdek.js?v=2';
-import {yetkili as faturaYetkili} from '../invoices/sayfa.js?v=257';
+import {yetkili as faturaYetkili} from '../invoices/sayfa.js?v=258';
 
 export const SEKMELER = [
   {kod: 'ozet', ad: 'Özet', ikon: 'layout-dashboard', renk: 'indigo'},
@@ -23,11 +24,12 @@ const ALT_KISA = {bildirim: 'bekleyen', fis: 'giderTalep', kk: 'talepler'};
 function css() {
   if (document.getElementById('muhasebeCss')) return;
   const l = document.createElement('link'); l.id = 'muhasebeCss'; l.rel = 'stylesheet';
-  l.href = new URL('./muhasebe.css?v=1', import.meta.url).href; document.head.append(l);
+  l.href = new URL('./muhasebe.css?v=2', import.meta.url).href; document.head.append(l);
 }
 const lucide = el => { try { window.lucideYenile ? window.lucideYenile(el) : window.lucide?.createIcons?.(); } catch (_) {} };
 
 export async function muhasebeHub(root, ctx) {
+  root.setAttribute('data-rg-kapsam', ''); rgKur();
   css();
   if (root._hub) { root._hub.ac(window._muhasebeHedef || root._hub.aktif); window._muhasebeHedef = null; return root._hub; }
   const izin = {odeme: odemeYetkili(ctx), fatura: faturaYetkili(ctx)};
@@ -35,7 +37,7 @@ export async function muhasebeHub(root, ctx) {
   const sayfa = root.closest('.tab-panel') || document;
   const eski = {wrap: document.getElementById('finansAltPanelWrap'), donem: document.getElementById('finansEskiDonem')};
   root.classList.add('mh-kok');
-  root.innerHTML = `<nav class="mh-nav" aria-label="Muhasebe bölümleri">${sekmeler.map(s => `<button type="button" data-mh="${s.kod}" data-renk="${s.renk}" aria-pressed="false"><i data-lucide="${s.ikon}" aria-hidden="true"></i><span>${esc(s.ad)}</span><b class="mh-rozet" data-rozet="${s.kod}" hidden></b></button>`).join('')}</nav>
+  root.innerHTML = `<nav class="mh-nav" aria-label="Muhasebe bölümleri">${sekmeler.map(s => `<button type="button" data-mh="${s.kod}" data-renk="${s.renk}" aria-pressed="false"><i data-lucide="${s.ikon}" aria-hidden="true"></i><span>${esc(s.ad)}</span><b class="mh-rozet" data-rozet="${s.kod}" hidden></b></button>`).join('')}<span class="mh-rg">${rgDugme()}</span></nav>
     <div class="mh-altnav" hidden></div>
     ${sekmeler.filter(s => !s.alt).map(s => `<section class="mh-panel" data-panel="${s.kod}" hidden></section>`).join('')}`;
   sayfa.classList?.add('mh-aktif');
@@ -70,9 +72,9 @@ export async function muhasebeHub(root, ctx) {
       if (!yuklu.has(kod) || (kod !== 'ozet' && alt)) {
         yuklu.add(kod);
         try {
-          if (kod === 'ozet') { const m = await import('./ozet.js?v=1'); await m.muhasebeOzetSayfasi(panel, {...pctx, rozetler: r => hub.rozetler(r)}); }
-          else if (kod === 'odemeler') { const m = await import('../odemeler/sayfa.js?v=4'); await m.odemelerSayfasi(panel, pctx); }
-          else if (kod === 'faturalar') { const m = await import('../invoices/sayfa.js?v=257'); await m.faturalarSayfasi(panel, pctx); }
+          if (kod === 'ozet') { const m = await import('./ozet.js?v=2'); await m.muhasebeOzetSayfasi(panel, {...pctx, rozetler: r => hub.rozetler(r)}); }
+          else if (kod === 'odemeler') { const m = await import('../odemeler/sayfa.js?v=5'); await m.odemelerSayfasi(panel, pctx); }
+          else if (kod === 'faturalar') { const m = await import('../invoices/sayfa.js?v=258'); await m.faturalarSayfasi(panel, pctx); }
         } catch (e) { yuklu.delete(kod); panel.textContent = 'Bölüm yüklenemedi: ' + e.message; }
       } else if (kod === 'ozet') panel._yenile?.();
     },
