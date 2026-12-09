@@ -126,9 +126,9 @@ export async function ogrencileriGetir({ sadeceAktif = true, bellektenAl = true 
       return sadeceAktif ? bellek.filter(o => (o.durum || 'aktif') === 'aktif') : bellek.slice();
     }
   }
-  const snap = await getDocs(collection(db, 'ogrenciler'));
+  const belgeler = await B.ogrenciListeSorgula();
   const liste = [];
-  snap.forEach(d => {
+  belgeler.forEach(d => {
     const o = { id: d.id, ...d.data() };
     if (!sadeceAktif || o.durum === 'aktif') liste.push(o);
   });
