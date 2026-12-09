@@ -42,15 +42,17 @@ test('tam peşin: tek peşin kalemi, ay ve peşinat yok; peşin işareti tek ba�
   assert.equal(k.secilen.id, '__pesin'); assert.equal(k.secilen.kalan, 270000);
 });
 
-test('kısmi peşin: indirim tüm yıllık tutara; elle girilen aylar korunur, kalan aylar eşit paylaşır', () => {
+test('kısmi peşin: indirim tüm yıllık tutara; peşin ayları sırayla kapatır, kalan belirlenen ayda tek seferde', () => {
   const a = {...temel, pesinTuru: 'kismi', pesinIndirimOrani: 10, kismiPesinTutar: 200000};
   assert.equal(yillikAidatNet(a), 270000);
   const p = odemePlani({aidatAyarlari: a, aylikOdemeler: {'2026-09': {beklenenTutar: 16000}}}, now);
   const aylar = p.satirlar.filter(r => /^\d{4}-\d{2}$/.test(r.id));
   assert.equal(p.satirlar[0].id, '__pesin'); assert.equal(p.satirlar[0].beklenen, 200000);
-  assert.equal(aylar.length, 10); assert.equal(aylar[0].beklenen, 16000);
+  assert.equal(aylar.length, 10); assert.equal(aylar[0].beklenen, 0, 'kısmi peşinde elle girilen aylık tutar kullanılmaz');
   assert.equal(aylar.reduce((t, r) => t + r.beklenen, 0), 70000, 'aylar toplamı = 270.000 − 200.000');
-  assert.deepEqual(aylar.slice(1, 3).map(r => r.beklenen), [6000, 6000]);
+  assert.deepEqual(aylar.map(r => r.durum).filter((d, i) => i !== 7), [...Array(7).fill('pesinKapsar'), 'kalanKapsar', 'kalanKapsar']);
+  assert.equal(aylar[7].id, '2027-04'); assert.equal(aylar[7].beklenen, 70000); assert.equal(aylar[7].kalanOdeme, true);
+  assert.equal(p.kismi.pesinAySayisi, 7); assert.equal(p.kismi.ay, '2027-04');
   assert.equal(planTuru(a), 'kismi_pesin');
 });
 
@@ -84,14 +86,14 @@ test('Ödemeler tablosu: peşin sütunu, peşine dahil aylar, peşinatsız pland
   assert.equal(by.pes.hucreler.__onOdeme.durum, 'yok');
   assert.equal(by.esi.hucreler.__onOdeme.durum, 'yok'); assert.match(by.esi.hucreler.__onOdeme.neden, /Eşit taksit/);
   assert.equal(by.onm.hucreler.__onOdeme.durum, 'bekliyor', 'önödemelide peşinat gerçek kalem');
-  assert.equal(by.kis.hucreler['2026-11'].beklenen, 7000);
+  assert.equal(by.kis.hucreler['2026-11'].durum, 'pesinKapsar'); assert.equal(by.kis.hucreler['2027-04'].beklenen, 70000);
   assert.equal(by.esi.hucreler.__pesin.durum, 'bos');
   assert.equal(by.pes.geciken, 0, 'peşin öğrenci gecikmiş görünmez');
   assert.ok(sayilmaz(by.pes.hucreler['2026-11']) && sayilmaz(by.esi.hucreler.__onOdeme));
   // Aylara göre: peşin satırı ayrı; peşine dahil hücreler ay sayılarına girmez
   const s = aySatirlari(m, [], now);
   assert.equal(s[0].id, 'pesin'); assert.equal(s[0].cocuk, 2);
-  assert.equal(s.find(x => x.id === '2026-11').cocuk, 3);
+  assert.equal(s.find(x => x.id === '2026-11').cocuk, 2, 'kısmi peşinlinin Kasımı peşine dahil, sayılmaz');
 });
 
 test('peşin kalemine tahsilat girilebilir (kayıt yoksa ödendi varsayılır, girilmişse kalan tamamlanır)', () => {

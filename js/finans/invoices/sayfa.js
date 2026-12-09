@@ -129,7 +129,7 @@ function ayTablosuHtml(satirlar) {
 
 function css() {
   if (!document.getElementById('faturaSayfaCss')) { const l = document.createElement('link'); l.id = 'faturaSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('./sayfa.css?v=258', import.meta.url).href; document.head.append(l); }
-  if (!document.getElementById('odemelerSayfaCss')) { const l = document.createElement('link'); l.id = 'odemelerSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('../odemeler/sayfa.css?v=4', import.meta.url).href; document.head.append(l); }
+  if (!document.getElementById('odemelerSayfaCss')) { const l = document.createElement('link'); l.id = 'odemelerSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('../odemeler/sayfa.css?v=5', import.meta.url).href; document.head.append(l); }
 }
 
 // Birden fazla tahsilat varsa önce hangisi seçilsin

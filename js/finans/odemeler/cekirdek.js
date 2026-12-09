@@ -26,13 +26,14 @@ export const ODEME_DURUMLARI = {
   gelecek: {ad: 'Vadesi gelmedi', kisa: '·', oncelik: 1},
   // Planda olmayan kalem (tutar yok, hesaba girmez)
   pesinKapsar: {ad: 'Peşin ödemeye dahil', kisa: 'Peşin', oncelik: 0},
+  kalanKapsar: {ad: 'Kalan ödemeye dahil (kısmi peşin)', kisa: 'Kalan', oncelik: 0},
   // Ücretsiz / mahsup: veli ödemez, borç ve tahsilat toplamlarına girmez
   ucretsiz: {ad: 'Ücretsiz (veli ödemez)', kisa: 'Ücretsiz', oncelik: 0},
   mahsup: {ad: 'Mahsup (iş karşılığı düşüldü)', kisa: 'Mahsup', oncelik: 0},
   yok: {ad: 'Bu ödeme planında yok', kisa: 'Yok', oncelik: 0}
 };
 // Hesaba girmeyen hücreler (boş, planda yok, peşine dahil)
-export const sayilmaz = h => !h || ['bos', 'yok', 'pesinKapsar', 'ucretsiz', 'mahsup'].includes(h.durum);
+export const sayilmaz = h => !h || ['bos', 'yok', 'pesinKapsar', 'kalanKapsar', 'ucretsiz', 'mahsup'].includes(h.durum);
 // Fatura göstergesi: Faturalar sayfasındaki durumların kısa karşılığı (renk grubu).
 export const FATURA_GRUBU = {
   kesildi: 'kesildi', istisna: 'yok', hazir: 'hazirlaniyor', taslak: 'hazirlaniyor',
@@ -61,7 +62,7 @@ export const kalemUzunAdi = (id, ad = '') => AY_RE.test(id) ? ayUzun(id) + ' aid
 // vadesine göre bekliyor / gecikti. Ek kalemlerde vade yoksa "bekliyor".
 export function odemeDurumu(r, now = new Date()) {
   const b = kurus(r.beklenen), o = kurus(r.odenen);
-  if (b === 0 && o === 0) return UCRETSIZ_TURLERI[r.ucretsiz] ? r.ucretsiz : 'bos';
+  if (b === 0 && o === 0) return UCRETSIZ_TURLERI[r.ucretsiz] ? r.ucretsiz : r.kapsar === 'pesin' ? 'pesinKapsar' : r.kapsar === 'kalan' ? 'kalanKapsar' : 'bos';
   if (o > b) return 'fazla';
   if (o === b) return 'odendi';
   if (r.gecikmis) return 'gecikti';
@@ -74,7 +75,7 @@ export function odemeDurumu(r, now = new Date()) {
 // Sütunlar: peşinat, dönem ayları (sıralı), ek kalemler (ada göre).
 export function sutunlar(satirlar = []) {
   const adlar = new Map();
-  for (const r of satirlar) if ((kurus(r.beklenen) > 0 || kurus(r.odenen) > 0 || kurus(r.normalTutar) > 0) && !adlar.has(r.id)) adlar.set(r.id, r.ad || r.kalem || '');
+  for (const r of satirlar) if ((kurus(r.beklenen) > 0 || kurus(r.odenen) > 0 || kurus(r.normalTutar) > 0 || r.kapsar) && !adlar.has(r.id)) adlar.set(r.id, r.ad || r.kalem || '');
   const ids = [...adlar.keys()];
   const sira = [
     ...ids.filter(k => k === '__pesin'),
@@ -129,12 +130,13 @@ export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {},
       const hucre = {
         durum, kalemId: r.id, ad: r.ad, beklenen: r.beklenen, odenen: r.odenen, kalan: r.kalan, fazla: r.fazla, vade: r.vade || '',
         ...(r.normalTutar !== undefined ? {normalTutar: r.normalTutar} : {}), ...(r.mahsup ? {mahsup: r.mahsup} : {}),
+        ...(r.kalanOdeme ? {kalanOdeme: true} : {}), ...(r.kapsar ? {kapsar: r.kapsar} : {}),
         hareketSayisi: hareketler.length, elle: kurus(r.odenen) > 0 && !hareketler.length,
         bildirim: bekleyenBildirim.get(anahtar(o.id, r.id)) || 0,
         fatura: kurus(r.odenen) > 0 ? faturaOzeti(faturalar.get(anahtar(o.id, r.id))) : null
       };
       hucreler[k.id] = hucre;
-      if (durum === 'bos' || durum === 'ucretsiz' || durum === 'mahsup') continue;
+      if (durum === 'bos' || durum === 'ucretsiz' || durum === 'mahsup' || durum === 'pesinKapsar' || durum === 'kalanKapsar') continue;
       beklenen += kurus(r.beklenen); odenen += kurus(r.odenen); kalan += kurus(r.kalan); fazla += kurus(r.fazla);
       if (durum !== 'gelecek') acik += kurus(r.kalan);
       if (durum === 'gecikti') { geciken += kurus(r.kalan); gecikenKalemler.push(k.etiket); }
@@ -144,6 +146,7 @@ export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {},
     const durumlar = Object.values(hucreler).filter(h => !sayilmaz(h)).map(h => h.durum);
     const ub = ucretsizBilgisi(ayar);
     return {
+      kismiPesin: o.plan?.kismi || null,
       ucretsiz: ub.tur, ucretsizKapsam: ub.kapsam, mahsupAylik: ub.aylikMahsup, ucretsizNot: ub.not, digerUcretsiz: ub.diger, vazgecilen: o.plan?.vazgecilen || 0,
       id: o.id, ad: o.ad, sinif: o.sinif || '', veli: o.veli || '', hucreler,
       plan, planAdi: PLAN_TURLERI[plan], pesinOrani: pesinBilgisi(ayar).oran,
