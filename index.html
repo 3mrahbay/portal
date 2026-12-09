@@ -14584,7 +14584,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v290-kismi-aidat";
+window.PORTAL_SURUM = "v291-ogretmen-sinif-yetkisi";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15152,8 +15152,8 @@ async function personelSiniflariGetir(email, personelKaydi = null) {
   const belgeSiniflari = [
     ...(Array.isArray(personelKaydi?.siniflar) ? personelKaydi.siniflar : []),
     ...(Array.isArray(personelKaydi?.sinifAtamalari) ? personelKaydi.sinifAtamalari : [])
-  ].map(s => String(s || "").trim()).filter(Boolean);
-  if (belgeSiniflari.length) return [...new Set(belgeSiniflari)];
+  ].filter(s => typeof s === "string" && s.trim());
+  if (belgeSiniflari.length || sinifKisitiVarMi()) return [...new Set(belgeSiniflari)];
 
   // Eski personel kayıtlarında alanlar yoksa geriye dönük koleksiyon desteği.
   try {
@@ -15254,7 +15254,7 @@ function iletisimGorebilir() {
 // Diğer roller (yönetim, koordinatör, muhasebe) tüm sınıfları görür.
 function sinifKisitiVarMi() {
   if (typeof isAdmin !== "undefined" && isAdmin) return false;
-  return aktifKullaniciRol === "ogretmen";
+  return EDUCATION_TEACHERS.includes(aktifKullaniciRol);
 }
 
 // Öğretmen sınıf kapsamı ilk yüklemede de hazır olan saf eşleştiriciyi kullanır.
@@ -17983,9 +17983,7 @@ onAuthStateChanged(auth, async (user) => {
       // Aktif personel
       aktifPersonel = personel;
       aktifKullaniciRol = rolNormalize(personel.rol);
-      // Yalnız sınıf öğretmeni için sınıf kısıtı vardır. Muhasebe gibi diğer
-      // roller gereksiz sinifAtamalari sorgusu çalıştırmaz.
-      if (aktifKullaniciRol === "ogretmen") {
+      if (sinifKisitiVarMi()) {
         const siniflar = await personelSiniflariGetir(email, personel);
         if (oturumSurumu !== portalOturumSurumu || currentUser?.uid !== user.uid) return;
         aktifKullaniciSiniflari = siniflar;
@@ -24386,7 +24384,7 @@ async function ogretmenHomeVeriYukle() {
   try {
     let hepsi = (typeof ogrenciList !== "undefined" && ogrenciList.length) ? ogrenciList : [];
     if (!hepsi.length) {
-      const snap = await getDocs(collection(db, "ogrenciler"));
+      const snap = await ogrenciDokumanlariGetir();
       hepsi = []; snap.forEach(d => hepsi.push({ id: d.id, ...d.data() }));
     }
     // Standart kural: bu dönemde kaydı olan VE durumu aktif olan öğrenciler
@@ -25850,7 +25848,7 @@ function ogrenciErisilebilirMi(o) {
     return true;
   }
   // Öğretmen → sadece atandığı sınıflar
-  if (aktifKullaniciRol === "ogretmen") {
+  if (sinifKisitiVarMi()) {
     const sinif = ogrenciSinifiAl(o);
     if (!(aktifKullaniciSiniflari || []).length) return false;
     return sinifGorunur(sinif);
@@ -25861,8 +25859,7 @@ function ogrenciErisilebilirMi(o) {
 
 // Öğrenci listesini role göre filtrele
 function ogrenciListeyiRoleGoreFiltrele(liste) {
-  // Sadece öğretmen için kısıtlama (diğerleri tümünü görür)
-  if (aktifKullaniciRol === "ogretmen" && !isAdmin) {
+  if (sinifKisitiVarMi()) {
     const filtreli = liste.filter(o => ogrenciErisilebilirMi(o));
     console.log(`[Faz 2a] Öğretmen filtresi: ${liste.length} → ${filtreli.length} öğrenci (sınıflar: ${aktifKullaniciSiniflari.join(", ") || "yok"})`);
     return filtreli;
@@ -25887,6 +25884,20 @@ function veliBilgisiMaskele(deger, tip) {
   return tip === "email" ? "•••@•••" : "••• ••• ••••";
 }
 
+async function ogrenciDokumanlariGetir(kaynak = "ogrenciler") {
+  const ref = collection(db, kaynak);
+  if (kaynak !== "ogrenciler" || !sinifKisitiVarMi()) return (await getDocs(ref)).docs;
+
+  const sorgular = [];
+  for (let i = 0; i < aktifKullaniciSiniflari.length; i += 30) {
+    const siniflar = aktifKullaniciSiniflari.slice(i, i + 30);
+    sorgular.push(query(ref, where("sinif", "in", siniflar)));
+    sorgular.push(query(ref, where("sinif", "==", ""), where("sinifi", "in", siniflar)));
+  }
+  const sonuclar = await Promise.all(sorgular.map(sorgu => getDocsFromServer(sorgu)));
+  return sonuclar.flatMap(sonuc => sonuc.docs);
+}
+
 async function loadOgrenciler() {
   const yuklemeSurumu = ++ogrenciVeriYuklemeSurumu;
   const uid = currentUser?.uid || "";
@@ -25906,10 +25917,10 @@ async function loadOgrenciler() {
     const ogrenciKaynak = danismaRolMu()
       ? DANISMA_GUVENLI_KOLEKSIYONLAR.ogrenciler
       : "ogrenciler";
-    const snap = await getDocs(collection(db, ogrenciKaynak));
+    const belgeler = await ogrenciDokumanlariGetir(ogrenciKaynak);
     if (!halaGuncel()) return;
     
-    if (snap.empty) {
+    if (!belgeler.length) {
       ogrenciList = [];
       ayarListesi = {};
       ogrenciVerileriHazirMi = true;
@@ -25919,6 +25930,10 @@ async function loadOgrenciler() {
         if (ogrenciSekmesiAktifMi()) wrap.innerHTML = `
           <div class="empty"><h3>Güvenli öğrenci listesi hazırlanıyor</h3>
           <p>Yönetim hesabının operasyon özetlerini bir kez eşitlemesi gerekiyor.</p></div>`;
+        return;
+      }
+      if (sinifKisitiVarMi()) {
+        if (ogrenciSekmesiAktifMi()) wrap.innerHTML = '<div class="empty"><h3>Sınıfınızda görüntülenecek öğrenci yok</h3></div>';
         return;
       }
       // İlk kez yükleme - toplu veri yükleme teklifi
@@ -25940,7 +25955,7 @@ async function loadOgrenciler() {
     }
     
     ogrenciList = [];
-    snap.forEach(d => {
+    belgeler.forEach(d => {
       // Danışma kaynağı zaten sunucu kurallarıyla güvenli projeksiyondur.
       ogrenciList.push(danismaRolMu()
         ? danismaOgrenciOzeti(d.id, d.data())
@@ -25961,7 +25976,7 @@ async function loadOgrenciler() {
     gelecekDonemKayitlari = {};
     gelecekDonemKayitlariHazirMi = false;
     gelecekDonemKayitlariYuklemeSozu = null;
-    if (aktifKullaniciRol === "ogretmen" && !isAdmin) {
+    if (sinifKisitiVarMi()) {
       ogrenciList = ogrenciListeyiRoleGoreFiltrele(ogrenciList);
     }
     
@@ -25982,6 +25997,10 @@ async function loadOgrenciler() {
     if (!halaGuncel()) return;
     ogrenciDisAktarDurumu = { donem: AKTIF_DONEM, uid, hazir: false, hataSayisi: 1 };
     ogrenciListeDisaAktarmaGuncelle();
+    if (sinifKisitiVarMi()) {
+      ogrenciList = [];
+      ayarListesi = {};
+    }
     console.error(e);
     if (ogrenciSekmesiAktifMi()) {
       wrap.innerHTML = `<div class="empty"><h3>Hata oluştu</h3><p>${e.message}</p></div>`;
@@ -29374,7 +29393,7 @@ window.veliListesiYukle = async function() {
     // Öğrenciler zaten yüklüyse tekrar çekme
     let ogrenciler = (typeof ogrenciList !== "undefined" && ogrenciList.length) ? ogrenciList : [];
     if (!ogrenciler.length) {
-      const snap = await getDocs(collection(db, "ogrenciler"));
+      const snap = await ogrenciDokumanlariGetir();
       ogrenciler = [];
       snap.forEach(d => ogrenciler.push({ id: d.id, ...d.data() }));
     }
@@ -29875,7 +29894,7 @@ window.sinifYonetimYukle = async function() {
     // Öğrenci sayıları
     let ogrenciler = (typeof ogrenciList !== "undefined" && ogrenciList.length) ? ogrenciList : [];
     if (!ogrenciler.length) {
-      const os = await getDocs(collection(db, "ogrenciler"));
+      const os = await ogrenciDokumanlariGetir();
       ogrenciler = []; os.forEach(d => ogrenciler.push({ id: d.id, ...d.data() }));
     }
     sinifOgrenciSayilari = {};
@@ -30129,7 +30148,7 @@ window.sinifOgrenciAktarModal = async function(kaynakAd) {
 
   let ogrenciler = (typeof ogrenciList !== "undefined" && ogrenciList.length) ? ogrenciList : [];
   if (!ogrenciler.length) {
-    const os = await getDocs(collection(db, "ogrenciler"));
+    const os = await ogrenciDokumanlariGetir();
     ogrenciler = []; os.forEach(d => ogrenciler.push({ id: d.id, ...d.data() }));
   }
   const liste = ogrenciler.filter(o =>
@@ -50707,6 +50726,7 @@ window.BCK = { db, ...window.PortalAPI.fb, escapeHtml, resimSikistir, medyaYukle
   rol: () => window.PortalAPI.state.rol,
   siniflari: () => window.PortalAPI.state.siniflar,
   ogrenciler: () => window.PortalAPI.state.ogrenciList,
+  ogrenciDokumanlariGetir,
   yoneticiMi: () => window.PortalAPI.state.isAdmin || ["kurucu_mudur", "mudur", "egitim_koordinator"].includes(window.PortalAPI.state.rol),
   toast: (mesaj, tip) => window.PortalAPI.toast(mesaj, tip),
   DISIPLINLER: () => egitimYetkiliProgramlar(), aktifEgitimProgrami: () => egitimAktifDisiplin, mufredatCacheAta: (id, value) => { aktifMufredatlar[id] = value; } };
@@ -50731,13 +50751,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=290");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=291");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v290";
+          const anahtar = "portalSwReload_v291";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

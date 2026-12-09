@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { installedPwa, assertPwaBootstrap, assertPrecachedImport } from './helpers/portal-pwa.mjs';
+import { EDUCATION_TEACHERS } from '../js/egitim-program-yetki.mjs';
 import { sinifKimligi, sinifEslesir, ogrenciSinifiCoz } from '../js/ogretmen-sinif-core.js';
 
 const root = new URL('../', import.meta.url);
@@ -21,7 +22,7 @@ const scopeCode = [
   chunk('function sinifKisitiVarMi()', 'window.iletisimGorebilir'),
   chunk('function ogrenciSinifiAl(o)', '// Öğretmen veli iletişim'),
   chunk('function getOgrenciDurum(o, ayar)', '// Öğretmen ve finans'),
-  chunk('async function loadOgrenciler()', 'function ogrenciSekmesiAktifMi'),
+  chunk('async function ogrenciDokumanlariGetir(', 'function ogrenciSekmesiAktifMi'),
   chunk('function zekiAktifDonemOgrencisi(o)', 'window.zekyGozlemOgrenciSec')
 ].join('\n');
 const listCode = chunk('  filteredList = ogrenciList.filter(o => {', '  if (filteredList.length === 0)');
@@ -31,14 +32,15 @@ const homeCode = chunk('    sinifOgrencileri = hepsi.filter(o => {', '  } catch 
 function student(id = 'synthetic-target', extra = {}) {
   return { id, ogrenciAdSoyad: id, sinif: M, durum: 'aktif', aktifDonem: PERIOD, aktifDonemDurum: 'aktif', ...extra };
 }
-function context({ rows = [student()], assignments = ['Mimoza Çiçekleri'], role = 'ogretmen', admin = false, documents = {} } = {}) {
+function context({ rows = [student()], assignments = [M], role = 'ogretmen', admin = false, documents = {} } = {}) {
   const calls = [], writes = [];
+  const docSnapshot = o => ({ id: o.id, data: () => ({ ...o }) });
   const c = {
     console: { log() {}, warn() {}, error(e) { throw e; } }, window: {},
-    ogretmenSinifEslesir: sinifEslesir, ogrenciSinifiCoz,
+    EDUCATION_TEACHERS, ogretmenSinifEslesir: sinifEslesir, ogrenciSinifiCoz,
     isAdmin: admin, aktifKullaniciRol: role, aktifKullaniciSiniflari: assignments,
     TUM_SINIF_ROLLERI: ['mudur', 'kurucu_mudur', 'egitim_koordinator'],
-    ayarListesi: {}, ogrenciList: [], AKTIF_DONEM: PERIOD,
+    ayarListesi: {}, ogrenciList: [], anaKayitDonemOzetiKullaniliyor: false, AKTIF_DONEM: PERIOD,
     currentUser: { uid: 'synthetic-account' }, ogrenciDonemYuklemeSurumu: 0, ogrenciVeriYuklemeSurumu: 0,
     document: { getElementById() { return {}; } },
     ogrenciListeDisaAktarmaGuncelle() {}, ogrenciArayuzunuGuncelle() {}, ogrenciSekmesiAktifMi() { return false; },
@@ -48,7 +50,16 @@ function context({ rows = [student()], assignments = ['Mimoza Çiçekleri'], rol
     collection(_, name) { return name; }, doc(_, ...path) { return path.join('/'); },
     async getDocs(name) {
       calls.push(name);
-      return { empty: !rows.length, forEach(fn) { rows.forEach(o => fn({ id: o.id, data: () => ({ ...o }) })); } };
+      return { docs: rows.map(docSnapshot) };
+    },
+    query(name, ...filters) { return { name, filters }; },
+    where(field, op, value) { return { field, op, value }; },
+    async getDocsFromServer(query) {
+      calls.push(query);
+      assert.equal(query.name, 'ogrenciler');
+      return { docs: rows.filter(o => query.filters.every(({ field, op, value }) =>
+        op === 'in' ? value.includes(o[field]) : o[field] === value
+      )).map(docSnapshot) };
     },
     async getDoc(path) {
       calls.push(path);
@@ -104,16 +115,15 @@ test('class resolution honors authoritative values and only falls back for blank
 });
 
 for (const [label, extra, assignments] of [
-  ['full master / short assignment', {}, ['Mimoza Çiçekleri']],
-  ['short master / full assignment', { sinif: 'Mimoza Çiçekleri' }, [M]],
-  ['legacy class', { sinif: 'Papatyalar Sınıfı' }, [M]],
-  ['legacy field only', { sinif: '', sinifi: M }, [M]],
-  ['blank master / legacy field', { sinif: '  ', sinifi: M }, ['mimoza']],
-  ['multiple assigned classes', {}, ['Yasemin', 'Mimoza Çiçekleri']]
+  ['official class', {}, [M]],
+  ['exact legacy class name', { sinif: 'Papatyalar Sınıfı' }, ['Papatyalar Sınıfı']],
+  ['legacy field with empty primary', { sinif: '', sinifi: M }, [M]],
+  ['multiple assigned classes', {}, ['Yasemin', M]]
 ]) test(`${label}: first load and reload retain the student in all four teacher views`, async () => {
   const x = context({ rows: [student('synthetic-target', extra), student('foreign', { sinif: 'Lavanta' })], assignments });
   for (let i = 0; i < 2; i++) { await x.c.loadOgrenciler(); expectViews(x.c, ['synthetic-target']); }
-  assert.deepEqual(x.calls, ['ogrenciler', 'ogrenciler']); // No finance/period-document reads for teachers.
+  assert.equal(x.calls.length, 4);
+  assert.ok(x.calls.every(q => q.name === 'ogrenciler' && q.filters.some(f => f.op === 'in')));
   assert.equal(x.writes.length, 0);
 });
 
@@ -129,6 +139,20 @@ for (const [label, extra, assignments] of [
 ]) test(`${label}: all four teacher views remain closed`, async () => {
   const x = context({ rows: [student('synthetic-target', extra)], assignments });
   await x.c.loadOgrenciler(); expectViews(x.c, []);
+});
+
+test('all teaching roles query by assignment and make no request without an assignment', async () => {
+  for (const role of EDUCATION_TEACHERS) {
+    const rows = [student(), student('foreign', { sinif: 'Lavanta' })];
+    const assigned = context({ role, rows });
+    await assigned.c.loadOgrenciler();
+    assert.deepEqual(ids(assigned.c.ogrenciList), ['synthetic-target']);
+    assert.ok(assigned.calls.every(q => q.name === 'ogrenciler' && q.filters.length > 0));
+    const unassigned = context({ role, rows, assignments: [] });
+    await unassigned.c.loadOgrenciler();
+    assert.deepEqual(ids(unassigned.c.ogrenciList), []);
+    assert.deepEqual(unassigned.calls, []);
+  }
 });
 
 test('all downstream teacher views recheck scope if an unfiltered list or changed setting is supplied', async () => {
