@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v290-kismi-aidat";
+const CACHE_VERSION = "v291-ogretmen-sinif-erisim";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -87,7 +87,7 @@ const PRECACHE = [
   "./stil/randevu-sayfalari.css?v=2",
   "./js/galeri-klasorleri.js?v=227",
   "./js/portal-galeri-klasor-ui.js?v=227",
-  "./js/ogretmen-sinif-core.js?v=173",
+  "./js/ogretmen-sinif-core.js?v=291",
   "./js/ogrenci-liste-core.js?v=170",
   "./js/ogrenci-liste-xlsx.js?v=170",
   "./js/ogrenci-liste-disa-aktar.js?v=171",

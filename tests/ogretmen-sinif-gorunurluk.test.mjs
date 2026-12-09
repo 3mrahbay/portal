@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { installedPwa, assertPwaBootstrap, assertPrecachedImport } from './helpers/portal-pwa.mjs';
-import { sinifKimligi, sinifEslesir, ogrenciSinifiCoz } from '../js/ogretmen-sinif-core.js';
+import { sinifKimligi, sinifEslesir, ogrenciSinifiCoz, ogrenciListeBelgeleriGetir } from '../js/ogretmen-sinif-core.js';
 
 const root = new URL('../', import.meta.url);
 const source = fs.readFileSync(new URL('index.html', root), 'utf8');
 const PERIOD = '2026-2027';
+const EDUCATION_TEACHERS = ['ogretmen', 'yardimci_ogretmen', 'ingilizce_ogretmeni', 'degerler_ogretmeni', 'orman_ogretmeni', 'brans_ogretmeni'];
 const M = 'Mimoza Çiçekleri Sınıfı';
 function chunk(start, end) {
   const a = source.indexOf(start), b = source.indexOf(end, a + start.length);
@@ -21,7 +22,7 @@ const scopeCode = [
   chunk('function sinifKisitiVarMi()', 'window.iletisimGorebilir'),
   chunk('function ogrenciSinifiAl(o)', '// Öğretmen veli iletişim'),
   chunk('function getOgrenciDurum(o, ayar)', '// Öğretmen ve finans'),
-  chunk('async function loadOgrenciler()', 'function ogrenciSekmesiAktifMi'),
+  chunk('async function ogrenciListeSorgula(', 'function ogrenciSekmesiAktifMi'),
   chunk('function zekiAktifDonemOgrencisi(o)', 'window.zekyGozlemOgrenciSec')
 ].join('\n');
 const listCode = chunk('  filteredList = ogrenciList.filter(o => {', '  if (filteredList.length === 0)');
@@ -31,14 +32,29 @@ const homeCode = chunk('    sinifOgrencileri = hepsi.filter(o => {', '  } catch 
 function student(id = 'synthetic-target', extra = {}) {
   return { id, ogrenciAdSoyad: id, sinif: M, durum: 'aktif', aktifDonem: PERIOD, aktifDonemDurum: 'aktif', ...extra };
 }
-function context({ rows = [student()], assignments = ['Mimoza Çiçekleri'], role = 'ogretmen', admin = false, documents = {} } = {}) {
+function context({ rows = [student()], assignments = [M], role = 'ogretmen', admin = false, documents = {} } = {}) {
   const calls = [], writes = [];
+  const snapshot = rows => ({
+    docs: rows.map(o => ({ id: o.id, data: () => ({ ...o }) }))
+  });
+  const fb = {
+    collection: (_, name) => name,
+    where: (...filter) => filter,
+    query: (name, filter) => ({ name, filter }),
+    async getDocs(name) { calls.push(name); return snapshot(rows); },
+    async getDocsFromServer({ name, filter }) {
+      const [field, op, value] = filter;
+      assert.equal(op, '==');
+      calls.push(`${name}/${field}=${value}`);
+      return snapshot(rows.filter(o => o[field] === value));
+    }
+  };
   const c = {
-    console: { log() {}, warn() {}, error(e) { throw e; } }, window: {},
-    ogretmenSinifEslesir: sinifEslesir, ogrenciSinifiCoz,
+    console: { log() {}, warn() {}, error(e) { throw e; } }, window: { PortalAPI: { fb } },
+    ogretmenSinifEslesir: sinifEslesir, ogrenciSinifiCoz, ogrenciListeBelgeleriGetir, EDUCATION_TEACHERS,
     isAdmin: admin, aktifKullaniciRol: role, aktifKullaniciSiniflari: assignments,
     TUM_SINIF_ROLLERI: ['mudur', 'kurucu_mudur', 'egitim_koordinator'],
-    ayarListesi: {}, ogrenciList: [], AKTIF_DONEM: PERIOD,
+    ayarListesi: {}, ogrenciList: [], AKTIF_DONEM: PERIOD, anaKayitDonemOzetiKullaniliyor: false,
     currentUser: { uid: 'synthetic-account' }, ogrenciDonemYuklemeSurumu: 0, ogrenciVeriYuklemeSurumu: 0,
     document: { getElementById() { return {}; } },
     ogrenciListeDisaAktarmaGuncelle() {}, ogrenciArayuzunuGuncelle() {}, ogrenciSekmesiAktifMi() { return false; },
@@ -104,16 +120,15 @@ test('class resolution honors authoritative values and only falls back for blank
 });
 
 for (const [label, extra, assignments] of [
-  ['full master / short assignment', {}, ['Mimoza Çiçekleri']],
-  ['short master / full assignment', { sinif: 'Mimoza Çiçekleri' }, [M]],
-  ['legacy class', { sinif: 'Papatyalar Sınıfı' }, [M]],
-  ['legacy field only', { sinif: '', sinifi: M }, [M]],
-  ['blank master / legacy field', { sinif: '  ', sinifi: M }, ['mimoza']],
-  ['multiple assigned classes', {}, ['Yasemin', 'Mimoza Çiçekleri']]
+  ['official class', {}, [M]],
+  ['short class stored on both sides', { sinif: 'Mimoza Çiçekleri' }, ['Mimoza Çiçekleri']],
+  ['legacy class stored on both sides', { sinif: 'Papatyalar Sınıfı' }, ['Papatyalar Sınıfı']],
+  ['multiple assigned classes', {}, ['Yasemin', M]]
 ]) test(`${label}: first load and reload retain the student in all four teacher views`, async () => {
   const x = context({ rows: [student('synthetic-target', extra), student('foreign', { sinif: 'Lavanta' })], assignments });
   for (let i = 0; i < 2; i++) { await x.c.loadOgrenciler(); expectViews(x.c, ['synthetic-target']); }
-  assert.deepEqual(x.calls, ['ogrenciler', 'ogrenciler']); // No finance/period-document reads for teachers.
+  const expectedQueries = assignments.map(s => `ogrenciler/sinif=${s}`);
+  assert.deepEqual(x.calls, [...expectedQueries, ...expectedQueries]);
   assert.equal(x.writes.length, 0);
 });
 
@@ -122,6 +137,7 @@ for (const [label, extra, assignments] of [
   ['blank class', { sinif: '', sinifi: '' }, [M]], ['unrelated class', { sinif: 'Yasemin' }, [M]],
   ['custom suffix', { sinif: 'Mimoza B' }, [M]],
   ['stale secondary field', { sinif: 'Lavanta', sinifi: M }, [M]],
+  ['secondary field without a confirmed master class', { sinif: '', sinifi: M }, [M]],
   ['missing period', { aktifDonem: '' }, [M]], ['old period', { aktifDonem: '2025-2026' }, [M]],
   ['archived period', { aktifDonemDurum: 'arsiv' }, [M]],
   ['archived fallback', { aktifDonemDurum: '', durum: 'arsiv' }, [M]],
@@ -130,6 +146,21 @@ for (const [label, extra, assignments] of [
   const x = context({ rows: [student('synthetic-target', extra)], assignments });
   await x.c.loadOgrenciler(); expectViews(x.c, []);
 });
+
+for (const role of EDUCATION_TEACHERS) {
+  test(`${role}: roster fetches only explicitly assigned classes and skips fetching with no assignments`, async () => {
+    const rows = [student(), student('other', { sinif: 'Lavanta' })];
+    const assigned = context({ role, rows, assignments: [M, M] });
+    await assigned.c.loadOgrenciler();
+    assert.deepEqual(ids(assigned.c.ogrenciList), ['synthetic-target']);
+    assert.deepEqual(assigned.calls, [`ogrenciler/sinif=${M}`]);
+
+    const unassigned = context({ role, rows, assignments: [] });
+    await unassigned.c.loadOgrenciler();
+    assert.deepEqual(ids(unassigned.c.ogrenciList), []);
+    assert.deepEqual(unassigned.calls, []);
+  });
+}
 
 test('all downstream teacher views recheck scope if an unfiltered list or changed setting is supplied', async () => {
   for (const assignments of [[], [M]]) {

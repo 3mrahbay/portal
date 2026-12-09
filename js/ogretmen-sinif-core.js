@@ -43,3 +43,15 @@ export function sinifEslesir(a, b) {
 export function ogrenciSinifiCoz(ogrenci, ayar) {
   return metin(ayar?.kayit?.sinif) || metin(ogrenci?.sinif) || metin(ogrenci?.sinifi);
 }
+
+/** null: genel liste yetkisi olan oturum. Boş atama: öğrenci sorgusu yapılmaz. */
+export async function ogrenciListeBelgeleriGetir(fb, db, kaynak, siniflar) {
+  const ref = fb.collection(db, kaynak);
+  if (siniflar === null) return (await fb.getDocs(ref)).docs;
+
+  const atamalar = [...new Set((siniflar || []).filter(s => typeof s === 'string' && s.trim()))];
+  const sonuclar = await Promise.all(atamalar.map(sinif =>
+    fb.getDocsFromServer(fb.query(ref, fb.where('sinif', '==', sinif)))
+  ));
+  return sonuclar.flatMap(snap => snap.docs);
+}

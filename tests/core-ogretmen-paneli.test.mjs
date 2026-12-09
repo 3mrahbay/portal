@@ -21,7 +21,7 @@ test('öğretmen sınıfları personel kaydından alınır ve adlar güvenli eş
   const kaynak = s.slice(kaynakBas, kaynakSon);
   assert.match(kaynak, /personelKaydi\?\.siniflar/);
   assert.match(kaynak, /personelKaydi\?\.sinifAtamalari/);
-  assert.match(kaynak, /if \(belgeSiniflari\.length\) return \[\.\.\.new Set\(belgeSiniflari\)\]/);
+  assert.match(kaynak, /personelKaydi\?\.sinifAtamalari \?\? personelKaydi\?\.siniflar/);
   assert.match(s, /personelSiniflariGetir\(email, personel\)/);
 
   const filtreBas = s.indexOf('function ogrenciErisilebilirMi');
@@ -164,7 +164,7 @@ test('ana sayfa veri beklerken kullanılabilir kalır ve ağır kartları yalnı
   const yukleme = s.slice(yuklemeBas, yuklemeSon);
   assert.doesNotMatch(yukleme, /renderAdminHome\(\)/);
   assert.match(yukleme, /finally\s*\{[\s\S]*adminHomeVeriYuklemesiTamamlandi\(\)/);
-  assert.match(yukleme, /aktifKullaniciRol === "ogretmen"[\s\S]*ogrenciListeyiRoleGoreFiltrele\(ogrenciList\)/);
+  assert.match(yukleme, /sinifKisitiVarMi\(\)[\s\S]*ogrenciListeyiRoleGoreFiltrele\(ogrenciList\)/);
   assert.ok(yukleme.indexOf('ogrenciListeyiRoleGoreFiltrele(ogrenciList)') < yukleme.indexOf('await loadAyarlar()'));
   assert.ok(yukleme.indexOf('ogrenciListeyiRoleGoreFiltrele') < yukleme.indexOf('adminHomeVeriYuklemesiTamamlandi()'));
 });
