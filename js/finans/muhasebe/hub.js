@@ -7,8 +7,8 @@
 // ═══════════════════════════════════════════════════════════════
 import {esc} from '../core.js';
 import {rgDugme,rgKur} from '../gizlilik.js?v=1';
-import {odemeYetkili} from '../odemeler/cekirdek.js?v=2';
-import {yetkili as faturaYetkili} from '../invoices/sayfa.js?v=258';
+import {odemeYetkili} from '../odemeler/cekirdek.js?v=3';
+import {yetkili as faturaYetkili} from '../invoices/sayfa.js?v=259';
 
 export const SEKMELER = [
   {kod: 'ozet', ad: 'Özet', ikon: 'layout-dashboard', renk: 'indigo'},
@@ -24,7 +24,7 @@ const ALT_KISA = {bildirim: 'bekleyen', fis: 'giderTalep', kk: 'talepler'};
 function css() {
   if (document.getElementById('muhasebeCss')) return;
   const l = document.createElement('link'); l.id = 'muhasebeCss'; l.rel = 'stylesheet';
-  l.href = new URL('./muhasebe.css?v=2', import.meta.url).href; document.head.append(l);
+  l.href = new URL('./muhasebe.css?v=3', import.meta.url).href; document.head.append(l);
 }
 const lucide = el => { try { window.lucideYenile ? window.lucideYenile(el) : window.lucide?.createIcons?.(); } catch (_) {} };
 
@@ -72,9 +72,9 @@ export async function muhasebeHub(root, ctx) {
       if (!yuklu.has(kod) || (kod !== 'ozet' && alt)) {
         yuklu.add(kod);
         try {
-          if (kod === 'ozet') { const m = await import('./ozet.js?v=2'); await m.muhasebeOzetSayfasi(panel, {...pctx, rozetler: r => hub.rozetler(r)}); }
-          else if (kod === 'odemeler') { const m = await import('../odemeler/sayfa.js?v=5'); await m.odemelerSayfasi(panel, pctx); }
-          else if (kod === 'faturalar') { const m = await import('../invoices/sayfa.js?v=258'); await m.faturalarSayfasi(panel, pctx); }
+          if (kod === 'ozet') { const m = await import('./ozet.js?v=3'); await m.muhasebeOzetSayfasi(panel, {...pctx, rozetler: r => hub.rozetler(r)}); }
+          else if (kod === 'odemeler') { const m = await import('../odemeler/sayfa.js?v=6'); await m.odemelerSayfasi(panel, pctx); }
+          else if (kod === 'faturalar') { const m = await import('../invoices/sayfa.js?v=259'); await m.faturalarSayfasi(panel, pctx); }
         } catch (e) { yuklu.delete(kod); panel.textContent = 'Bölüm yüklenemedi: ' + e.message; }
       } else if (kod === 'ozet') panel._yenile?.();
     },

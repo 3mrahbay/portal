@@ -4,7 +4,7 @@
 // bildirimleri), fatura kayıtları (Faturalar ile aynı satırlar), fiş ve
 // kredi kartı talepleri. Burada hiçbir şey yazılmaz.
 // ═══════════════════════════════════════════════════════════════
-import {kurus,bugun,planTuru,PLAN_TURLERI} from '../core.js';
+import {kurus,bugun,planTuru,PLAN_TURLERI,ucretsizBilgisi,UCRETSIZ_TURLERI} from '../core.js';
 
 const AY = /^\d{4}-(0[1-9]|1[0-2])$/;
 const KISA = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
@@ -100,8 +100,9 @@ export function muhasebeOzeti(data, {faturaKayitlari = [], fisTalepleri = [], kk
 
   // Ödeme planı dağılımı
   const planSay = {};
-  for (const o of ogrenciler) { const t = planTuru(o.veri?.aidatAyarlari || {}); planSay[t] = (planSay[t] || 0) + 1; }
-  const planDagilim = Object.entries(PLAN_TURLERI).map(([k, ad]) => ({kod: k, ad, sayi: planSay[k] || 0})).filter(x => x.sayi);
+  // Tam ücretsiz / tam mahsup öğrenci kendi diliminde (planı ne olursa olsun)
+  for (const o of ogrenciler) { const a = o.veri?.aidatAyarlari || {}, ub = ucretsizBilgisi(a), t = ub.kapsam === 'tam' ? ub.tur : planTuru(a); planSay[t] = (planSay[t] || 0) + 1; }
+  const planDagilim = Object.entries({...PLAN_TURLERI, ...UCRETSIZ_TURLERI}).map(([k, ad]) => ({kod: k, ad, sayi: planSay[k] || 0})).filter(x => x.sayi);
 
   // Sınıflara göre tahsilat oranı (vadesi gelmiş kalemler)
   const sinif = new Map();
@@ -132,7 +133,9 @@ export function muhasebeOzeti(data, {faturaKayitlari = [], fisTalepleri = [], kk
       donemGelir, donemGider, donemNet: (TL(donemGelir) - TL(donemGider)) / 100,
       plan, tahsil, oran: plan ? Math.round(tahsil / plan * 100) : 0, gecikmis, gecikenCocuk,
       faturaBekleyen: faturaSay('bekliyor'), faturaGecikmis: faturaSay('gecikti'), faturaKesildi: faturaSay('kesildi'),
-      ogrenci: ogrenciler.length
+      ogrenci: ogrenciler.length,
+      ucretsizCocuk: ogrenciler.filter(o => ucretsizBilgisi(o.veri?.aidatAyarlari || {}).tur).length,
+      vazgecilen: ogrenciler.reduce((t, o) => t + kurus(o.plan?.vazgecilen), 0) / 100
     },
     kuyruk, kontroller, aylik, tahsilatAylari, giderDagilim, yaslandirma: yas, planDagilim, sinifOran,
     sonTahsilatlar, sonFaturalar, yaklasanFaturalar, yaklasanVadeler, sonGiderler

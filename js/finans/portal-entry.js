@@ -8,11 +8,11 @@ export async function portalVeli(root){css();const p=window.PortalAPI,s=p.state;
 export async function portalMuhasebeAnaSayfa(root){css();const p=window.PortalAPI,s=p.state;if(s.rol!=='muhasebe'){root.textContent='Bu ekran muhasebe hesabına özeldir.';return;}await muhasebeAnaSayfa(root,{fb:p.fb,db:p.db,email:s.currentUser?.email||'',uid:s.currentUser?.uid||p.auth?.currentUser?.uid||'',rol:s.rol,isAdmin:s.isAdmin,donem:s.aktifDonem,git:h=>window.muhasebeAc?.(h),islem(k){const paths={mesaj:'mesajlasma',ozluk:'profilim',devam:'profilim',personel:'ozluk',gider:'muhasebe'};if(k==='fis')window.giderTalepAc();else if(paths[k])window.modulSec(paths[k]);}});}
 // Sol menü › Faturalar ve öğrencinin aidat kutucuğundaki "Faturasını kes"
 const faturaCtx=()=>{const p=window.PortalAPI,s=p.state;return {fb:p.fb,db:p.db,email:s.currentUser?.email||'',uid:s.currentUser?.uid||p.auth?.currentUser?.uid||'',rol:s.rol,isAdmin:s.isAdmin,donem:s.aktifDonem};};
-export async function portalFaturalar(root){css();const m=await import('./invoices/sayfa.js?v=258');await m.faturalarSayfasi(root,faturaCtx());}
-export async function portalFaturaKes(opts){css();const m=await import('./invoices/sayfa.js?v=258');await m.faturaKes(faturaCtx(),opts);}
-export async function portalAidatFaturaDurumlari(ogrenciId){const m=await import('./invoices/sayfa.js?v=258');return m.aidatFaturaDurumlari(faturaCtx(),ogrenciId);}
+export async function portalFaturalar(root){css();const m=await import('./invoices/sayfa.js?v=259');await m.faturalarSayfasi(root,faturaCtx());}
+export async function portalFaturaKes(opts){css();const m=await import('./invoices/sayfa.js?v=259');await m.faturaKes(faturaCtx(),opts);}
+export async function portalAidatFaturaDurumlari(ogrenciId){const m=await import('./invoices/sayfa.js?v=259');return m.aidatFaturaDurumlari(faturaCtx(),ogrenciId);}
 // Sol menü › Ödemeler: çocuk × kalem ödeme takibi, hatırlatma ve fatura akışı (7 Ara 2026)
-export async function portalOdemeler(root){css();const m=await import('./odemeler/sayfa.js?v=5');await m.odemelerSayfasi(root,faturaCtx());}
+export async function portalOdemeler(root){css();const m=await import('./odemeler/sayfa.js?v=6');await m.odemelerSayfasi(root,faturaCtx());}
 // Sol menü › Muhasebe: tek çatı (Özet · Ödemeler · Faturalar · Gelir & Gider · Talepler · Raporlar) (9 Ara 2026)
-export async function portalAnaGrafik(el,kayitlar){const ctx=faturaCtx();const [m,inv,od]=await Promise.all([import('./muhasebe/ana-grafik.js?v=3'),import('./invoices/sayfa.js?v=258'),import('./odemeler/sayfa.js?v=5')]);return m.anaGelirGider(el,{kayitlar,ctx,faturaOku:inv.yetkili(ctx)?data=>od.faturaKayitlariOku(ctx,data):null});}
-export async function portalMuhasebe(root){css();const m=await import('./muhasebe/hub.js?v=2');return m.muhasebeHub(root,faturaCtx());}
+export async function portalAnaGrafik(el,kayitlar){const ctx=faturaCtx();const [m,inv,od]=await Promise.all([import('./muhasebe/ana-grafik.js?v=4'),import('./invoices/sayfa.js?v=259'),import('./odemeler/sayfa.js?v=6')]);return m.anaGelirGider(el,{kayitlar,ctx,faturaOku:inv.yetkili(ctx)?data=>od.faturaKayitlariOku(ctx,data):null});}
+export async function portalMuhasebe(root){css();const m=await import('./muhasebe/hub.js?v=3');return m.muhasebeHub(root,faturaCtx());}

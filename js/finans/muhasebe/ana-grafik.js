@@ -6,7 +6,7 @@
 // ═══════════════════════════════════════════════════════════════
 import {esc,para,kurus} from '../core.js';
 import {ogrenciKaydi,planSatirlari} from '../data.js?v=256';
-import {muhasebeOzeti,GIDER_GRUPLARI} from './hesap.js?v=1';
+import {muhasebeOzeti,GIDER_GRUPLARI} from './hesap.js?v=2';
 
 const RENK = {gelir: '#12a36b', gider: '#e0614f', net: '#3b3fb6', bekleyen: '#f0a020', gecikmis: '#d62f3a', fatura: '#7c5cdb'};
 const GIDER_RENK = {personel: '#3b3fb6', sabit: '#7c5cdb', isletme: '#f0a020', diger: '#9aa3b8'};
