@@ -9,7 +9,7 @@
 // Ücretsiz/mahsup kalemler borç, tahsilat ve beklenen toplamlarına girmez (core.odemePlani).
 // Portal ve ZEKY bu dosyayı birebir paylaşır.
 // ═══════════════════════════════════════════════════════════════
-import {esc, para, kurus, KALEM, UCRETSIZ_TURLERI, ucretsizBilgisi, odemePlani, servisKalemi, tlCoz, tlGirdi} from '../core.js';
+import {esc, para, kurus, KALEM, UCRETSIZ_TURLERI, ucretsizBilgisi, odemePlani, servisKalemi, tlCoz, tlGirdi} from '../core.js?v=290';
 import {gecerliDonem} from '../payment-actions.js';
 
 const NOT_MAX = 200;

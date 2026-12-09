@@ -1,5 +1,5 @@
 import {dashboard} from './dashboard.js';
-import {esc,bugun,sirala} from './core.js';
+import {esc,bugun,sirala} from './core.js?v=290';
 import {rgDugme,rgKur} from './gizlilik.js?v=1';
 
 export const MUHASEBE_HIZLI=[
@@ -32,7 +32,7 @@ export async function muhasebeAnaSayfa(root,ctx){
 // Ana sayfa grafik slaytları (Özet ile aynı modül). Yetki varsa Faturalar slaytı da gelir.
 async function anaGrafikYukle(el,data,ctx){
  if(!el)return;
- try{const [g,inv,od]=await Promise.all([import('./muhasebe/ana-grafik.js?v=4'),import('./invoices/sayfa.js?v=260'),import('./odemeler/sayfa.js?v=7')]);
+ try{const [g,inv,od]=await Promise.all([import('./muhasebe/ana-grafik.js?v=5'),import('./invoices/sayfa.js?v=261'),import('./odemeler/sayfa.js?v=8')]);
   await g.anaGrafikCiz(el,{data,faturaOku:inv.yetkili(ctx)?d=>od.faturaKayitlariOku(ctx,d):null,git:ctx.git||(h=>window.muhasebeAc?.(h))});}
  catch(e){el.textContent='Grafikler yüklenemedi: '+e.message;}
 }

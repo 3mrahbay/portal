@@ -1,4 +1,4 @@
-import {kurus,gecerliTarih} from '../core.js';
+import {kurus,gecerliTarih} from '../core.js?v=290';
 const copy = x => structuredClone(x);
 export const sourceKey = m => JSON.stringify([m.donem,m.ogrenciId,m.kalemId,m.hareketId]);
 const amountOK = n => typeof n==='number' && Number.isFinite(n) && n>0 && Number.isSafeInteger(Math.round(n*100)) && Math.abs(n*100-Math.round(n*100))<0.00001;

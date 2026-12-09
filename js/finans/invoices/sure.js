@@ -6,7 +6,7 @@
 // Günler Europe/Istanbul takvimine göre sayılır. Kesim adımı (API) bu
 // kontrolü SUNUCU saatiyle yeniden yapmalıdır; tarayıcı saati esas değildir.
 // ═══════════════════════════════════════════════════════════════
-import {bugun} from '../core.js';
+import {bugun} from '../core.js?v=290';
 
 export const YASAL_GUN = 7;
 const TARIH = /^\d{4}-\d{2}-\d{2}$/;

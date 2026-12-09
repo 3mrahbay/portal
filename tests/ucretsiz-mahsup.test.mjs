@@ -99,7 +99,7 @@ test('Portal bağlantısı: ilk kayıt, aidat ayarları, Ödemeler penceresi, an
   assert.match(h, /id="ucretsizCard"/); assert.equal((h.match(/<input type="checkbox" data-diger-ucretsiz="/g) || []).length, 5);
   assert.match(h, /\.\.\.ucrAlanlar,/); assert.match(h, /toplamBeklenen: Math\.round\(yillikToplam - ucrDusus - ucrDigerDusus\)/);
   assert.match(h, /ucretsizAyarYukle\(a\)/); assert.match(h, /plan\.ucretsiz\?\.kapsam === "tam"\) \{ ucretsizSayisi\+\+; return; \}/);
-  assert.match(h, /import \{ucretsizAlanlari as ortakUcretsizAlanlari\} from "\.\/js\/finans\/odemeler\/ucretsiz\.js\?v=2"/);
+  assert.match(h, /import \{ucretsizAlanlari as ortakUcretsizAlanlari\} from "\.\/js\/finans\/odemeler\/ucretsiz\.js\?v=3"/);
   const s = readFileSync(new URL('../js/finans/odemeler/sayfa.js', import.meta.url), 'utf8');
   assert.match(s, /data-ucretsiz>/); assert.match(s, /ucretsizPenceresi\(kok, ctx, \{o, veri: veri\?\.veri, kalemId: h\.kalemId, yenile\}\)/);
   assert.match(s, /data-suz="ucretsiz"/);

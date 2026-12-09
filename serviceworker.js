@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v288-kismi-pesin";
+const CACHE_VERSION = "v290-kismi-aidat";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -109,7 +109,7 @@ const PRECACHE = [
   "./js/personel-devam-callable.js",
   "./js/personel-izin-core.js?v=2",
   "./js/okul-qr-core.js?v=1",
-  "./js/finans/core.js",
+  "./js/finans/core.js?v=290",
   "./js/finans/receipts.js",
   "./js/finans/reconciliation.js",
   "./js/finans/account.js",
@@ -216,8 +216,11 @@ self.addEventListener("fetch", (event) => {
     url.pathname.endsWith(".css") || url.pathname.endsWith(".mjs");
 
   if (isNavigation) {
+    // cache:'no-cache' → tarayıcının HTTP önbelleği (GitHub Pages 10 dk) atlanır, sunucuya sorulur
+    // (değişmediyse 304, ucuz). Böylece yeni sürüm yayınlanınca eski ve yeni dosyalar karışmaz.
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: "no-cache" })
+        .catch(() => fetch(req))
         .then((res) => {
           if (res && res.ok && url.origin === self.location.origin) {
             const copy = res.clone();

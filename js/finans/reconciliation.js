@@ -1,4 +1,4 @@
-import {kurus,gecerliTarih,odemePlani,esc,para,sirala} from './core.js';
+import {kurus,gecerliTarih,odemePlani,esc,para,sirala} from './core.js?v=290';
 export function csvOku(text){
  if(text.length>2*1024*1024)throw Error('CSV en fazla 2 MB olmalı.');
  text=text.replace(/^\uFEFF/,'');const head=text.split(/\r?\n/,1)[0],delimiter=(head.match(/;/g)||[]).length>(head.match(/,/g)||[]).length?';':',';

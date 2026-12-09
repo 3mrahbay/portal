@@ -1,3 +1,6 @@
+// Not: bu dosyayı içe aktaran her yer aynı sürümü kullanır (core.js?v=NNN). İçerik değişince
+// js/finans ve index.html içindeki tüm "core.js?v=" adreslerini birlikte artırın; yoksa tarayıcı
+// önbelleğindeki eski core.js yeni modüllerle karışabilir.
 // Portal and ZEKY share this exact module. Money is calculated in integer kuruş.
 export const AY = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 export const KALEM = {egitimMateryali:'Kırtasiye',okulKiyafeti:'Okul kıyafeti',ormanKiyafeti:'Orman kıyafeti',servis1:'Servis · I. dönem',servis2:'Servis · II. dönem',yemek:'Yemek',kirtasiye:'Kırtasiye',kiyafet:'Kıyafet'};
@@ -118,7 +121,9 @@ export function kismiPlani(a={},ps=pesinBilgisi(a)){
   const aylar=Object.fromEntries(kodlar.map((k,i)=>{
     const t={anlasilan:ayK/100}, kapali=i<c;
     if(sekli==='aylik') return [k,{...t,beklenen:kapali||!acik?0:(i===n-1?kalan-pay*(acik-1):pay)/100,kapsar:kapali?'pesin':''}];
-    if(k===ay) return [k,{...t,beklenen:kalan/100,kalanOdeme:true,kapsar:''}];
+    // Kalan ödeme ayı peşinin kapattığı aylardan biri olabilir (ör. Ocak): o ayın kendi ücreti
+    // peşinden ödenmiş sayılır, bu ayda ödenen kalan diğer ayları kapatır.
+    if(k===ay) return [k,{...t,beklenen:kalan/100,kalanOdeme:true,kapsar:kapali?'pesin':''}];
     return [k,{...t,beklenen:0,kapsar:kapali?'pesin':'kalan'}];
   }));
   return {sekli,ay,kalan:kalan/100,pesin:pesin/100,net:net/100,aylik:ayK/100,pesinAySayisi:c,aylar};
@@ -145,11 +150,16 @@ export function odemePlani(veri,now=new Date()){
     const [y,m]=a.baslangicAyi.split('-').map(Number);
     // Kısmi peşin: aylar peşinle sırayla kapanır, kalan belirlenen ayda ya da aylara (kismiPlani)
     const kp=ps.tur==='kismi'?kismiPlani(a,ps):null;
+    // Peşine dahil aylar, peşine yapılan ödemeden sırayla pay alır (yalnız gösterim; toplamlara
+    // peşin satırı girer). Ör. 200.000 ödendiyse Eylül–Şubat her biri 33.333 "peşinden ödendi".
+    let pesinHavuz=kurus(od.__pesin?.odenenTutar);
     for(let i=0;i<n;i++){
       const d=new Date(Date.UTC(y,m-1+i,1)), mm=d.getUTCMonth()+1, code=d.toISOString().slice(0,7), r=od[code]||{};
       if(kp){
         const k=kp.aylar[code], x=satir(code,`${AY[mm-1]} ${d.getUTCFullYear()}`,k.beklenen,r,vade(code,r,a),now);
-        rows.push({...x,anlasilan:k.anlasilan,...(k.kapsar?{kapsar:k.kapsar}:{}),...(k.kalanOdeme?{kalanOdeme:true}:{}),durum:k.kapsar&&kurus(x.beklenen)===0&&kurus(x.odenen)===0?(k.kapsar==='pesin'?'pesinKapsar':'kalanKapsar'):x.durum});
+        let pay;
+        if(k.kapsar==='pesin'){const ak=kurus(k.anlasilan);pay=Math.min(ak,Math.max(0,pesinHavuz));pesinHavuz-=ak;}
+        rows.push({...x,anlasilan:k.anlasilan,...(k.kapsar?{kapsar:k.kapsar}:{}),...(pay!==undefined?{pesindenOdenen:pay/100}:{}),...(k.kalanOdeme?{kalanOdeme:true}:{}),durum:k.kapsar&&kurus(x.beklenen)===0&&kurus(x.odenen)===0?(k.kapsar==='pesin'?'pesinKapsar':'kalanKapsar'):x.durum});
         continue;
       }
       const expected=r.beklenenTutar ?? ((mm>=9||mm<=1)?(a.iDonemAylik??a.aylikAidat):(a.iiDonemAylik??a.aylikAidat));

@@ -7,21 +7,21 @@
 // Bu sayfa ödeme tutarı yazmaz; ödemeler öğrenci hesabından ve veli
 // bildirimi onayından girilir, burada aynı kayıttan anında hesaplanır.
 // ═══════════════════════════════════════════════════════════════
-import {esc,para,bugun,kurus,tlCoz,tlGirdi} from '../core.js';
-import {okulVerisi,sinirliMap} from '../data.js?v=256';
-import {theme} from '../invoices/ui.js?v=258';
-import {readDrafts,draftRows} from '../invoices/drafts.js?v=256';
-import {zenginlestir} from '../invoices/workspace.js?v=258';
-import {faturaDurumu,DURUMLAR,yetkili as faturaYetkili,faturaKes} from '../invoices/sayfa.js?v=260';
+import {esc,para,bugun,kurus,tlCoz,tlGirdi} from '../core.js?v=290';
+import {okulVerisi,sinirliMap} from '../data.js?v=257';
+import {theme} from '../invoices/ui.js?v=259';
+import {readDrafts,draftRows} from '../invoices/drafts.js?v=257';
+import {zenginlestir} from '../invoices/workspace.js?v=259';
+import {faturaDurumu,DURUMLAR,yetkili as faturaYetkili,faturaKes} from '../invoices/sayfa.js?v=261';
 import {hesapAc,hatirlatmaAc} from '../payment-workspace.js';
 import {hesapOku,hatirlatmaTaslagi,hatirlatmaGonder,planSatiriImzasi} from '../payment-actions.js';
-import {TAHSILAT_YONTEMLERI,muhasebeTahsilatiKaydet,muhasebeTahsilatiGeriAl} from './tahsilat.js?v=1';
-import {ucretsizPenceresi} from './ucretsiz.js?v=2';
-import {kismiPenceresi, kismiNeden, ayAdi} from './kismi.js?v=1';
+import {TAHSILAT_YONTEMLERI,muhasebeTahsilatiKaydet,muhasebeTahsilatiGeriAl} from './tahsilat.js?v=2';
+import {ucretsizPenceresi} from './ucretsiz.js?v=3';
+import {kismiPenceresi, kismiNeden, ayAdi} from './kismi.js?v=2';
 import {
   odemeYetkili,odemeMatrisi,ODEME_DURUMLARI,FATURA_GRUP_ADI,SUZGECLER,PLAN_SUZGECLERI,suzgecUygun,aySatirlari,faturaIsKuyrugu,
   sonHatirlatmaHaritasi,hatirlatmaAdaylari,kalemUzunAdi,VARSAYILAN_HATIRLATMA_ARALIGI
-} from './cekirdek.js?v=4';
+} from './cekirdek.js?v=5';
 
 function css() {
   if (!document.getElementById('faturaSayfaCss')) { const l = document.createElement('link'); l.id = 'faturaSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('../invoices/sayfa.css?v=258', import.meta.url).href; document.head.append(l); }
@@ -101,7 +101,7 @@ function hucreHtml(o, k, h) {
   if (h.durum === 'yok') return `<td><span class="od-hucre" data-durum="yok" title="${esc(h.neden)}" aria-label="${esc(h.neden)}"><span>Yok</span></span></td>`;
   if (h.durum === 'pesinKapsar' || h.durum === 'kalanKapsar') {
     const neden = h.neden || kismiNeden(h, o.kismiPesin), hedef = h.durum === 'kalanKapsar' && o.kismiPesin?.ay ? o.kismiPesin.ay : '__pesin';
-    return `<td><button type="button" class="od-hucre" data-durum="${h.durum}" data-ogr="${esc(o.id)}" data-kalem="${esc(hedef)}" title="${esc(o.ad + ' · ' + neden)}" aria-label="${esc(o.ad + ' · ' + k.etiket + ' · ' + neden)}"><span>${h.durum === 'kalanKapsar' ? 'Kalan' : 'Peşin'}</span></button></td>`;
+    return `<td><button type="button" class="od-hucre" data-durum="${h.durum}" data-ogr="${esc(o.id)}" data-kalem="${esc(hedef)}" title="${esc(o.ad + ' · ' + neden)}" aria-label="${esc(o.ad + ' · ' + k.etiket + ' · ' + neden)}"><span>${h.durum === 'kalanKapsar' ? 'Kalan' : h.pesindenOdenen > 0 && h.pesindenOdenen >= h.anlasilan - 0.01 ? '✓ Peşin' : 'Peşin'}</span></button></td>`;
   }
   const t = ODEME_DURUMLARI[h.durum], baslik = hucreBasligi(o, k, h);
   const alt = h.durum === 'kismi' || (h.durum === 'gecikti' && kurus(h.odenen) > 0) ? `<small>−${esc(kisaPara(h.kalan))}</small>` : h.durum === 'fazla' ? `<small>+${esc(kisaPara(h.fazla))}</small>` : '';

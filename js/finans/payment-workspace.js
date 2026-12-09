@@ -1,4 +1,4 @@
-import {esc,para,bugun,bildirimKalemi,odemePlani,sirala,gecerliTarih,kurus} from './core.js';
+import {esc,para,bugun,bildirimKalemi,odemePlani,sirala,gecerliTarih,kurus} from './core.js?v=290';
 import {dekontIndir} from './receipts.js';
 import {odemePlaniAc} from './payment-plan.js';
 import {bekleyen,hesapOku,bildirimImzasi,planSatiriImzasi,bildirimiIsle,hatirlatmaTaslagi,hatirlatmaGonder} from './payment-actions.js';
