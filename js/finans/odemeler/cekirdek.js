@@ -147,7 +147,7 @@ export function odemeMatrisi(data, {faturaKayitlari = [], sonHatirlatmalar = {},
     const ub = ucretsizBilgisi(ayar);
     return {
       kismiPesin: o.plan?.kismi || null,
-      ucretsiz: ub.tur, ucretsizKapsam: ub.kapsam, mahsupAylik: ub.aylikMahsup, ucretsizNot: ub.not, digerUcretsiz: ub.diger, vazgecilen: o.plan?.vazgecilen || 0,
+      ucretsiz: ub.tur, mebOncelikli: ub.meb, ucretsizKapsam: ub.kapsam, mahsupAylik: ub.aylikMahsup, ucretsizNot: ub.not, digerUcretsiz: ub.diger, vazgecilen: o.plan?.vazgecilen || 0,
       id: o.id, ad: o.ad, sinif: o.sinif || '', veli: o.veli || '', hucreler,
       plan, planAdi: PLAN_TURLERI[plan], pesinOrani: pesinBilgisi(ayar).oran,
       beklenen: beklenen / 100, odenen: odenen / 100, kalan: kalan / 100, acik: acik / 100, geciken: geciken / 100, fazla: fazla / 100,

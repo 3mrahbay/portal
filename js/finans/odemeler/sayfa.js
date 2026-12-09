@@ -7,7 +7,7 @@
 // Bu sayfa ödeme tutarı yazmaz; ödemeler öğrenci hesabından ve veli
 // bildirimi onayından girilir, burada aynı kayıttan anında hesaplanır.
 // ═══════════════════════════════════════════════════════════════
-import {esc,para,bugun,kurus} from '../core.js';
+import {esc,para,bugun,kurus,tlCoz,tlGirdi} from '../core.js';
 import {okulVerisi,sinirliMap} from '../data.js?v=256';
 import {theme} from '../invoices/ui.js?v=258';
 import {readDrafts,draftRows} from '../invoices/drafts.js?v=256';
@@ -16,8 +16,8 @@ import {faturaDurumu,DURUMLAR,yetkili as faturaYetkili,faturaKes} from '../invoi
 import {hesapAc,hatirlatmaAc} from '../payment-workspace.js';
 import {hesapOku,hatirlatmaTaslagi,hatirlatmaGonder,planSatiriImzasi} from '../payment-actions.js';
 import {TAHSILAT_YONTEMLERI,muhasebeTahsilatiKaydet,muhasebeTahsilatiGeriAl} from './tahsilat.js?v=1';
-import {ucretsizPenceresi} from './ucretsiz.js?v=1';
-import {kismiPenceresi, kismiNeden} from './kismi.js?v=1';
+import {ucretsizPenceresi} from './ucretsiz.js?v=2';
+import {kismiPenceresi, kismiNeden, ayAdi} from './kismi.js?v=1';
 import {
   odemeYetkili,odemeMatrisi,ODEME_DURUMLARI,FATURA_GRUP_ADI,SUZGECLER,PLAN_SUZGECLERI,suzgecUygun,aySatirlari,faturaIsKuyrugu,
   sonHatirlatmaHaritasi,hatirlatmaAdaylari,kalemUzunAdi,VARSAYILAN_HATIRLATMA_ARALIGI
@@ -25,7 +25,7 @@ import {
 
 function css() {
   if (!document.getElementById('faturaSayfaCss')) { const l = document.createElement('link'); l.id = 'faturaSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('../invoices/sayfa.css?v=258', import.meta.url).href; document.head.append(l); }
-  if (!document.getElementById('odemelerSayfaCss')) { const l = document.createElement('link'); l.id = 'odemelerSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('./sayfa.css?v=5', import.meta.url).href; document.head.append(l); }
+  if (!document.getElementById('odemelerSayfaCss')) { const l = document.createElement('link'); l.id = 'odemelerSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('./sayfa.css?v=6', import.meta.url).href; document.head.append(l); }
 }
 const trTarih = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? new Date(s.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('tr-TR', {day: 'numeric', month: 'short', timeZone: 'UTC'}) : '';
 const kisaPara = v => { const n = Number(v) || 0; return n >= 1e6 ? (n / 1e6).toLocaleString('tr-TR', {maximumFractionDigits: 2}) + ' mn ₺' : n >= 1000 ? (n / 1000).toLocaleString('tr-TR', {maximumFractionDigits: 1}) + ' bin ₺' : para(n); };
@@ -81,10 +81,19 @@ function kismiRozet(o) {
   const ay = k.ay ? ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][Number(k.ay.slice(5)) - 1] + ' ' + k.ay.slice(2, 4) : '';
   return `<span class="od-plan" data-plan="kismi_kalan" title="${esc(`Peşin ${para(k.pesin)} ilk ${k.pesinAySayisi} ayı kapatır · kalan ${para(k.kalan)} ${k.sekli === 'tek' ? ay + ' tek seferde' : 'kalan aylara aylık'}`)}">kalan ${esc(kisaPara(k.kalan))}${k.sekli === 'tek' ? ' · ' + esc(ay) : ' · aylık'}</span>`;
 }
+// Peşin hücresinin penceresindeki açıklama (kısmi peşin)
+function kismiPesinMetni(o) {
+  const k = o.kismiPesin, oran = `%${esc(String(o.pesinOrani))}`;
+  if (!k) return `Yıllık aidatın bir kısmı peşin ödeniyor; indirim (${oran}) tüm yıllık tutara uygulanır.`;
+  const kalan = !(k.kalan > 0) ? 'Kalan yok; peşin bütün ayları kapatır.'
+    : k.sekli === 'tek' ? `Kalan <b>${esc(para(k.kalan))}</b>, <b>${esc(ayAdi(k.ay))}</b> ayında tek seferde ödenir.`
+    : `Kalan <b>${esc(para(k.kalan))}</b>, peşinin kapatmadığı ${Object.values(k.aylar || {}).filter(x => x.beklenen > 0).length} aya aylık ücretle bölünür.`;
+  return `Kısmi peşin (${oran} indirim tüm yıllık tutara). Peşin <b>${esc(para(k.pesin))}</b>, ilk ayından başlayarak aylık ${esc(para(k.aylik))} ile <b>${k.pesinAySayisi} ayı</b> kapatır. ${kalan} Diğer ödemeler bu hesaba karışmaz. Değiştirmek için aşağıdaki “Kalan ödeme ayarı…”.`;
+}
 // Çocuk satırındaki ücretsiz / mahsup rozeti
 function ucretsizRozet(o) {
   if (!o.ucretsiz) return o.digerUcretsiz?.length ? `<span class="od-plan" data-plan="ucretsiz" title="Diğer ödemelerde ücretsiz istisna">🎁 ${o.digerUcretsiz.length} kalem ücretsiz</span>` : '';
-  const ad = o.ucretsiz === 'mahsup' ? (o.ucretsizKapsam === 'kismi' ? `🤝 Mahsup −${kisaPara(o.mahsupAylik)}/ay` : '🤝 Mahsup') : '🎁 Ücretsiz';
+  const ad = o.ucretsiz === 'mahsup' ? (o.ucretsizKapsam === 'kismi' ? `🤝 Mahsup −${kisaPara(o.mahsupAylik)}/ay` : '🤝 Mahsup') : o.mebOncelikli ? '🏛️ MEB ücretsiz' : '🎁 Ücretsiz';
   return `<span class="od-plan" data-plan="${o.ucretsiz}" title="${esc((o.ucretsizNot ? o.ucretsizNot + ' · ' : '') + 'Bu dönem vazgeçilen: ' + para(o.vazgecilen))}">${esc(ad)}</span>`;
 }
 function hucreHtml(o, k, h) {
@@ -161,7 +170,7 @@ function detayPenceresi(kok, ctx, {o, h, faturaKayitlari, faturaGorunur, yenile}
     ${faturaGorunur && h.fatura ? `<div><dt>Fatura</dt><dd>${esc(h.fatura.ad)}${h.fatura.no.length ? ' · No ' + esc(h.fatura.no.join(', ')) : ''}</dd></div>` : ''}
   </dl>
   ${h.bildirim ? `<p class="od-uyari" data-ton="info">Velinin bu kalem için ${h.bildirim} ödeme bildirimi onay bekliyor. Öğrenci hesabından kontrol edip onaylayın; onaylanınca tutar buraya kendiliğinden işlenir.</p>` : ''}
-  ${h.kalemId === '__pesin' ? `<p class="od-uyari" data-ton="info">${o.plan === 'pesin' ? `Yıllık aidat tek seferde peşin ödeniyor (%${esc(String(o.pesinOrani))} peşin indirimi dahil). Aylar ayrıca ödenmez.` : `Yıllık aidatın bir kısmı peşin ödeniyor; indirim (%${esc(String(o.pesinOrani))}) tüm yıllık tutara uygulanır, kalan aylık taksitlerle ödenir.`}</p>` : ''}
+  ${h.kalemId === '__pesin' ? `<p class="od-uyari" data-ton="info">${o.plan === 'pesin' ? `Yıllık aidat tek seferde peşin ödeniyor (%${esc(String(o.pesinOrani))} peşin indirimi dahil). Aylar ayrıca ödenmez.` : kismiPesinMetni(o)}</p>` : ''}
   ${h.kalemId === '__pesin' && !(kurus(h.odenen) > 0) ? '<p class="od-uyari" data-ton="warn">Aidat ekranındaki “peşin” işareti tek başına ödeme sayılmaz. Veli peşin ödediyse tutarı ve ödeme tarihini aşağıdan girin; faturası da bu tahsilata bağlanır.</p>' : ''}
   ${h.durum === 'ucretsiz' || h.durum === 'mahsup' ? `<p class="od-uyari" data-ton="info">${h.durum === 'mahsup' ? 'Bu kalem mahsupla karşılanıyor' : 'Bu kalem bu dönem ücretsiz'}: normal tutar ${esc(para(h.normalTutar || 0))}. Veliden istenmez; borç, tahsilat ve toplamlara girmez.${o.ucretsizNot ? ' · ' + esc(o.ucretsizNot) : ''}</p>` : ''}
   ${h.mahsup && h.durum !== 'mahsup' ? `<p class="od-uyari" data-ton="info">Kısmi mahsup: normal ${esc(para(h.normalTutar))} tutardan ${esc(para(h.mahsup))} düşüldü; veli ${esc(para(h.beklenen))} öder.</p>` : ''}
@@ -190,15 +199,8 @@ function detayPenceresi(kok, ctx, {o, h, faturaKayitlari, faturaGorunur, yenile}
 // ── Ödemeler penceresinden tahsilat ────────────────────────────
 // Ödenmemiş kalemde "Ödendi olarak kaydet", kısmi ödemede "Kalanı tamamla".
 // Tutar varsayılan olarak kalan borçtur; azaltılabilir (yine kısmi kalır), aşılamaz.
-const tlGirdi = v => (Number(v) || 0).toLocaleString('tr-TR', {minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false});
-// "37.000" (binlik nokta), "37000", "37.000,50", "37000,5" ve "37000.50" doğru okunur.
-export const tlCoz = s => {
-  let t = String(s ?? '').trim().replace(/\s|₺|tl$/gi, '');
-  if (!t || !/^[\d.,]+$/.test(t)) return NaN;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
-  const n = Number(t); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
-};
+// TL girişi ortak: core.js › tlCoz / tlGirdi
+export {tlCoz};
 function tahsilatFormu(h, satir) {
   if (!(h.kalan > 0) || !satir) return '';
   // Velinin bekleyen bildirimi varken ayrıca tahsilat girmek çift kayıt doğurur.

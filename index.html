@@ -13472,7 +13472,8 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <small class="ucretsiz-aciklama">Ücretsiz ya da mahsupta eğitim ve yemek ücreti (aylık ödemeler, peşinat) veliden istenmez; borç, tahsilat ve toplamlara karışmaz. Aylık aidat okulun normal ücreti olarak kalır (vazgeçilen tutar hesabı için).</small>
         <div class="ucretsiz-secenekler">
           <label><input type="radio" name="ayarUcretsizTuru" value="" checked onchange="ucretsizAyarDegisti()"> Ücretli</label>
-          <label><input type="radio" name="ayarUcretsizTuru" value="ucretsiz" onchange="ucretsizAyarDegisti()"> 🎁 Ücretsiz</label>
+          <label title="Burs / personel çocuğu vb. · diğer ödemeler normal"><input type="radio" name="ayarUcretsizTuru" value="ucretsiz" onchange="ucretsizAyarDegisti()"> 🎁 Ücretsiz (okul bursu)</label>
+          <label title="5580 s. Kanun md. 13 · Yönetmelik md. 58/5"><input type="radio" name="ayarUcretsizTuru" value="meb" onchange="ucretsizAyarDegisti()"> 🏛️ MEB öncelikli ücretsiz</label>
           <label><input type="radio" name="ayarUcretsizTuru" value="mahsup" onchange="ucretsizAyarDegisti()"> 🤝 Mahsup</label>
         </div>
         <div id="ucretsizMahsupAlan" class="ucretsiz-mahsup" style="display:none;">
@@ -13481,6 +13482,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
           <input type="number" id="ayarMahsupAylik" min="0" step="100" placeholder="Ör. 20000" oninput="ucretsizAyarDegisti()">
           <small id="ucretsizMahsupOzet"></small>
         </div>
+        <small id="ucretsizMebNot" class="ucretsiz-aciklama" style="display:none;">MEB öncelikli ücretsiz öğrencide (şehit / gazi / engelli yakını çocukları, koruma altındaki çocuklar vb.) kırtasiye, kıyafet dahil servis dışındaki tüm diğer ödemeler de kendiliğinden ücretsizdir. Servis ücreti veli ile yapılan sözleşmeye göredir.</small>
         <input type="text" id="ayarUcretsizNot" maxlength="200" placeholder="Açıklama (ör. Personel çocuğu · Bahçe bakımı karşılığı)" style="display:none;">
       </div>
 
@@ -14195,7 +14197,8 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <label class="yo-label" for="yoUcretsizTuru">ÜCRET DURUMU (BU DÖNEM)</label>
         <select id="yoUcretsizTuru" class="yo-input" onchange="yeniOgrenciOdemeOzeti()">
           <option value="">Ücretli</option>
-          <option value="ucretsiz">🎁 Ücretsiz — aylık ödemeler veliden istenmez</option>
+          <option value="ucretsiz">🎁 Ücretsiz (okul bursu) — aylık ödemeler veliden istenmez</option>
+          <option value="meb">🏛️ MEB öncelikli ücretsiz — servis dışı her şey ücretsiz</option>
           <option value="mahsup">🤝 Mahsup (tamamı) — veli bir iş yapar, aidattan düşülür</option>
           <option value="mahsup_kismi">🤝 Mahsup (kısmi) — her aydan bir tutar düşülür</option>
         </select>
@@ -14412,7 +14415,7 @@ import { ogrenciListeDisaAktarmaGuncelle } from './js/ogrenci-liste-disa-aktar.j
 import {receiptInput} from './js/expenses/receipt-input.js';
 import {CATEGORIES,localDate} from './js/expenses/receipt-core.js';
 import {odemePlani as ortakOdemePlani, satir as ortakOdemeSatiri, vade as ortakVade, ucretsizBilgisi as ortakUcretsizBilgisi} from "./js/finans/core.js";
-import {ucretsizAlanlari as ortakUcretsizAlanlari} from "./js/finans/odemeler/ucretsiz.js?v=1";
+import {ucretsizAlanlari as ortakUcretsizAlanlari} from "./js/finans/odemeler/ucretsiz.js?v=2";
 import {
   IZIN_TURLERI as PERSONEL_IZIN_TURLERI,
   izinDurumKodu as personelIzinDurumKodu,
@@ -48752,17 +48755,24 @@ function ucretsizAyarOku() {
 window.ucretsizAyarOku = ucretsizAyarOku;
 function ucretsizAyarYukle(a = {}) {
   const ub = ortakUcretsizBilgisi(a);
-  const tr = document.querySelector(`input[name="ayarUcretsizTuru"][value="${ub.tur}"]`); if (tr) tr.checked = true;
+  const tr = document.querySelector(`input[name="ayarUcretsizTuru"][value="${ub.meb ? "meb" : ub.tur}"]`); if (tr) tr.checked = true;
   const kr = document.querySelector(`input[name="ayarMahsupKapsam"][value="${ub.kapsam === "kismi" ? "kismi" : "tam"}"]`); if (kr) kr.checked = true;
   const m = document.getElementById("ayarMahsupAylik"); if (m) m.value = ub.aylikMahsup || "";
   const n = document.getElementById("ayarUcretsizNot"); if (n) n.value = ub.not || "";
-  document.querySelectorAll("[data-diger-ucretsiz]").forEach(c => { c.checked = ub.diger.includes(c.dataset.digerUcretsiz); });
+  document.querySelectorAll("[data-diger-ucretsiz]").forEach(c => { c.disabled = false; c.checked = (ub.digerElle || ub.diger).includes(c.dataset.digerUcretsiz); });
   ucretsizKartGuncelle();
 }
 function ucretsizKartGuncelle() {
   const u = ucretsizAyarOku(), kart = document.getElementById("ucretsizCard");
   if (!kart) return;
   kart.dataset.tur = u.tur;
+  // MEB öncelikli: servis dışı diğer ödemeler işaretli ve kilitli; çıkınca elle verilmiş istisnalara döner
+  document.querySelectorAll("[data-diger-ucretsiz]").forEach(c => {
+    if (/^servis/i.test(c.dataset.digerUcretsiz)) return;
+    if (u.tur === "meb") { if (!c.disabled) c.dataset.elle = c.checked ? "1" : "0"; c.checked = true; c.disabled = true; }
+    else if (c.disabled) { c.disabled = false; c.checked = c.dataset.elle === "1"; }
+  });
+  const mebNot = document.getElementById("ucretsizMebNot"); if (mebNot) mebNot.style.display = u.tur === "meb" ? "" : "none";
   document.getElementById("ucretsizMahsupAlan").style.display = u.tur === "mahsup" ? "" : "none";
   document.getElementById("ayarUcretsizNot").style.display = u.tur || Object.keys(u.diger).length ? "" : "none";
   const m = document.getElementById("ayarMahsupAylik"); if (m) m.disabled = !(u.tur === "mahsup" && u.kapsam === "kismi");
@@ -49377,8 +49387,8 @@ window.saveAyarlar = async function(sadeceAidat = false) {
   let ucrAlanlar;
   try { ucrAlanlar = ortakUcretsizAlanlari({ ...ucrMevcut, aylikAidat: aidat }, ucrSecim, { email: currentUser?.email || "" }); }
   catch (e) { showToast(e.message, "error"); return; }
-  const ucrOnce = ortakUcretsizBilgisi(ucrMevcut), ucrYeni = ortakUcretsizBilgisi(ucrAlanlar);
-  const ucrImza = u => JSON.stringify([u.tur, u.kapsam, u.aylikMahsup, u.not, [...u.diger].sort()]);
+  const ucrOnce = ortakUcretsizBilgisi(ucrMevcut), ucrYeni = ortakUcretsizBilgisi({ ...ucrAlanlar, digerUcretler });
+  const ucrImza = u => JSON.stringify([u.tur, u.meb, u.kapsam, u.aylikMahsup, u.not, [...u.digerElle].sort()]);
   if (ucrImza(ucrOnce) === ucrImza(ucrYeni)) {
     // Değişmediyse geçmiş ve son değiştiren korunur
     ucrAlanlar.ucretsizGecmis = ucrMevcut.ucretsizGecmis || [];
@@ -49659,7 +49669,7 @@ window.yeniOgrenciOdemeOzeti = function() {
     ? `Yıllık toplam: ${tl(a.yillikToplam)} · Ön ödeme yok · 10 × ${tl(aylik)}`
     : `Yıllık toplam: ${tl(a.yillikToplam)} · Ön ödeme: ${tl(a.onOdeme)} · I. dönem: 5 × ${tl(a.iDonemAylik)} · II. dönem: 5 × ${tl(a.iiDonemAylik)}`;
   const m = Number(document.getElementById("yoMahsupAylik")?.value) || 0;
-  ozet.textContent = ucr === "ucretsiz" || ucr === "mahsup" ? `${ucr === "mahsup" ? "Mahsup" : "Ücretsiz"}: veliden aylık ödeme istenmez · normal ${plan.replace("Yıllık toplam: ", "yıllık ")}`
+  ozet.textContent = ucr === "ucretsiz" || ucr === "mahsup" || ucr === "meb" ? `${ucr === "mahsup" ? "Mahsup" : ucr === "meb" ? "MEB öncelikli ücretsiz (servis dışı diğer ödemeler de ücretsiz)" : "Ücretsiz"}: veliden aylık ödeme istenmez · normal ${plan.replace("Yıllık toplam: ", "yıllık ")}`
     : ucr === "mahsup_kismi" ? `Kısmi mahsup: her aydan ${tl(m)} düşülür, veli aylık yaklaşık ${tl(Math.max(0, aylik - m))} öder · normal ${plan.replace("Yıllık toplam: ", "yıllık ")}` : plan;
 };
 

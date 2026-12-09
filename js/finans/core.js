@@ -3,6 +3,16 @@ export const AY = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','A
 export const KALEM = {egitimMateryali:'Kırtasiye',okulKiyafeti:'Okul kıyafeti',ormanKiyafeti:'Orman kıyafeti',servis1:'Servis · I. dönem',servis2:'Servis · II. dönem',yemek:'Yemek',kirtasiye:'Kırtasiye',kiyafet:'Kıyafet'};
 export const kurus = v => Math.round((Number.isFinite(Number(v)) ? Number(v) : 0)*100);
 export const para = v => new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY'}).format(Number(v)||0);
+// TL girişi: "37.000" (binlik nokta), "37000", "37.000,50", "37000,5" ve "37000.50" doğru okunur.
+export const tlCoz = s => {
+  let t = String(s ?? '').trim().replace(/\s|₺|tl$/gi, '');
+  if (!t || !/^[\d.,]+$/.test(t)) return NaN;
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  const n = Number(t); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+};
+// Forma geri yazarken Türkçe biçim (ondalık virgül, binlik ayraç yok): 2000.5 → "2000,5"
+export const tlGirdi = v => (Number(v) || 0).toLocaleString('tr-TR', {minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false});
 export const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function bugun(now=new Date()){return new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function gecerliTarih(value,now=new Date()){
@@ -68,12 +78,20 @@ export function yillikAidatNet(a={}){
 // her aydan mahsupAylikTutar düşülür, kalanı veli öder. Diğer ödemeler
 // (kırtasiye, kıyafet, servis) normaldir; tek tek "ücretsiz" istisnası
 // digerUcretsiz {kalem: true} ile verilir. Alanlar aidatAyarlari içindedir.
+// MEB öncelikli ücretsiz (5580 s. Kanun md. 13; Özel Öğretim Kurumları
+// Yönetmeliği md. 53/5 ve 58/5): mebOncelikli=true. Aylıklara ek olarak servis
+// dışındaki tüm diğer ödemeler (kırtasiye, kıyafet vb.) kendiliğinden ücretsizdir;
+// servis ücreti veli ile yapılan sözleşmeye göre normal kalır.
+export const servisKalemi=k=>/^servis/i.test(String(k||''));
 export const UCRETSIZ_TURLERI={ucretsiz:'Ücretsiz',mahsup:'Mahsup'};
 export function ucretsizBilgisi(a={}){
   const tur=UCRETSIZ_TURLERI[a.ucretsizTuru]?a.ucretsizTuru:'';
   const kismi=tur==='mahsup'&&a.mahsupKapsam==='kismi';
   const d=a.digerUcretsiz&&typeof a.digerUcretsiz==='object'?a.digerUcretsiz:{};
-  return {tur,kapsam:!tur?'':kismi?'kismi':'tam',aylikMahsup:kismi?Math.max(0,Number(a.mahsupAylikTutar)||0):0,not:String(a.ucretsizNot||''),diger:Object.keys(d).filter(k=>d[k]===true)};
+  const meb=tur==='ucretsiz'&&a.mebOncelikli===true;
+  const elle=Object.keys(d).filter(k=>d[k]===true);
+  const otomatik=meb?Object.keys(a.digerUcretler&&typeof a.digerUcretler==='object'?a.digerUcretler:{}).filter(k=>!servisKalemi(k)):[];
+  return {tur,meb,kapsam:!tur?'':kismi?'kismi':'tam',aylikMahsup:kismi?Math.max(0,Number(a.mahsupAylikTutar)||0):0,not:String(a.ucretsizNot||''),diger:[...new Set([...elle,...otomatik])],digerElle:elle};
 }
 // Ödeme planı türü: tablo ve rozetler için
 export const PLAN_TURLERI={pesin:'Peşin',kismi_pesin:'Kısmi peşin',onodemeli:'Önödemeli',esit:'Eşit taksit'};
@@ -153,7 +171,7 @@ export function odemePlani(veri,now=new Date()){
     const r=ek[key]||{};
     const beklenen=ucretler[key]??r.beklenenTutar??r.tutar;
     const x=satir('diger-'+key,KALEM[key]||key,beklenen,r,vade('',r,a),now);
-    rows.push(ub.diger.includes(key)?ucretsizSatir(x,0,'ucretsiz',now):x);
+    rows.push(ub.diger.includes(key)||(ub.meb&&!servisKalemi(key))?ucretsizSatir(x,0,'ucretsiz',now):x);
   }
   const uyarilar=rows.flatMap(r=>{const notes=[];if(r.record.hareketler?.length&&r.record.hareketler.reduce((s,h)=>s+kurus(h.tutar),0)!==kurus(r.odenen))notes.push(r.ad+': hareket toplamı ile ödenen tutar uyuşmuyor.');if(r.record.odendi===true&&r.kalan>0)notes.push(r.ad+': ödendi işareti ile kalan tutar uyuşmuyor.');return notes;});
   const sum=k=>rows.reduce((s,r)=>s+kurus(r[k]),0)/100;
