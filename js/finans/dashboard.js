@@ -6,7 +6,7 @@ import {mutabakatEkrani} from './reconciliation.js';
 import {dekontIndir} from './receipts.js';
 import {esc,para,bugun,sirala,basabas,bildirimKalemi,tahsilatiGeriAl} from './core.js';
 import {okulVerisi,toplam,onayla} from './data.js?v=256';
-const STATUS={odendi:'Ödendi',kismi:'Kısmen ödendi',gecikmis:'Gecikti',bekliyor:'Bekliyor',tanimsiz:'Tanımlanmamış',ucretsiz:'Ücretsiz',mahsup:'Mahsup'};
+const STATUS={odendi:'Ödendi',kismi:'Kısmen ödendi',gecikmis:'Gecikti',bekliyor:'Bekliyor',tanimsiz:'Tanımlanmamış',ucretsiz:'Ücretsiz',mahsup:'Mahsup',pesinKapsar:'Peşine dahil',kalanKapsar:'Kalan ödemeye dahil'};
 export function cariOzetleri(data,month){return data.ogrenciler.map(o=>{const rows=o.plan.satirlar;return {ogrenciId:o.id,ogrenci:o.ad,veli:o.veli,sinif:o.sinif,beklenen:o.plan.toplam,odenen:o.plan.odenen,kalan:o.plan.kalan,geciken:o.plan.geciken,buay:toplam(rows.filter(r=>String(r.vade).startsWith(month)),'kalan'),gecikmis:o.plan.geciken>0,durum:o.plan.plansiz||!o.plan.toplam?'tanimsiz':!o.plan.kalan?'odendi':o.plan.odenen>0?'kismi':o.plan.geciken>0?'gecikmis':'bekliyor'};});}
 export async function dashboard(root,ctx){
  root.classList.add('finans-app');let data,tab=ctx.initialTab||'cari',sort='ogrenci',direction='asc',search='',status='',sinif='',month=bugun().slice(0,7),period=ctx.donem,page=1,pageSize=25,view=['gider','tahsilat'].includes(ctx.initialTab)?'accounts':'panel';

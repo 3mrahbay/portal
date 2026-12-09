@@ -176,7 +176,7 @@ test('Portal bağlantısı: menü, sekme yetkisi ve sayfa ödeme tutarı yazmaz'
 });
 
 test('telefon görünümü: her çocuk kart, boş kalem çizilmez, açık borç gösterilir', async () => {
-  const {matrisHtml} = await import('../js/finans/odemeler/sayfa.js?v=6');
+  const {matrisHtml} = await import('../js/finans/odemeler/sayfa.js?v=7');
   const m = odemeMatrisi(data(), {now});
   const kart = matrisHtml(m, {kart: true}), tablo = matrisHtml(m);
   assert.equal((kart.match(/class="od-kart"/g) || []).length, 3);

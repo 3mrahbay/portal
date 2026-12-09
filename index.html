@@ -2455,6 +2455,12 @@ body.rol-danisma .tb-grup-program { display:none !important; }
 }
 
 .aylik-ay-rozet.odendi { background: #d1fae5; color: #065f46; }
+.aylik-karti.pesindahil { border-color: #a7f3d0; background: #f0fdf9; }
+.aylik-karti.kalandahil { border-color: #c7d2fe; background: #f5f7ff; }
+.aylik-ay-rozet.pesindahil { background: #d1fae5; color: #065f46; }
+.aylik-ay-rozet.kalandahil { background: #e0e7ff; color: #3730a3; }
+.kismi-kalan label { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 4px 0; }
+.kismi-kalan select { margin: 2px 0 6px 24px; padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 13px; max-width: 260px; }
 .aylik-ay-rozet.kismi { background: #fef3c7; color: #92400e; }
 .aylik-ay-rozet.bekliyor { background: var(--gray-100); color: var(--gray-500); }
 .aylik-ay-rozet.gecikmis { background: #fee2e2; color: #991b1b; }
@@ -13440,7 +13446,13 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
             <label style="display:block; font-weight:600; margin-bottom:4px;">Peşin ödenen tutar (TL)</label>
             <input type="number" id="ayarKismiPesinTutar" min="0" step="100" placeholder="Örn: 200000" oninput="pesinAyarDegisti()" style="width:100%; max-width:220px;">
             <small id="kismiPesinOzet" style="display:block; margin-top:6px; color:#475569;"></small>
-            <small style="display:block; margin-top:4px; color:#64748b;">Kalan tutar aşağıdaki aylık kartlarda elle girilir; girilmeyen aylar kalanı eşit paylaşır.</small>
+            <div class="kismi-kalan">
+              <div style="font-weight:600; margin:10px 0 6px;">Kalan ödeme</div>
+              <label><input type="radio" name="ayarKismiKalanSekli" value="tek" checked onchange="pesinAyarDegisti()"> Belirlenen ayda tek seferde <small>(varsayılan)</small></label>
+              <select id="ayarKismiKalanAyi" onchange="pesinAyarDegisti()" aria-label="Kalan ödeme ayı"></select>
+              <label><input type="radio" name="ayarKismiKalanSekli" value="aylik" onchange="pesinAyarDegisti()"> Kalan aylara anlaşılan aylık ücretle</label>
+              <small style="display:block; margin-top:6px; color:#64748b;">Peşin, başlangıç ayından itibaren anlaşılan aylık ücretle ayları sırayla kapatır. Diğer ödemeler (kırtasiye, kıyafet, servis) bu hesaba karışmaz.</small>
+            </div>
           </div>
         </div>
       </div>
@@ -13460,7 +13472,8 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <small class="ucretsiz-aciklama">Ücretsiz ya da mahsupta eğitim ve yemek ücreti (aylık ödemeler, peşinat) veliden istenmez; borç, tahsilat ve toplamlara karışmaz. Aylık aidat okulun normal ücreti olarak kalır (vazgeçilen tutar hesabı için).</small>
         <div class="ucretsiz-secenekler">
           <label><input type="radio" name="ayarUcretsizTuru" value="" checked onchange="ucretsizAyarDegisti()"> Ücretli</label>
-          <label><input type="radio" name="ayarUcretsizTuru" value="ucretsiz" onchange="ucretsizAyarDegisti()"> 🎁 Ücretsiz</label>
+          <label title="Burs / personel çocuğu vb. · diğer ödemeler normal"><input type="radio" name="ayarUcretsizTuru" value="ucretsiz" onchange="ucretsizAyarDegisti()"> 🎁 Ücretsiz (okul bursu)</label>
+          <label title="5580 s. Kanun md. 13 · Yönetmelik md. 58/5"><input type="radio" name="ayarUcretsizTuru" value="meb" onchange="ucretsizAyarDegisti()"> 🏛️ MEB öncelikli ücretsiz</label>
           <label><input type="radio" name="ayarUcretsizTuru" value="mahsup" onchange="ucretsizAyarDegisti()"> 🤝 Mahsup</label>
         </div>
         <div id="ucretsizMahsupAlan" class="ucretsiz-mahsup" style="display:none;">
@@ -13469,6 +13482,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
           <input type="number" id="ayarMahsupAylik" min="0" step="100" placeholder="Ör. 20000" oninput="ucretsizAyarDegisti()">
           <small id="ucretsizMahsupOzet"></small>
         </div>
+        <small id="ucretsizMebNot" class="ucretsiz-aciklama" style="display:none;">MEB öncelikli ücretsiz öğrencide (şehit / gazi / engelli yakını çocukları, koruma altındaki çocuklar vb.) kırtasiye, kıyafet dahil servis dışındaki tüm diğer ödemeler de kendiliğinden ücretsizdir. Servis ücreti veli ile yapılan sözleşmeye göredir.</small>
         <input type="text" id="ayarUcretsizNot" maxlength="200" placeholder="Açıklama (ör. Personel çocuğu · Bahçe bakımı karşılığı)" style="display:none;">
       </div>
 
@@ -14183,7 +14197,8 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <label class="yo-label" for="yoUcretsizTuru">ÜCRET DURUMU (BU DÖNEM)</label>
         <select id="yoUcretsizTuru" class="yo-input" onchange="yeniOgrenciOdemeOzeti()">
           <option value="">Ücretli</option>
-          <option value="ucretsiz">🎁 Ücretsiz — aylık ödemeler veliden istenmez</option>
+          <option value="ucretsiz">🎁 Ücretsiz (okul bursu) — aylık ödemeler veliden istenmez</option>
+          <option value="meb">🏛️ MEB öncelikli ücretsiz — servis dışı her şey ücretsiz</option>
           <option value="mahsup">🤝 Mahsup (tamamı) — veli bir iş yapar, aidattan düşülür</option>
           <option value="mahsup_kismi">🤝 Mahsup (kısmi) — her aydan bir tutar düşülür</option>
         </select>
@@ -14400,7 +14415,7 @@ import { ogrenciListeDisaAktarmaGuncelle } from './js/ogrenci-liste-disa-aktar.j
 import {receiptInput} from './js/expenses/receipt-input.js';
 import {CATEGORIES,localDate} from './js/expenses/receipt-core.js';
 import {odemePlani as ortakOdemePlani, satir as ortakOdemeSatiri, vade as ortakVade, ucretsizBilgisi as ortakUcretsizBilgisi} from "./js/finans/core.js";
-import {ucretsizAlanlari as ortakUcretsizAlanlari} from "./js/finans/odemeler/ucretsiz.js?v=1";
+import {ucretsizAlanlari as ortakUcretsizAlanlari} from "./js/finans/odemeler/ucretsiz.js?v=2";
 import {
   IZIN_TURLERI as PERSONEL_IZIN_TURLERI,
   izinDurumKodu as personelIzinDurumKodu,
@@ -14538,7 +14553,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v287-ucretsiz-mahsup";
+window.PORTAL_SURUM = "v288-kismi-pesin";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -22525,7 +22540,7 @@ function muhasebeHomeBaslat(root) {
   const token = String(++adminHomeRenderSurumu);
   root.dataset.financeRender = token;
   root.innerHTML = '<p>Muhasebe çalışma alanı yükleniyor…</p>';
-  import('./js/finans/portal-entry.js?v=263').then(m => {
+  import('./js/finans/portal-entry.js?v=264').then(m => {
     if (root.dataset.financeRender === token && adminHomeSekmesiAktifMi()) {
       return Promise.resolve(m.portalMuhasebeAnaSayfa(root)).then(() => {
         if (root.dataset.financeRender === token && adminHomeSekmesiAktifMi()) void nobetAnaSayfaYukle(root);
@@ -23469,7 +23484,7 @@ function ozetGelirGiderCiz() {
     .filter(o => ayarlar[o.id] && getOgrenciDurum(o, ayarlar[o.id]) === "aktif")
     .map(o => ({ id: o.id, o, v: ayarlar[o.id] }));
   // Kaydırmalı grafik slaytları: gelir-gider, aidat tahsilatı, giderler, faturalar, sınıflar
-  import("./js/finans/portal-entry.js?v=263")
+  import("./js/finans/portal-entry.js?v=264")
     .then(m => m.portalAnaGrafik(el, ogrenciler))
     .catch(e => console.warn("Gelir-gider grafiği:", e));
 }
@@ -25523,7 +25538,7 @@ window.veliOdemeBildirGonder = async function(ayKod, ayAdi, beklenen) {
 
 function veliRenderOdemeler() {
   const el=document.getElementById('veliOdemelerContent');if(!el)return;
-  import('./js/finans/portal-entry.js?v=263').then(m=>m.portalVeli(el)).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
+  import('./js/finans/portal-entry.js?v=264').then(m=>m.portalVeli(el)).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
 }
 
 window.veliKopyaIBAN = function(iban) {
@@ -41248,7 +41263,7 @@ function hesaplaFinansGecikenler() {
 
 function renderFinansalOzet() {
  const el=document.getElementById('finansOzetIcerik');if(!el)return;
- import('./js/finans/portal-entry.js?v=263').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
+ import('./js/finans/portal-entry.js?v=264').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
 }
 
 // ============ FİNANSAL GRAFİKLER (Chart.js) ============
@@ -45026,7 +45041,7 @@ document.querySelectorAll(".tab").forEach(tab => {
       setTimeout(() => {
         const el = document.getElementById("muhasebeHubKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=263').then(m => m.portalMuhasebe(el)).catch(e => { el.textContent = 'Muhasebe yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=264').then(m => m.portalMuhasebe(el)).catch(e => { el.textContent = 'Muhasebe yüklenemedi: ' + e.message; });
       }, 50);
     }
 
@@ -45120,14 +45135,14 @@ document.querySelectorAll(".tab").forEach(tab => {
       setTimeout(() => {
         const el = document.getElementById("odemelerKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=263').then(m => m.portalOdemeler(el)).catch(e => { el.textContent = 'Ödemeler yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=264').then(m => m.portalOdemeler(el)).catch(e => { el.textContent = 'Ödemeler yüklenemedi: ' + e.message; });
       }, 50);
     }
     if (tab.dataset.tab === "faturalar") {
       setTimeout(() => {
         const el = document.getElementById("faturalarKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=263').then(m => m.portalFaturalar(el)).catch(e => { el.textContent = 'Faturalar yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=264').then(m => m.portalFaturalar(el)).catch(e => { el.textContent = 'Faturalar yüklenemedi: ' + e.message; });
       }, 50);
     }
     if (tab.dataset.tab === "eksikDers") {
@@ -45322,7 +45337,11 @@ window.openAyarModal = async function(ogrenciId) {
     if (pesinOranEl) pesinOranEl.value = a.pesinIndirimOrani ?? (Number(a.pesinOdemeIndirim) > 0 ? a.pesinOdemeIndirim : 10);
     const kismiPesinEl = document.getElementById("ayarKismiPesinTutar");
     if (kismiPesinEl) kismiPesinEl.value = a.pesinTuru === "kismi" ? (a.kismiPesinTutar || "") : "";
+    const kalanSekliRadio = document.querySelector(`input[name="ayarKismiKalanSekli"][value="${a.kismiKalanSekli === "aylik" ? "aylik" : "tek"}"]`);
+    if (kalanSekliRadio) kalanSekliRadio.checked = true;
+    window.__kismiKalanAyiYuklenen = a.kismiKalanAyi || "";
     if (typeof updatePesinCard === "function") updatePesinCard();
+    if (typeof kismiKalanAyiDoldur === "function") kismiKalanAyiDoldur(window.__kismiKalanAyiYuklenen || "");
     if (typeof ucretsizAyarYukle === "function") ucretsizAyarYukle(a);
     document.getElementById("ayarYazOkulu").checked = !!a.yazOkulu;
     document.getElementById("ayarNotlar").value = ayar?.notlar ?? a.notlar ?? "";
@@ -45353,6 +45372,8 @@ window.openAyarModal = async function(ogrenciId) {
     if (onOdemeElYeni) onOdemeElYeni.value = "";
     document.getElementById("ayarPesin").checked = false;
     if (typeof ucretsizAyarYukle === "function") ucretsizAyarYukle({});
+    const kalanTek = document.querySelector('input[name="ayarKismiKalanSekli"][value="tek"]'); if (kalanTek) kalanTek.checked = true;
+    if (typeof kismiKalanAyiDoldur === "function") kismiKalanAyiDoldur("");
     document.getElementById("ayarYazOkulu").checked = false;
     document.getElementById("ayarNotlar").value = ayar?.notlar ?? "";
     // Yeni MEB sözleşme alanları sıfırla
@@ -47808,16 +47829,17 @@ function renderAylikOdeme() {
   const iDonemAylik = mevcutA.iDonemAylik || aidat;
   const iiDonemAylik = mevcutA.iiDonemAylik || aidat;
 
-  // Kısmi peşin: girilmemiş aylar kalanı eşit paylaşır (Ödemeler ekranıyla aynı hesap: core.odemePlani)
+  // Kısmi peşin: peşin ayları sırayla kapatır, kalan belirlenen ayda tek seferde ya da kalan aylara (core.kismiPlani, Ödemeler ile aynı)
   const kismiIndirim = pesinAyar.tur === "kismi" ? (parseFloat(document.getElementById("ayarIndirim")?.value) || 0) : 0;
-  const kismiPlan = pesinAyar.tur === "kismi" ? ortakOdemePlani({ aidatAyarlari: { aylikAidat: aidat, gercekAySayisi: taksit, taksitSayisi: taksit, baslangicAyi: baslangic, indirimOrani: kismiIndirim, pesinTuru: "kismi", pesinIndirimOrani: pesinAyar.oran, kismiPesinTutar: pesinAyar.kismi }, aylikOdemeler: mevcutOdemeler }) : null;
+  const kismiPlan = pesinAyar.tur === "kismi" ? ortakOdemePlani({ aidatAyarlari: { aylikAidat: aidat, gercekAySayisi: taksit, taksitSayisi: taksit, baslangicAyi: baslangic, indirimOrani: kismiIndirim, pesinTuru: "kismi", pesinIndirimOrani: pesinAyar.oran, kismiPesinTutar: pesinAyar.kismi, kismiKalanSekli: pesinAyar.kalanSekli, kismiKalanAyi: pesinAyar.kalanAyi }, aylikOdemeler: mevcutOdemeler }) : null;
 
   // Bir ayın beklenen tutarını belirle: manuel girilmişse o, yoksa dönem aylığı
   function ayBeklenen(ay, odeme) {
+    // Kısmi peşinde tutarlar türetilir (elle girilen aylık tutar kullanılmaz)
+    if (kismiPlan) { const r = kismiPlan.satirlar.find(x => x.id === ay.ayKod); if (r) return r.beklenen; }
     if (odeme && odeme.beklenenTutar !== undefined && odeme.beklenenTutar !== null && odeme.beklenenTutar !== "") {
       return parseFloat(odeme.beklenenTutar);
     }
-    if (kismiPlan) { const r = kismiPlan.satirlar.find(x => x.id === ay.ayKod); if (r) return r.beklenen; }
     // I. dönem: Eylül-Ocak (ay>=9 veya ay<=1), II. dönem: Şubat-Haziran
     return (ay.ay >= 9 || ay.ay <= 1) ? iDonemAylik : iiDonemAylik;
   }
@@ -47841,14 +47863,15 @@ function renderAylikOdeme() {
   let toplamBeklenen = 0;
   let gecikmiSayisi = 0;
 
-  // ===== KISMİ PEŞİN ÖZETİ (aylar toplamı kalanla uyuşuyor mu) =====
-  if (kismiPlan) {
-    const yillikNet = Math.round(aidat * taksit * (1 - kismiIndirim / 100) * (1 - pesinAyar.oran / 100));
-    const ayToplam = kismiPlan.satirlar.filter(r => /^\d{4}-\d{2}$/.test(r.id)).reduce((t, r) => t + r.beklenen, 0);
-    const fark = Math.round(yillikNet - pesinAyar.kismi - ayToplam);
+  // ===== KISMİ PEŞİN ÖZETİ =====
+  if (kismiPlan && kismiPlan.kismi) {
+    const kp = kismiPlan.kismi, ayAd = k => { const x = ayListesi.find(a => a.ayKod === k); return x ? x.tam : k; };
+    const kapanan = ayListesi.slice(0, kp.pesinAySayisi);
     html += `<div class="aylik-karti" style="grid-column:1/-1; border:2px solid #2563eb; background:#eff6ff;">
-      <div class="aylik-ay-header"><div class="aylik-ay-isim">💎 Kısmi peşin · ${Math.round(pesinAyar.kismi).toLocaleString("tr-TR")} TL</div><span class="aylik-ay-rozet ${fark === 0 ? "odendi" : "gecikmis"}">${fark === 0 ? "✓ Tutarlar uyuşuyor" : "⚠ Fark var"}</span></div>
-      <div style="font-size:12.5px; color:#1e3a8a; line-height:1.5;">Yıllık net (%${kismiIndirim} indirim + %${pesinAyar.oran} peşin): <b>${yillikNet.toLocaleString("tr-TR")} TL</b> · Aylar toplamı: <b>${Math.round(ayToplam).toLocaleString("tr-TR")} TL</b>${fark !== 0 ? ` · <b style="color:#b91c1c;">Fark ${fark.toLocaleString("tr-TR")} TL</b> — aylık tutarları düzeltin.` : ""}<br>Peşin tahsilatı Ödemeler ekranındaki “Peşin” sütunundan girilir.</div>
+      <div class="aylik-ay-header"><div class="aylik-ay-isim">💎 Kısmi peşin · ${Math.round(kp.pesin).toLocaleString("tr-TR")} TL</div><span class="aylik-ay-rozet odendi">${kp.kalan > 0 ? (kp.sekli === "tek" ? "Kalan · " + ayAd(kp.ay) : "Kalan · aylık") : "✓ Yıl kapandı"}</span></div>
+      <div style="font-size:12.5px; color:#1e3a8a; line-height:1.55;">Yıllık net: <b>${Math.round(kp.net).toLocaleString("tr-TR")} TL</b> · anlaşılan aylık ${Math.round(kp.aylik).toLocaleString("tr-TR")} TL<br>
+        Peşin ${kapanan.length ? `<b>${kapanan[0].tam} – ${kapanan[kapanan.length - 1].tam}</b> (${kapanan.length} ay)` : "hiçbir ayı tam"} kapatır.
+        ${kp.kalan > 0 ? `Kalan <b>${Math.round(kp.kalan).toLocaleString("tr-TR")} TL</b> ${kp.sekli === "tek" ? `<b>${ayAd(kp.ay)}</b> ayında tek seferde ödenir; diğer aylar “kalana dahil”.` : "peşinin kapatmadığı aylara bölünür."}` : ""} Diğer ödemeler bu hesaba karışmaz.</div>
     </div>`;
   }
 
@@ -47906,7 +47929,9 @@ function renderAylikOdeme() {
     const normalAyTutar = ayBeklenen(ay, odeme);
     // Kısmi mahsup: her aydan düşülen tutar; kutudaki "Beklenen" normal tutar olarak kalır
     const beklenenTutar = ucrKismi ? Math.max(0, normalAyTutar - ucr.aylik) : normalAyTutar;
-    const durum = pesin ? "odendi" : (ucrKismi && beklenenTutar === 0 && !(parseFloat(odeme.odenenTutar) > 0)) ? "mahsup" : getOdemeDurumu(ay, odeme, beklenenTutar);
+    const kismiSatir = kismiPlan ? kismiPlan.satirlar.find(x => x.id === ay.ayKod) : null;
+    const durum = pesin ? "odendi" : (ucrKismi && beklenenTutar === 0 && !(parseFloat(odeme.odenenTutar) > 0)) ? "mahsup"
+      : (kismiSatir && kismiSatir.kapsar && beklenenTutar === 0 && !(parseFloat(odeme.odenenTutar) > 0)) ? (kismiSatir.kapsar === "pesin" ? "pesindahil" : "kalandahil") : getOdemeDurumu(ay, odeme, beklenenTutar);
     const odenenTutar = parseFloat(odeme.odenenTutar) || (pesin ? beklenenTutar : 0);
     const odemeTarihi = odeme.odemeTarihi || "";
     const odemeSekli = odeme.odemeSekli || "";
@@ -47915,13 +47940,15 @@ function renderAylikOdeme() {
     toplamBeklenen += beklenenTutar;
     if (durum === "gecikmis") gecikmiSayisi++;
 
-    const rozetMetni = {
+    const rozetMetni = ({
       odendi: "✓ Ödendi",
       kismi: "◐ Kısmi",
       bekliyor: "⏱ Bekliyor",
       gecikmis: "⚠ Gecikmiş",
-      mahsup: "🤝 Mahsup"
-    }[durum];
+      mahsup: "🤝 Mahsup",
+      pesindahil: "💎 Peşine dahil",
+      kalandahil: "💎 Kalana dahil"
+    }[durum] || "") + (kismiSatir?.kalanOdeme ? " · Kalan ödeme" : "");
 
     // Dönem etiketi
     const donemEtiket = (ay.ay >= 9 || ay.ay <= 1) ? "I. Dönem" : "II. Dönem";
@@ -47936,8 +47963,8 @@ function renderAylikOdeme() {
           <span>Beklenen:</span>
           <input type="number" value="${normalAyTutar}" min="0" step="100" data-alan="beklenenTutar" data-ay="${ay.ayKod}"
                  onchange="aylikDegisti('${ay.ayKod}', 'beklenenTutar', this.value)"
-                 title="Bu ayın beklenen tutarını elle değiştirebilirsiniz"
-                 style="width:110px; padding:4px 8px; border:1px solid #e5e7eb; border-radius:6px; text-align:right; font-weight:600;">
+                 title="${kismiPlan ? "Kısmi peşinde tutar peşinden ve kalan ödeme ayarından hesaplanır" : "Bu ayın beklenen tutarını elle değiştirebilirsiniz"}"${kismiPlan ? " readonly" : ""}
+                 style="width:110px; padding:4px 8px; border:1px solid #e5e7eb; border-radius:6px; text-align:right; font-weight:600;${kismiPlan ? " background:#f1f5f9;" : ""}">
         </div>
         ${ucrKismi ? `<div class="aylik-mahsup-not">🤝 Mahsup −${Math.min(normalAyTutar, ucr.aylik).toLocaleString("tr-TR")} TL → veli ${beklenenTutar.toLocaleString("tr-TR")} TL öder</div>` : ""}
         <div class="aylik-input-row">
@@ -47999,7 +48026,7 @@ function aylikFaturaDugmesi(ayKod, odenen) {
 window.aylikFaturaAc = function(ayKod) {
   if (!currentOgrenci) return;
   const ogrenciId = currentOgrenci.id;
-  import('./js/finans/portal-entry.js?v=263')
+  import('./js/finans/portal-entry.js?v=264')
     .then(m => m.portalFaturaKes({ ogrenciId, kalemId: ayKod, onSaved: mesaj => { showToast(mesaj, "success"); aylikFaturaRozetleri(); } }))
     .catch(e => showToast("Fatura penceresi açılamadı: " + e.message, "error"));
 };
@@ -48007,7 +48034,7 @@ let aylikFaturaRozetSira = 0;
 function aylikFaturaRozetleri() {
   if (!currentOgrenci || !document.querySelector("[data-fatura-ay]")) return;
   const sira = ++aylikFaturaRozetSira, ogrenciId = currentOgrenci.id;
-  import('./js/finans/portal-entry.js?v=263').then(m => m.portalAidatFaturaDurumlari(ogrenciId)).then(durumlar => {
+  import('./js/finans/portal-entry.js?v=264').then(m => m.portalAidatFaturaDurumlari(ogrenciId)).then(durumlar => {
     if (sira !== aylikFaturaRozetSira || currentOgrenci?.id !== ogrenciId) return;
     document.querySelectorAll("[data-fatura-ay]").forEach(el => {
       const d = durumlar[el.dataset.faturaAy];
@@ -48699,9 +48726,23 @@ function pesinAyarOku() {
   if (!document.getElementById("ayarPesin")?.checked) return { tur: "", oran: 0, kismi: 0 };
   const tur = document.querySelector('input[name="ayarPesinTuru"]:checked')?.value === "kismi" ? "kismi" : "tam";
   const o = parseFloat(document.getElementById("ayarPesinIndirim")?.value);
-  return { tur, oran: Number.isFinite(o) && o >= 0 && o <= 100 ? o : 10, kismi: tur === "kismi" ? (parseFloat(document.getElementById("ayarKismiPesinTutar")?.value) || 0) : 0 };
+  return { tur, oran: Number.isFinite(o) && o >= 0 && o <= 100 ? o : 10, kismi: tur === "kismi" ? (parseFloat(document.getElementById("ayarKismiPesinTutar")?.value) || 0) : 0,
+    kalanSekli: document.querySelector('input[name="ayarKismiKalanSekli"]:checked')?.value === "aylik" ? "aylik" : "tek",
+    kalanAyi: document.getElementById("ayarKismiKalanAyi")?.value || "" };
 }
 window.pesinAyarOku = pesinAyarOku;
+// Kısmi peşin › kalan ödeme ayı seçenekleri (dönem aylarından); boş = peşinin kapatmadığı ilk ay
+function kismiKalanAyiDoldur(secili) {
+  const sel = document.getElementById("ayarKismiKalanAyi");
+  if (!sel) return;
+  const onceki = secili !== undefined ? secili : sel.value;
+  const baslangic = document.getElementById("ayarBaslangic")?.value || "", taksit = parseInt(document.getElementById("ayarTaksit")?.value) || 10;
+  const aylar = baslangic ? getAyListesi(baslangic, taksit) : [];
+  sel.innerHTML = '<option value="">Peşinin kapatmadığı ilk ay (otomatik)</option>' + aylar.map(a => `<option value="${a.ayKod}">${a.tam}</option>`).join("");
+  sel.value = aylar.some(a => a.ayKod === onceki) ? onceki : "";
+  sel.disabled = document.querySelector('input[name="ayarKismiKalanSekli"]:checked')?.value === "aylik";
+}
+window.kismiKalanAyiDoldur = kismiKalanAyiDoldur;
 
 // ── Ücretsiz / mahsup (yalnız bu dönem) — Ödemeler ekranıyla aynı alanlar (core.ucretsizBilgisi)
 function ucretsizAyarOku() {
@@ -48714,17 +48755,24 @@ function ucretsizAyarOku() {
 window.ucretsizAyarOku = ucretsizAyarOku;
 function ucretsizAyarYukle(a = {}) {
   const ub = ortakUcretsizBilgisi(a);
-  const tr = document.querySelector(`input[name="ayarUcretsizTuru"][value="${ub.tur}"]`); if (tr) tr.checked = true;
+  const tr = document.querySelector(`input[name="ayarUcretsizTuru"][value="${ub.meb ? "meb" : ub.tur}"]`); if (tr) tr.checked = true;
   const kr = document.querySelector(`input[name="ayarMahsupKapsam"][value="${ub.kapsam === "kismi" ? "kismi" : "tam"}"]`); if (kr) kr.checked = true;
   const m = document.getElementById("ayarMahsupAylik"); if (m) m.value = ub.aylikMahsup || "";
   const n = document.getElementById("ayarUcretsizNot"); if (n) n.value = ub.not || "";
-  document.querySelectorAll("[data-diger-ucretsiz]").forEach(c => { c.checked = ub.diger.includes(c.dataset.digerUcretsiz); });
+  document.querySelectorAll("[data-diger-ucretsiz]").forEach(c => { c.disabled = false; c.checked = (ub.digerElle || ub.diger).includes(c.dataset.digerUcretsiz); });
   ucretsizKartGuncelle();
 }
 function ucretsizKartGuncelle() {
   const u = ucretsizAyarOku(), kart = document.getElementById("ucretsizCard");
   if (!kart) return;
   kart.dataset.tur = u.tur;
+  // MEB öncelikli: servis dışı diğer ödemeler işaretli ve kilitli; çıkınca elle verilmiş istisnalara döner
+  document.querySelectorAll("[data-diger-ucretsiz]").forEach(c => {
+    if (/^servis/i.test(c.dataset.digerUcretsiz)) return;
+    if (u.tur === "meb") { if (!c.disabled) c.dataset.elle = c.checked ? "1" : "0"; c.checked = true; c.disabled = true; }
+    else if (c.disabled) { c.disabled = false; c.checked = c.dataset.elle === "1"; }
+  });
+  const mebNot = document.getElementById("ucretsizMebNot"); if (mebNot) mebNot.style.display = u.tur === "meb" ? "" : "none";
   document.getElementById("ucretsizMahsupAlan").style.display = u.tur === "mahsup" ? "" : "none";
   document.getElementById("ayarUcretsizNot").style.display = u.tur || Object.keys(u.diger).length ? "" : "none";
   const m = document.getElementById("ayarMahsupAylik"); if (m) m.disabled = !(u.tur === "mahsup" && u.kapsam === "kismi");
@@ -48734,7 +48782,7 @@ function ucretsizKartGuncelle() {
   document.querySelectorAll("[data-diger-ucretsiz]").forEach(c => c.closest(".diger-ucret-card")?.classList.toggle("ucretsiz", c.checked));
 }
 window.ucretsizAyarDegisti = function() { ucretsizKartGuncelle(); recalcTotals(); };
-window.pesinAyarDegisti = function() { updatePesinCard(); recalcTotals(); };
+window.pesinAyarDegisti = function() { kismiKalanAyiDoldur(); updatePesinCard(); recalcTotals(); };
 
 function updatePesinCard() {
   const card = document.getElementById("pesinCard");
@@ -49062,7 +49110,7 @@ function recalcTotals() {
   if (pesin) taksitLabel += pesinAyar.tur === "kismi" ? " (kısmi peşin)" : " (peşin)";
   const kismiOzet = document.getElementById("kismiPesinOzet");
   if (kismiOzet) kismiOzet.textContent = pesinAyar.tur === "kismi"
-    ? `Yıllık net ${Math.round(aidatNet).toLocaleString("tr-TR")} TL · Peşin ${Math.round(pesinAyar.kismi).toLocaleString("tr-TR")} TL · Aylara kalan ${Math.round(Math.max(0, aidatNet - pesinAyar.kismi)).toLocaleString("tr-TR")} TL`
+    ? `Yıllık net ${Math.round(aidatNet).toLocaleString("tr-TR")} TL · Peşin ${Math.round(pesinAyar.kismi).toLocaleString("tr-TR")} TL · Kalan ${Math.round(Math.max(0, aidatNet - pesinAyar.kismi)).toLocaleString("tr-TR")} TL`
     : "";
   document.getElementById("totalTaksit").textContent = taksitLabel;
 
@@ -49339,8 +49387,8 @@ window.saveAyarlar = async function(sadeceAidat = false) {
   let ucrAlanlar;
   try { ucrAlanlar = ortakUcretsizAlanlari({ ...ucrMevcut, aylikAidat: aidat }, ucrSecim, { email: currentUser?.email || "" }); }
   catch (e) { showToast(e.message, "error"); return; }
-  const ucrOnce = ortakUcretsizBilgisi(ucrMevcut), ucrYeni = ortakUcretsizBilgisi(ucrAlanlar);
-  const ucrImza = u => JSON.stringify([u.tur, u.kapsam, u.aylikMahsup, u.not, [...u.diger].sort()]);
+  const ucrOnce = ortakUcretsizBilgisi(ucrMevcut), ucrYeni = ortakUcretsizBilgisi({ ...ucrAlanlar, digerUcretler });
+  const ucrImza = u => JSON.stringify([u.tur, u.meb, u.kapsam, u.aylikMahsup, u.not, [...u.digerElle].sort()]);
   if (ucrImza(ucrOnce) === ucrImza(ucrYeni)) {
     // Değişmediyse geçmiş ve son değiştiren korunur
     ucrAlanlar.ucretsizGecmis = ucrMevcut.ucretsizGecmis || [];
@@ -49369,6 +49417,8 @@ window.saveAyarlar = async function(sadeceAidat = false) {
     pesinTuru: pesinAyar.tur,
     pesinIndirimOrani: pesin ? pesinAyar.oran : 0,
     kismiPesinTutar: pesinAyar.tur === "kismi" ? Math.round(pesinAyar.kismi) : 0,
+    kismiKalanSekli: pesinAyar.tur === "kismi" ? pesinAyar.kalanSekli : "",
+    kismiKalanAyi: pesinAyar.tur === "kismi" && pesinAyar.kalanSekli === "tek" ? pesinAyar.kalanAyi : "",
     yazOkulu: yazOkulu,
     taksitBaslangicTarihi: document.getElementById("ayarTaksitBaslangicTarihi") ? document.getElementById("ayarTaksitBaslangicTarihi").value || "" : "",
     burs: document.getElementById("ayarBurs") ? document.getElementById("ayarBurs").checked : false,
@@ -49619,7 +49669,7 @@ window.yeniOgrenciOdemeOzeti = function() {
     ? `Yıllık toplam: ${tl(a.yillikToplam)} · Ön ödeme yok · 10 × ${tl(aylik)}`
     : `Yıllık toplam: ${tl(a.yillikToplam)} · Ön ödeme: ${tl(a.onOdeme)} · I. dönem: 5 × ${tl(a.iDonemAylik)} · II. dönem: 5 × ${tl(a.iiDonemAylik)}`;
   const m = Number(document.getElementById("yoMahsupAylik")?.value) || 0;
-  ozet.textContent = ucr === "ucretsiz" || ucr === "mahsup" ? `${ucr === "mahsup" ? "Mahsup" : "Ücretsiz"}: veliden aylık ödeme istenmez · normal ${plan.replace("Yıllık toplam: ", "yıllık ")}`
+  ozet.textContent = ucr === "ucretsiz" || ucr === "mahsup" || ucr === "meb" ? `${ucr === "mahsup" ? "Mahsup" : ucr === "meb" ? "MEB öncelikli ücretsiz (servis dışı diğer ödemeler de ücretsiz)" : "Ücretsiz"}: veliden aylık ödeme istenmez · normal ${plan.replace("Yıllık toplam: ", "yıllık ")}`
     : ucr === "mahsup_kismi" ? `Kısmi mahsup: her aydan ${tl(m)} düşülür, veli aylık yaklaşık ${tl(Math.max(0, aylik - m))} öder · normal ${plan.replace("Yıllık toplam: ", "yıllık ")}` : plan;
 };
 
@@ -50546,13 +50596,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=287");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=288");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v287";
+          const anahtar = "portalSwReload_v288";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

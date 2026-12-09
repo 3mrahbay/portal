@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {odemePlani, ucretsizBilgisi, kartOzeti} from '../js/finans/core.js';
+import {odemePlani, ucretsizBilgisi, kartOzeti, tlGirdi} from '../js/finans/core.js';
 import {ogrenciKaydi, planSatirlari} from '../js/finans/data.js';
 import {odemeMatrisi, suzgecUygun, sutunlar} from '../js/finans/odemeler/cekirdek.js';
 import {ucretsizAlanlari} from '../js/finans/odemeler/ucretsiz.js';
@@ -20,7 +20,7 @@ test('ücretsiz: aidat kalemleri sıfır, borç ve gecikme yok, diğer ödemeler
   const eyl = p.satirlar.find(r => r.id === '2026-09');
   assert.deepEqual([eyl.beklenen, eyl.kalan, eyl.durum, eyl.normalTutar, eyl.ucretsiz], [0, 0, 'ucretsiz', 30000, 'ucretsiz']);
   assert.equal(p.satirlar.find(r => r.id === 'diger-egitimMateryali').beklenen, 5000);
-  assert.deepEqual(p.ucretsiz, {tur: 'ucretsiz', kapsam: 'tam', aylikMahsup: 0, not: 'Personel çocuğu', diger: []});
+  assert.deepEqual(p.ucretsiz, {tur: 'ucretsiz', meb: false, kapsam: 'tam', aylikMahsup: 0, not: 'Personel çocuğu', diger: [], digerElle: []});
   assert.equal(kartOzeti({aidatAyarlari: {...A, digerUcretler: {}, ucretsizTuru: 'ucretsiz'}}, now).baslik, 'Aylık ödemeler bu dönem ücretsiz');
   assert.equal(planDurumu(eyl), 'Ücretsiz');
 });
@@ -99,8 +99,48 @@ test('Portal bağlantısı: ilk kayıt, aidat ayarları, Ödemeler penceresi, an
   assert.match(h, /id="ucretsizCard"/); assert.equal((h.match(/<input type="checkbox" data-diger-ucretsiz="/g) || []).length, 5);
   assert.match(h, /\.\.\.ucrAlanlar,/); assert.match(h, /toplamBeklenen: Math\.round\(yillikToplam - ucrDusus - ucrDigerDusus\)/);
   assert.match(h, /ucretsizAyarYukle\(a\)/); assert.match(h, /plan\.ucretsiz\?\.kapsam === "tam"\) \{ ucretsizSayisi\+\+; return; \}/);
-  assert.match(h, /import \{ucretsizAlanlari as ortakUcretsizAlanlari\} from "\.\/js\/finans\/odemeler\/ucretsiz\.js\?v=1"/);
+  assert.match(h, /import \{ucretsizAlanlari as ortakUcretsizAlanlari\} from "\.\/js\/finans\/odemeler\/ucretsiz\.js\?v=2"/);
   const s = readFileSync(new URL('../js/finans/odemeler/sayfa.js', import.meta.url), 'utf8');
   assert.match(s, /data-ucretsiz>/); assert.match(s, /ucretsizPenceresi\(kok, ctx, \{o, veri: veri\?\.veri, kalemId: h\.kalemId, yenile\}\)/);
   assert.match(s, /data-suz="ucretsiz"/);
+});
+
+test('MEB öncelikli ücretsiz (Kanun md. 13, Yönetmelik md. 58/5): servis dışı tüm diğer ödemeler de ücretsiz, servis sözleşmeye göre', () => {
+  const ayar = {...A, digerUcretler: {egitimMateryali: 5000, okulKiyafeti: 3000, ormanKiyafeti: 2000, servis1: 9000}};
+  const alan = ucretsizAlanlari(ayar, {tur: 'meb', diger: {okulKiyafeti: true, servis1: false}}, {email: 'm@x', zaman: 'T'});
+  assert.deepEqual([alan.ucretsizTuru, alan.mebOncelikli, alan.digerUcretsiz], ['ucretsiz', true, {}], 'servis dışı kalemler ayrıca saklanmaz');
+  assert.equal(alan.ucretsizGecmis.at(-1).yeni, 'Ücretsiz (MEB öncelikli)');
+  const p = odemePlani({aidatAyarlari: {...ayar, ...alan}, digerOdemeler: {kitap: {tutar: 1500}}}, now);
+  assert.equal(p.toplam, 9000, 'yalnız servis kalır');
+  for (const k of ['egitimMateryali', 'okulKiyafeti', 'ormanKiyafeti', 'kitap']) assert.equal(p.satirlar.find(r => r.id === 'diger-' + k).durum, 'ucretsiz', k);
+  assert.equal(p.satirlar.find(r => r.id === 'diger-servis1').beklenen, 9000);
+  const servisDe = ucretsizAlanlari(ayar, {tur: 'meb', diger: {servis1: true}});
+  assert.equal(odemePlani({aidatAyarlari: {...ayar, ...servisDe}}, now).toplam, 0, 'servis istisnası ayrıca verilebilir');
+  const ub = ucretsizBilgisi({...ayar, ...alan});
+  assert.deepEqual([ub.tur, ub.meb, ub.diger.sort()], ['ucretsiz', true, ['egitimMateryali', 'okulKiyafeti', 'ormanKiyafeti']]);
+  const burs = odemePlani({aidatAyarlari: {...ayar, ucretsizTuru: 'ucretsiz'}}, now);
+  assert.equal(burs.toplam, 19000, 'okul bursunda diğer ödemeler normal kalır');
+  assert.equal(ucretsizBilgisi({...ayar, ucretsizTuru: 'mahsup', mebOncelikli: true}).meb, false, 'MEB işareti yalnız ücretsizde geçerli');
+});
+
+test('kısmi mahsup tutarı: kuruşlu tutar formdan tekrar kaydedilince değişmez', () => {
+  const ilk = ucretsizAlanlari(A, {tur: 'mahsup', kapsam: 'kismi', aylik: '2.000,50'});
+  assert.equal(ilk.mahsupAylikTutar, 2000.5);
+  const ub = ucretsizBilgisi({...A, ...ilk});
+  const formDegeri = tlGirdi(ub.aylikMahsup);
+  assert.equal(formDegeri, '2000,5');
+  assert.equal(ucretsizAlanlari(A, {tur: 'mahsup', kapsam: 'kismi', aylik: formDegeri}).mahsupAylikTutar, 2000.5);
+  for (const [g, b] of [['2000.50', 2000.5], ['20.000', 20000], ['20000', 20000], ['1.250,75', 1250.75]]) assert.equal(ucretsizAlanlari(A, {tur: 'mahsup', kapsam: 'kismi', aylik: g}).mahsupAylikTutar, b, g);
+  const k = readFileSync(new URL('../js/finans/odemeler/ucretsiz.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(k, /replace\(\/\\\.\/g, ''\)/, 'binlik noktayı körlemesine silen okuma kalmadı');
+  assert.match(k, /value="\$\{ub\.aylikMahsup \? esc\(tlGirdi\(ub\.aylikMahsup\)\)/);
+});
+
+test('Portal bağlantısı: MEB öncelikli seçeneği aidat ayarları, ilk kayıt ve Ödemeler penceresinde', () => {
+  const h = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(h, /name="ayarUcretsizTuru" value="meb"/); assert.match(h, /<option value="meb">🏛️ MEB öncelikli ücretsiz/);
+  assert.match(h, /value="\$\{ub\.meb \? "meb" : ub\.tur\}"/);
+  assert.match(h, /ucrYeni = ortakUcretsizBilgisi\(\{ \.\.\.ucrAlanlar, digerUcretler \}\)/);
+  const u = readFileSync(new URL('../js/finans/odemeler/ucretsiz.js', import.meta.url), 'utf8');
+  assert.match(u, /\['meb', '🏛️ MEB öncelikli ücretsiz'/);
 });

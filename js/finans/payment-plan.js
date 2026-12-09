@@ -1,6 +1,6 @@
 import {esc,para,bugun} from './core.js';
 const SCHOOL='Bir Çiçek Koleji Anaokulu';
-export const planDurumu=r=>r.ucretsiz&&r.beklenen<=0&&!(r.odenen>0)?(r.ucretsiz==='mahsup'?'Mahsup':'Ücretsiz'):r.beklenen<=0?'Tanımlanmamış':r.kalan<=0?'Ödendi':r.odenen>0?'Kısmen ödendi':'Bekliyor';
+export const planDurumu=r=>r.kapsar&&r.beklenen<=0&&!(r.odenen>0)?(r.kapsar==='pesin'?'Peşine dahil':'Kalan ödemeye dahil'):r.ucretsiz&&r.beklenen<=0&&!(r.odenen>0)?(r.ucretsiz==='mahsup'?'Mahsup':'Ücretsiz'):r.beklenen<=0?'Tanımlanmamış':r.kalan<=0?'Ödendi':r.odenen>0?'Kısmen ödendi':'Bekliyor';
 export function planGruplari(plan){return [
  ['Peşin ödeme',plan.satirlar.filter(r=>r.id==='__pesin')],
  ['Ön ödeme',plan.satirlar.filter(r=>r.id==='__onOdeme')],

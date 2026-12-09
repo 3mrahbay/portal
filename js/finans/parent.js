@@ -2,7 +2,7 @@ import {odemePlaniAc} from './payment-plan.js';
 import {dekontHazirla,dekontluBildirim,dekontIndir} from './receipts.js';
 import {ODEME_HESABI} from './account.js';
 import {esc,para,bugun,kartOzeti,odemePlani,bildirimKalemi,sirala,kurus} from './core.js';
-const statuses={odendi:'Ödendi',kismi:'Kısmen ödendi',gecikmis:'Gecikti',bekliyor:'Ödenmedi',tanimsiz:'Tanımlanmamış',ucretsiz:'Ücretsiz',mahsup:'Mahsup'};
+const statuses={odendi:'Ödendi',kismi:'Kısmen ödendi',gecikmis:'Gecikti',bekliyor:'Ödenmedi',tanimsiz:'Tanımlanmamış',ucretsiz:'Ücretsiz',mahsup:'Mahsup',pesinKapsar:'Peşine dahil',kalanKapsar:'Kalan ödemeye dahil'};
 const TEKRAR_KONTROL_DURUMLARI=new Set(['bekliyor','beklemede','onayli','onaylandi']);
 export function odemeBildirimEslesir(a,b){
  if(!a||!b)return false;

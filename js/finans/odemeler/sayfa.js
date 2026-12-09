@@ -7,24 +7,25 @@
 // Bu sayfa ödeme tutarı yazmaz; ödemeler öğrenci hesabından ve veli
 // bildirimi onayından girilir, burada aynı kayıttan anında hesaplanır.
 // ═══════════════════════════════════════════════════════════════
-import {esc,para,bugun,kurus} from '../core.js';
+import {esc,para,bugun,kurus,tlCoz,tlGirdi} from '../core.js';
 import {okulVerisi,sinirliMap} from '../data.js?v=256';
 import {theme} from '../invoices/ui.js?v=258';
 import {readDrafts,draftRows} from '../invoices/drafts.js?v=256';
 import {zenginlestir} from '../invoices/workspace.js?v=258';
-import {faturaDurumu,DURUMLAR,yetkili as faturaYetkili,faturaKes} from '../invoices/sayfa.js?v=259';
+import {faturaDurumu,DURUMLAR,yetkili as faturaYetkili,faturaKes} from '../invoices/sayfa.js?v=260';
 import {hesapAc,hatirlatmaAc} from '../payment-workspace.js';
 import {hesapOku,hatirlatmaTaslagi,hatirlatmaGonder,planSatiriImzasi} from '../payment-actions.js';
 import {TAHSILAT_YONTEMLERI,muhasebeTahsilatiKaydet,muhasebeTahsilatiGeriAl} from './tahsilat.js?v=1';
-import {ucretsizPenceresi} from './ucretsiz.js?v=1';
+import {ucretsizPenceresi} from './ucretsiz.js?v=2';
+import {kismiPenceresi, kismiNeden, ayAdi} from './kismi.js?v=1';
 import {
   odemeYetkili,odemeMatrisi,ODEME_DURUMLARI,FATURA_GRUP_ADI,SUZGECLER,PLAN_SUZGECLERI,suzgecUygun,aySatirlari,faturaIsKuyrugu,
   sonHatirlatmaHaritasi,hatirlatmaAdaylari,kalemUzunAdi,VARSAYILAN_HATIRLATMA_ARALIGI
-} from './cekirdek.js?v=3';
+} from './cekirdek.js?v=4';
 
 function css() {
   if (!document.getElementById('faturaSayfaCss')) { const l = document.createElement('link'); l.id = 'faturaSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('../invoices/sayfa.css?v=258', import.meta.url).href; document.head.append(l); }
-  if (!document.getElementById('odemelerSayfaCss')) { const l = document.createElement('link'); l.id = 'odemelerSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('./sayfa.css?v=4', import.meta.url).href; document.head.append(l); }
+  if (!document.getElementById('odemelerSayfaCss')) { const l = document.createElement('link'); l.id = 'odemelerSayfaCss'; l.rel = 'stylesheet'; l.href = new URL('./sayfa.css?v=6', import.meta.url).href; document.head.append(l); }
 }
 const trTarih = s => /^\d{4}-\d{2}-\d{2}/.test(s || '') ? new Date(s.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('tr-TR', {day: 'numeric', month: 'short', timeZone: 'UTC'}) : '';
 const kisaPara = v => { const n = Number(v) || 0; return n >= 1e6 ? (n / 1e6).toLocaleString('tr-TR', {maximumFractionDigits: 2}) + ' mn ₺' : n >= 1000 ? (n / 1000).toLocaleString('tr-TR', {maximumFractionDigits: 1}) + ' bin ₺' : para(n); };
@@ -69,23 +70,42 @@ function hucreBasligi(o, k, h) {
   if (h.fatura) p.push(h.fatura.ad + (h.fatura.no.length ? ' · No ' + h.fatura.no.join(', ') : ''));
   if (h.bildirim) p.push('Veli ödeme bildirimi onay bekliyor');
   if (h.elle) p.push('Tutar elle girilmiş, tahsilat hareketi yok');
+  if (h.kalanOdeme) p.push(kismiNeden(h, o.kismiPesin));
   if (h.normalTutar !== undefined && !h.mahsup) p.push(`Normal tutar ${para(h.normalTutar)} · veliden istenmez`);
   if (h.mahsup) p.push(`Mahsup ${para(h.mahsup)} düşüldü (normal ${para(h.normalTutar)})`);
   return p.join(' · ');
 }
+// Kısmi peşin: kalan ödemenin ne zaman / nasıl kapanacağı
+function kismiRozet(o) {
+  const k = o.kismiPesin; if (!k || !(k.kalan > 0)) return '';
+  const ay = k.ay ? ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'][Number(k.ay.slice(5)) - 1] + ' ' + k.ay.slice(2, 4) : '';
+  return `<span class="od-plan" data-plan="kismi_kalan" title="${esc(`Peşin ${para(k.pesin)} ilk ${k.pesinAySayisi} ayı kapatır · kalan ${para(k.kalan)} ${k.sekli === 'tek' ? ay + ' tek seferde' : 'kalan aylara aylık'}`)}">kalan ${esc(kisaPara(k.kalan))}${k.sekli === 'tek' ? ' · ' + esc(ay) : ' · aylık'}</span>`;
+}
+// Peşin hücresinin penceresindeki açıklama (kısmi peşin)
+function kismiPesinMetni(o) {
+  const k = o.kismiPesin, oran = `%${esc(String(o.pesinOrani))}`;
+  if (!k) return `Yıllık aidatın bir kısmı peşin ödeniyor; indirim (${oran}) tüm yıllık tutara uygulanır.`;
+  const kalan = !(k.kalan > 0) ? 'Kalan yok; peşin bütün ayları kapatır.'
+    : k.sekli === 'tek' ? `Kalan <b>${esc(para(k.kalan))}</b>, <b>${esc(ayAdi(k.ay))}</b> ayında tek seferde ödenir.`
+    : `Kalan <b>${esc(para(k.kalan))}</b>, peşinin kapatmadığı ${Object.values(k.aylar || {}).filter(x => x.beklenen > 0).length} aya aylık ücretle bölünür.`;
+  return `Kısmi peşin (${oran} indirim tüm yıllık tutara). Peşin <b>${esc(para(k.pesin))}</b>, ilk ayından başlayarak aylık ${esc(para(k.aylik))} ile <b>${k.pesinAySayisi} ayı</b> kapatır. ${kalan} Diğer ödemeler bu hesaba karışmaz. Değiştirmek için aşağıdaki “Kalan ödeme ayarı…”.`;
+}
 // Çocuk satırındaki ücretsiz / mahsup rozeti
 function ucretsizRozet(o) {
   if (!o.ucretsiz) return o.digerUcretsiz?.length ? `<span class="od-plan" data-plan="ucretsiz" title="Diğer ödemelerde ücretsiz istisna">🎁 ${o.digerUcretsiz.length} kalem ücretsiz</span>` : '';
-  const ad = o.ucretsiz === 'mahsup' ? (o.ucretsizKapsam === 'kismi' ? `🤝 Mahsup −${kisaPara(o.mahsupAylik)}/ay` : '🤝 Mahsup') : '🎁 Ücretsiz';
+  const ad = o.ucretsiz === 'mahsup' ? (o.ucretsizKapsam === 'kismi' ? `🤝 Mahsup −${kisaPara(o.mahsupAylik)}/ay` : '🤝 Mahsup') : o.mebOncelikli ? '🏛️ MEB ücretsiz' : '🎁 Ücretsiz';
   return `<span class="od-plan" data-plan="${o.ucretsiz}" title="${esc((o.ucretsizNot ? o.ucretsizNot + ' · ' : '') + 'Bu dönem vazgeçilen: ' + para(o.vazgecilen))}">${esc(ad)}</span>`;
 }
 function hucreHtml(o, k, h) {
   if (!h || h.durum === 'bos') return '<td class="fm-bos"></td>';
   if (h.durum === 'yok') return `<td><span class="od-hucre" data-durum="yok" title="${esc(h.neden)}" aria-label="${esc(h.neden)}"><span>Yok</span></span></td>`;
-  if (h.durum === 'pesinKapsar') return `<td><button type="button" class="od-hucre" data-durum="pesinKapsar" data-ogr="${esc(o.id)}" data-kalem="__pesin" title="${esc(o.ad + ' · ' + h.neden)}" aria-label="${esc(o.ad + ' · ' + k.etiket + ' · ' + h.neden)}"><span>Peşin</span></button></td>`;
+  if (h.durum === 'pesinKapsar' || h.durum === 'kalanKapsar') {
+    const neden = h.neden || kismiNeden(h, o.kismiPesin), hedef = h.durum === 'kalanKapsar' && o.kismiPesin?.ay ? o.kismiPesin.ay : '__pesin';
+    return `<td><button type="button" class="od-hucre" data-durum="${h.durum}" data-ogr="${esc(o.id)}" data-kalem="${esc(hedef)}" title="${esc(o.ad + ' · ' + neden)}" aria-label="${esc(o.ad + ' · ' + k.etiket + ' · ' + neden)}"><span>${h.durum === 'kalanKapsar' ? 'Kalan' : 'Peşin'}</span></button></td>`;
+  }
   const t = ODEME_DURUMLARI[h.durum], baslik = hucreBasligi(o, k, h);
   const alt = h.durum === 'kismi' || (h.durum === 'gecikti' && kurus(h.odenen) > 0) ? `<small>−${esc(kisaPara(h.kalan))}</small>` : h.durum === 'fazla' ? `<small>+${esc(kisaPara(h.fazla))}</small>` : '';
-  return `<td><button type="button" class="od-hucre" data-durum="${h.durum}"${h.elle ? ' data-elle="1"' : ''}${h.mahsup && h.durum !== 'mahsup' ? ' data-mahsup="1"' : ''} data-ogr="${esc(o.id)}" data-kalem="${esc(k.id)}" title="${esc(baslik)}" aria-label="${esc(baslik)}"><span>${esc(t.kisa)}</span>${alt}${h.bildirim ? '<i class="od-bildirim" aria-hidden="true"></i>' : ''}${h.fatura ? `<b class="od-fatura" data-f="${h.fatura.grup}" aria-hidden="true">F</b>` : ''}</button></td>`;
+  return `<td><button type="button" class="od-hucre" data-durum="${h.durum}"${h.elle ? ' data-elle="1"' : ''}${h.mahsup && h.durum !== 'mahsup' ? ' data-mahsup="1"' : ''}${h.kalanOdeme ? ' data-kalan="1"' : ''} data-ogr="${esc(o.id)}" data-kalem="${esc(k.id)}" title="${esc(baslik)}" aria-label="${esc(baslik)}"><span>${esc(t.kisa)}</span>${alt}${h.bildirim ? '<i class="od-bildirim" aria-hidden="true"></i>' : ''}${h.fatura ? `<b class="od-fatura" data-f="${h.fatura.grup}" aria-hidden="true">F</b>` : ''}</button></td>`;
 }
 export function matrisHtml(m, {ara = '', sinif = '', suzgec = '', sutun = 'tum', kart = false, planSec = ''} = {}) {
   const q = ara.toLocaleLowerCase('tr');
@@ -94,15 +114,15 @@ export function matrisHtml(m, {ara = '', sinif = '', suzgec = '', sutun = 'tum',
   if (kart) return kartlarHtml(liste, kolonlar);
   const top = k => liste.reduce((s, o) => s + kurus(o[k]), 0) / 100;
   return `<div class="fm-tablo-kap"><table class="fm-tablo od-tablo"><thead><tr><th scope="col">Çocuk</th>${kolonlar.map(k => `<th scope="col" data-tur="${k.tur}">${esc(k.etiket)}</th>`).join('')}<th scope="col" class="od-sag" title="Bu aya kadar ödenmesi gereken; gelecek aylar hariç">Açık borç</th><th scope="col" class="od-sag">Gecikmiş</th><th scope="col">Son hatırlatma</th></tr></thead><tbody>${
-    liste.map(o => `<tr><th scope="row"><button type="button" class="od-cocuk" data-hesap="${esc(o.id)}" title="Öğrenci hesabını aç"><b>${esc(o.ad)}</b><small>${esc(o.sinif || 'Sınıf yok')}${o.bildirim ? ' · <em>bildirim var</em>' : ''}</small><span class="od-plan" data-plan="${o.plan}">${esc(o.planAdi)}${o.plan === 'pesin' || o.plan === 'kismi_pesin' ? ' %' + esc(String(o.pesinOrani)) : ''}</span>${ucretsizRozet(o)}</button></th>${kolonlar.map(k => hucreHtml(o, k, o.hucreler[k.id])).join('')}<td class="od-sag od-kalan" data-sifir="${o.acik ? 'hayir' : 'evet'}" title="Dönem kalanı (gelecek aylar dahil): ${esc(para(o.kalan))}">${o.plansiz ? '<span class="od-soluk">Plan yok</span>' : o.acik ? esc(para(o.acik)) : '✓'}</td><td class="od-sag od-geciken">${o.geciken ? esc(para(o.geciken)) : '<span class="od-soluk">—</span>'}</td><td class="od-hatirlatma">${o.sonHatirlatma ? esc(trTarih(o.sonHatirlatma)) : '<span class="od-soluk">—</span>'}</td></tr>`).join('')
+    liste.map(o => `<tr><th scope="row"><button type="button" class="od-cocuk" data-hesap="${esc(o.id)}" title="Öğrenci hesabını aç"><b>${esc(o.ad)}</b><small>${esc(o.sinif || 'Sınıf yok')}${o.bildirim ? ' · <em>bildirim var</em>' : ''}</small><span class="od-plan" data-plan="${o.plan}">${esc(o.planAdi)}${o.plan === 'pesin' || o.plan === 'kismi_pesin' ? ' %' + esc(String(o.pesinOrani)) : ''}</span>${kismiRozet(o)}${ucretsizRozet(o)}</button></th>${kolonlar.map(k => hucreHtml(o, k, o.hucreler[k.id])).join('')}<td class="od-sag od-kalan" data-sifir="${o.acik ? 'hayir' : 'evet'}" title="Dönem kalanı (gelecek aylar dahil): ${esc(para(o.kalan))}">${o.plansiz ? '<span class="od-soluk">Plan yok</span>' : o.acik ? esc(para(o.acik)) : '✓'}</td><td class="od-sag od-geciken">${o.geciken ? esc(para(o.geciken)) : '<span class="od-soluk">—</span>'}</td><td class="od-hatirlatma">${o.sonHatirlatma ? esc(trTarih(o.sonHatirlatma)) : '<span class="od-soluk">—</span>'}</td></tr>`).join('')
     || `<tr><td colspan="${kolonlar.length + 4}" class="fm-yok">Eşleşen çocuk yok.</td></tr>`}</tbody>${liste.length ? `<tfoot><tr><th scope="row">${liste.length} çocuk</th><td colspan="${kolonlar.length}"></td><td class="od-sag" title="Dönem kalanı: ${esc(para(top('kalan')))}">${esc(para(top('acik')))}</td><td class="od-sag">${esc(para(top('geciken')))}</td><td></td></tr></tfoot>` : ''}</table></div>`;
 }
 
 // Telefon görünümü: her çocuk bir kart, kalemler küçük hücreler halinde alt alta
 function kartlarHtml(liste, kolonlar) {
   if (!liste.length) return '<p class="fm-yok">Eşleşen çocuk yok.</p>';
-  return `<div class="od-kartlar">${liste.map(o => `<article class="od-kart"><header><button type="button" class="od-cocuk" data-hesap="${esc(o.id)}"><b>${esc(o.ad)}</b><small>${esc(o.sinif || 'Sınıf yok')}${o.bildirim ? ' · <em>bildirim var</em>' : ''}</small><span class="od-plan" data-plan="${o.plan}">${esc(o.planAdi)}${o.plan === 'pesin' || o.plan === 'kismi_pesin' ? ' %' + esc(String(o.pesinOrani)) : ''}</span>${ucretsizRozet(o)}</button><div class="od-kart-tutar">${o.plansiz ? '<span class="od-soluk">Plan yok</span>' : o.acik ? `<b>${esc(para(o.acik))}</b><small>açık borç</small>` : '<b class="od-tamam">✓ Borç yok</b>'}${o.geciken ? `<small class="od-geciken">${esc(para(o.geciken))} gecikmiş</small>` : ''}</div></header>
-    <div class="od-kart-hucreler">${kolonlar.map(k => { const h = o.hucreler[k.id]; if (!h || ['bos', 'yok', 'pesinKapsar', 'ucretsiz', 'mahsup'].includes(h.durum)) return ''; return `<div class="od-mini"><small>${esc(k.etiket)}</small>${hucreHtml(o, k, h).replace(/^<td>|<\/td>$/g, '')}</div>`; }).join('')}</div>
+  return `<div class="od-kartlar">${liste.map(o => `<article class="od-kart"><header><button type="button" class="od-cocuk" data-hesap="${esc(o.id)}"><b>${esc(o.ad)}</b><small>${esc(o.sinif || 'Sınıf yok')}${o.bildirim ? ' · <em>bildirim var</em>' : ''}</small><span class="od-plan" data-plan="${o.plan}">${esc(o.planAdi)}${o.plan === 'pesin' || o.plan === 'kismi_pesin' ? ' %' + esc(String(o.pesinOrani)) : ''}</span>${kismiRozet(o)}${ucretsizRozet(o)}</button><div class="od-kart-tutar">${o.plansiz ? '<span class="od-soluk">Plan yok</span>' : o.acik ? `<b>${esc(para(o.acik))}</b><small>açık borç</small>` : '<b class="od-tamam">✓ Borç yok</b>'}${o.geciken ? `<small class="od-geciken">${esc(para(o.geciken))} gecikmiş</small>` : ''}</div></header>
+    <div class="od-kart-hucreler">${kolonlar.map(k => { const h = o.hucreler[k.id]; if (!h || ['bos', 'yok', 'pesinKapsar', 'kalanKapsar', 'ucretsiz', 'mahsup'].includes(h.durum)) return ''; return `<div class="od-mini"><small>${esc(k.etiket)}</small>${hucreHtml(o, k, h).replace(/^<td>|<\/td>$/g, '')}</div>`; }).join('')}</div>
     ${o.sonHatirlatma ? `<footer>Son hatırlatma: ${esc(trTarih(o.sonHatirlatma))}</footer>` : ''}</article>`).join('')}</div>`;
 }
 
@@ -150,7 +170,7 @@ function detayPenceresi(kok, ctx, {o, h, faturaKayitlari, faturaGorunur, yenile}
     ${faturaGorunur && h.fatura ? `<div><dt>Fatura</dt><dd>${esc(h.fatura.ad)}${h.fatura.no.length ? ' · No ' + esc(h.fatura.no.join(', ')) : ''}</dd></div>` : ''}
   </dl>
   ${h.bildirim ? `<p class="od-uyari" data-ton="info">Velinin bu kalem için ${h.bildirim} ödeme bildirimi onay bekliyor. Öğrenci hesabından kontrol edip onaylayın; onaylanınca tutar buraya kendiliğinden işlenir.</p>` : ''}
-  ${h.kalemId === '__pesin' ? `<p class="od-uyari" data-ton="info">${o.plan === 'pesin' ? `Yıllık aidat tek seferde peşin ödeniyor (%${esc(String(o.pesinOrani))} peşin indirimi dahil). Aylar ayrıca ödenmez.` : `Yıllık aidatın bir kısmı peşin ödeniyor; indirim (%${esc(String(o.pesinOrani))}) tüm yıllık tutara uygulanır, kalan aylık taksitlerle ödenir.`}</p>` : ''}
+  ${h.kalemId === '__pesin' ? `<p class="od-uyari" data-ton="info">${o.plan === 'pesin' ? `Yıllık aidat tek seferde peşin ödeniyor (%${esc(String(o.pesinOrani))} peşin indirimi dahil). Aylar ayrıca ödenmez.` : kismiPesinMetni(o)}</p>` : ''}
   ${h.kalemId === '__pesin' && !(kurus(h.odenen) > 0) ? '<p class="od-uyari" data-ton="warn">Aidat ekranındaki “peşin” işareti tek başına ödeme sayılmaz. Veli peşin ödediyse tutarı ve ödeme tarihini aşağıdan girin; faturası da bu tahsilata bağlanır.</p>' : ''}
   ${h.durum === 'ucretsiz' || h.durum === 'mahsup' ? `<p class="od-uyari" data-ton="info">${h.durum === 'mahsup' ? 'Bu kalem mahsupla karşılanıyor' : 'Bu kalem bu dönem ücretsiz'}: normal tutar ${esc(para(h.normalTutar || 0))}. Veliden istenmez; borç, tahsilat ve toplamlara girmez.${o.ucretsizNot ? ' · ' + esc(o.ucretsizNot) : ''}</p>` : ''}
   ${h.mahsup && h.durum !== 'mahsup' ? `<p class="od-uyari" data-ton="info">Kısmi mahsup: normal ${esc(para(h.normalTutar))} tutardan ${esc(para(h.mahsup))} düşüldü; veli ${esc(para(h.beklenen))} öder.</p>` : ''}
@@ -162,11 +182,13 @@ function detayPenceresi(kok, ctx, {o, h, faturaKayitlari, faturaGorunur, yenile}
   ${hareketler.length ? `<div class="od-hareket-kap"><table class="od-hareket"><thead><tr><th>Tarih</th><th class="od-sag">Tutar</th><th>Yöntem</th>${faturaGorunur ? '<th>Fatura</th>' : ''}<th></th></tr></thead><tbody>${hareketler.map(x => `<tr${Number(x.tutar) < 0 ? ' class="od-ters"' : ''}><td>${esc(trTarih(x.tarih) || '—')}</td><td class="od-sag">${esc(para(x.tutar))}</td><td>${esc(x.tur === 'iade' ? 'İade' : x.tur === 'duzeltme' ? 'Düzeltme' + (x.neden ? ' · ' + x.neden : '') : x.eskiKayit ? 'Devreden' : (TAHSILAT_YONTEMLERI[x.yontem] || x.yontem || '—'))}${x.kaynak === 'muhasebe' && Number(x.tutar) > 0 ? `<small>Ödemeler ekranından · ${esc(x.giren || '')}${x.not ? ' · ' + esc(x.not) : ''}</small>` : ''}</td>${faturaGorunur ? `<td>${Number(x.tutar) > 0 ? faturaHucre(x.id || '') : ''}</td>` : ''}<td>${x.kaynak === 'muhasebe' && Number(x.tutar) > 0 && !hareketler.some(y => y.tersKayitId === x.id) ? `<button type="button" class="od-kucuk" data-geri="${esc(x.id)}">Geri al</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<p class="od-soluk">${kurus(h.odenen) > 0 ? 'Hareket kaydı yok (toplam tutar elle girilmiş).' : 'Henüz ödeme yok.'}</p>`}
   <div class="od-pencere-alt">
     <button type="button" data-hesap>Öğrenci hesabını aç</button>
+    ${o.kismiPesin ? '<button type="button" data-kismi>💎 Kalan ödeme ayarı…</button>' : ''}
     <button type="button" data-ucretsiz>${h.kalemId.startsWith('diger-') ? (h.durum === 'ucretsiz' ? '🎁 Ücretliye çevir…' : '🎁 Bu kalemi ücretsiz yap…') : (o.ucretsiz ? '🎁 Ücretsiz / mahsup ayarı…' : '🎁 Ücretsiz / mahsup yap…')}</button>
     ${h.kalan > 0 ? '<button type="button" data-hatirlat>Bu kalem için hatırlat</button>' : ''}
     ${faturaGorunur && kurus(h.odenen) > 0 ? '<button type="button" class="od-birincil" data-fatura>🧾 Faturasını kes</button>' : ''}
   </div>`;
   govde.querySelector('[data-hesap]').onclick = () => { d.close(); hesapAc(kok, ctx, {ogrenciId: o.id, donem: ctx.donem, onDirtyClose: yenile}); };
+  govde.querySelector('[data-kismi]')?.addEventListener('click', () => { d.close(); kismiPenceresi(kok, ctx, {o, veri: veri?.veri, yenile}); });
   govde.querySelector('[data-ucretsiz]').onclick = () => { d.close(); ucretsizPenceresi(kok, ctx, {o, veri: veri?.veri, kalemId: h.kalemId, yenile}); };
   govde.querySelector('[data-hatirlat]')?.addEventListener('click', () => { d.close(); hatirlatmaAc(kok, ctx, {ogrenciId: o.id, donem: ctx.donem, kalem: h.kalemId}); });
   govde.querySelector('[data-fatura]')?.addEventListener('click', () => { d.close(); faturaKes(ctx, {ogrenciId: o.id, kalemId: h.kalemId, onSaved: () => yenile()}); });
@@ -177,15 +199,8 @@ function detayPenceresi(kok, ctx, {o, h, faturaKayitlari, faturaGorunur, yenile}
 // ── Ödemeler penceresinden tahsilat ────────────────────────────
 // Ödenmemiş kalemde "Ödendi olarak kaydet", kısmi ödemede "Kalanı tamamla".
 // Tutar varsayılan olarak kalan borçtur; azaltılabilir (yine kısmi kalır), aşılamaz.
-const tlGirdi = v => (Number(v) || 0).toLocaleString('tr-TR', {minimumFractionDigits: 0, maximumFractionDigits: 2, useGrouping: false});
-// "37.000" (binlik nokta), "37000", "37.000,50", "37000,5" ve "37000.50" doğru okunur.
-export const tlCoz = s => {
-  let t = String(s ?? '').trim().replace(/\s|₺|tl$/gi, '');
-  if (!t || !/^[\d.,]+$/.test(t)) return NaN;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
-  const n = Number(t); return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
-};
+// TL girişi ortak: core.js › tlCoz / tlGirdi
+export {tlCoz};
 function tahsilatFormu(h, satir) {
   if (!(h.kalan > 0) || !satir) return '';
   // Velinin bekleyen bildirimi varken ayrıca tahsilat girmek çift kayıt doğurur.
@@ -359,7 +374,7 @@ export async function odemelerSayfasi(root, ctx) {
     <button type="button" class="od-tam-btn" data-tam aria-pressed="${tamSayfa}">${tamSayfa ? '↙ Normal Görünüme Dön' : '⛶ Tam Sayfa Yap'}</button></div>
     <section class="fm-cocuk od-bolum" ${gorunum === 'cocuk' ? '' : 'hidden'}>
       <div class="invoice-toolbar fm-arac"><label>Çocuk / veli ara<input id="odAra" value="${esc(ara)}" placeholder="Ad yazın"></label><label>Sınıf<select id="odSinif"><option value="">Tüm sınıflar</option>${siniflar.map(s => `<option ${s === sinif ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label><label>Göster<select id="odSuz">${Object.entries(SUZGECLER).map(([k, v]) => `<option value="${k}" ${k === suzgec ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label><label>Ödeme planı<select id="odPlan">${Object.entries(PLAN_SUZGECLERI).map(([k, v]) => `<option value="${k}" ${k === planSec ? 'selected' : ''}>${esc(v)}${k ? ' (' + m.ogrenciler.filter(o => o.plan === k).length + ')' : ''}</option>`).join('')}</select></label><label>Sütunlar<select id="odSutun"><option value="tum" ${sutun === 'tum' ? 'selected' : ''}>Aylar + ek kalemler</option><option value="ay" ${sutun === 'ay' ? 'selected' : ''}>Yalnız aylar</option><option value="ek" ${sutun === 'ek' ? 'selected' : ''}>Peşin, peşinat ve ek kalemler</option></select></label><button type="button" data-yenile>Yenile</button></div>
-      <details class="od-lejant-kap"${kartGorunumu() ? '' : ' open'}><summary>Renklerin anlamı</summary><div class="fm-lejant od-lejant">${['odendi', 'kismi', 'fazla', 'bekliyor', 'gecikti', 'gelecek'].map(x => `<span><b class="od-hucre" data-durum="${x}"><span>${esc(ODEME_DURUMLARI[x].kisa)}</span></b>${esc(ODEME_DURUMLARI[x].ad)}</span>`).join('')}<span><b class="od-hucre" data-durum="odendi" data-elle="1"><span>✓</span></b>Hareket kaydı yok</span><span><b class="od-hucre" data-durum="pesinKapsar"><span>Peşin</span></b>Ay, peşin ödemeye dahil</span><span><b class="od-hucre" data-durum="yok"><span>Yok</span></b>Bu planda peşinat yok</span><span><b class="od-hucre" data-durum="bekliyor"><span>Bekliyor</span><i class="od-bildirim"></i></b>Veli bildirimi var</span>${faturaGorunur ? `<span class="od-lejant-f">${['kesildi', 'hazirlaniyor', 'bekliyor', 'gecikti'].map(g => `<b class="od-fatura" data-f="${g}">F</b>${esc(FATURA_GRUP_ADI[g])}`).join(' ')}</span>` : ''}</div></details>
+      <details class="od-lejant-kap"${kartGorunumu() ? '' : ' open'}><summary>Renklerin anlamı</summary><div class="fm-lejant od-lejant">${['odendi', 'kismi', 'fazla', 'bekliyor', 'gecikti', 'gelecek'].map(x => `<span><b class="od-hucre" data-durum="${x}"><span>${esc(ODEME_DURUMLARI[x].kisa)}</span></b>${esc(ODEME_DURUMLARI[x].ad)}</span>`).join('')}<span><b class="od-hucre" data-durum="odendi" data-elle="1"><span>✓</span></b>Hareket kaydı yok</span><span><b class="od-hucre" data-durum="pesinKapsar"><span>Peşin</span></b>Ay, peşin ödemeye dahil</span><span><b class="od-hucre" data-durum="kalanKapsar"><span>Kalan</span></b>Kısmi peşin: kalan ödemeye dahil</span><span><b class="od-hucre" data-durum="bekliyor" data-kalan="1"><span>Bekliyor</span></b>Kalan ödeme ayı</span><span><b class="od-hucre" data-durum="yok"><span>Yok</span></b>Bu planda peşinat yok</span><span><b class="od-hucre" data-durum="bekliyor"><span>Bekliyor</span><i class="od-bildirim"></i></b>Veli bildirimi var</span>${faturaGorunur ? `<span class="od-lejant-f">${['kesildi', 'hazirlaniyor', 'bekliyor', 'gecikti'].map(g => `<b class="od-fatura" data-f="${g}">F</b>${esc(FATURA_GRUP_ADI[g])}`).join(' ')}</span>` : ''}</div></details>
       <div id="odMatris">${matrisHtml(m, {ara, sinif, suzgec, sutun, planSec, kart: kartGorunumu()})}</div>
       <p class="fm-not">Hücreye tıklayınca o kalemin ödeme hareketleri, fatura durumu ve işlemler açılır (hesabı aç, hatırlat, faturasını kes). Çocuğun adına tıklayınca öğrenci hesabı açılır. Ödeme girildikçe ya da veli bildirimi onaylandıkça tablo aynı kayıttan güncellenir.</p>
     </section>
