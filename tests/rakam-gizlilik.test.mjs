@@ -28,7 +28,8 @@ test('göz düğmesi ve varsayılan gizli başlangıç', () => {
 test('muhasebe hesabının ana sayfası: grafik slaytları ve tutar gizleme', () => {
   const s = readFileSync(new URL('../js/finans/staff-home.js', import.meta.url), 'utf8');
   assert.match(s, /root\.setAttribute\('data-rg-kapsam',''\);rgKur\(\)/);
-  assert.match(s, /\$\{rgDugme\(\)\}<\/header><section class="section muh-grafik">/);
+  assert.match(s, /\$\{rgDugme\(\)\}<\/div><\/header><section class="section muh-grafik">/);
+  assert.match(s, /data-muh-ozet\]'\)\?\.addEventListener\('click',\(\)=>ctx\.git\('ozet'\)\)/);
   assert.match(s, /onData\(data\)\{anaGrafikYukle\(root\.querySelector\('#muhAnaGrafik'\),data,ctx\)/);
   assert.match(s, /g\.anaGrafikCiz\(el,\{data,faturaOku:inv\.yetkili\(ctx\)/);
   const e = readFileSync(new URL('../js/finans/portal-entry.js', import.meta.url), 'utf8');
