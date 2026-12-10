@@ -1,4 +1,4 @@
-import {candidates} from './core.js?v=250';
+import {candidates,engeller} from './core.js?v=251';
 import {odemePlani} from '../core.js?v=290';
 export const DRAFT_COLLECTION='faturaHazirlik';
 export const hashText=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('');
@@ -14,7 +14,7 @@ export function aliciHatasi(a){
  return 'Fatura alıcısı geçersiz';
 }
 export function draftIssues(d,p){
- const issues=[...d.blockers];const r=d.recipient;const alici=p.recipient?.type||'student';
+ const issues=[...engeller(d)];const r=d.recipient;const alici=p.recipient?.type||'student';
  if(alici==='student'&&(r?.kind!=='student'||r.studentId!==d.source.ogrenciId||!r.name?.trim()||!/^\S+\s+\S/.test(r.name)||!/^[1-9]\d{10}$/.test(r.tckn)||r.conflict))issues.push('Öğrencinin adı ve T.C. kimliği tamamlanmalı');
  if(aliciHatasi(p.recipient))issues.push(aliciHatasi(p.recipient));
  if(p.requirement==='review')issues.push('Fatura gerekliliği belirlenmeli');
@@ -59,7 +59,7 @@ export async function draftRows(data,saved=[]){
  const id=await hashText(d.key),fingerprint=await hashText(draftFingerprint(d)),s=map.get(id);
  const decision=s?.decision||{requirement:'review',reason:'',servicePeriod:'',productCode:'',taxRateBps:null,taxApproved:false,reviewed:false};
  const stale=!!s&&s.fingerprint!==fingerprint;
- return {...d,id,fingerprint,saved:s,decision,version:s?.version||0,stale,status:stale?'source_changed':decision.reviewed?'reviewed':s?'draft':'candidate',reason:stale?'Öğrenci veya tahsilat bilgisi değişti; yeniden kontrol edin':decision.requirement==='excluded'?'Gerekçeli istisna · '+decision.reason:d.blockers.join(' · ')||undefined};
+ return {...d,id,fingerprint,saved:s,decision,version:s?.version||0,stale,status:stale?'source_changed':decision.reviewed?'reviewed':s?'draft':'candidate',reason:stale?'Öğrenci veya tahsilat bilgisi değişti; yeniden kontrol edin':decision.requirement==='excluded'?'Gerekçeli istisna · '+decision.reason:engeller(d).join(' · ')||undefined};
  }));
  // Retain saved drafts whose source is no longer present; never silently lose them.
  const ids=new Set(rows.map(r=>r.id));

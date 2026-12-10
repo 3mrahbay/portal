@@ -62,3 +62,25 @@ test('özellik anahtarı varsayılan kapalı; pencereye kesim bölümü eklenir'
   // Kesim bölümündeki alanlar "kaydedilmemiş değişiklik" sayılmaz
   assert.match(workspace, /if\(!e\.target\.closest\('\[data-kesim\]'\)\)kirli=true;/);
 });
+
+test('banka eşleştirmesi uyarıdır: yoksa kontrolü engellemez, varsa tutarlı olmalı; parmak izi değişmez', async () => {
+  const {candidates, engeller, BANKA_ESLESME_YOK} = await import('../js/finans/invoices/core.js');
+  const {draftIssues} = await import('../js/finans/invoices/drafts.js');
+  const now = new Date('2026-12-10T12:00:00+03:00');
+  const m = {ogrenciId: 'o1', donem: '2026-2027', kalemId: '2026-11', hareketId: 'h1', tutar: 37000, tarih: '2026-12-05', kalem: 'Kasım 2026'};
+  const ogr = {id: 'o1', ogrenciKimlik: {adSoyad: 'Ali Veli', tcKimlik: '12345678950'}, veri: {}, plan: {uyarilar: []}};
+  const karar = {requirement: 'required', reason: '', servicePeriod: 'Kasım 2026', productCode: 'B00006', taxRateBps: 1000, taxApproved: true, reviewed: true};
+  const [yok] = candidates({gelirler: [m], ogrenciler: [ogr], mutabakatlar: []}, now);
+  assert.equal(yok.bankaEslesmesiYok, true);
+  assert.ok(yok.blockers.includes(BANKA_ESLESME_YOK), 'engel listesi (parmak izi) eskisiyle aynı');
+  assert.deepEqual(engeller(yok), []);
+  assert.deepEqual(draftIssues(yok, karar), []);
+  const kotu = {ogrenciId: 'o1', donem: '2026-2027', kalemId: '2026-11', hareketId: 'h1', bankaReferans: 'R', tahsilatTutar: 36000, bankaTutar: 36000, komisyon: 0};
+  const [uyumsuz] = candidates({gelirler: [m], ogrenciler: [ogr], mutabakatlar: [kotu]}, now);
+  assert.equal(uyumsuz.bankaEslesmesiYok, false);
+  assert.deepEqual(engeller(uyumsuz), [BANKA_ESLESME_YOK]);
+  assert.ok(draftIssues(uyumsuz, karar).includes(BANKA_ESLESME_YOK));
+  const [iyi] = candidates({gelirler: [m], ogrenciler: [ogr], mutabakatlar: [{...kotu, tahsilatTutar: 37000, bankaTutar: 37000}]}, now);
+  assert.deepEqual(iyi.blockers, []);
+  assert.match(workspace, /d\.bankaEslesmesiYok&&`<p class="dikkat"><b>Banka eşleştirmesi yok\.<\/b>/);
+});
