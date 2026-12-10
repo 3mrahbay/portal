@@ -136,6 +136,7 @@ export function taslakPenceresi(root,ctx,d,{onSaved,kesilecek=false}={}){
   <details class="invoice-audit ft-gecmis"><summary>İşlem geçmişi</summary><div id="draftHistory">Geçmişi görmek için açın.</div></details>
  </div>
  <aside class="ft-sag">
+  <section class="ft-bolum ft-kesim" data-kesim hidden></section>
   <div class="ft-kagit" aria-label="Fatura önizlemesi"><div class="ft-kagit-ust"><b>Bir Çiçek Koleji</b><span data-on-tur>e-Arşiv / e-Fatura · İşbaşı</span></div>
    <dl><div><dt>Alıcı</dt><dd data-on-alici></dd></div><div><dt>Hizmet</dt><dd data-on-hizmet></dd></div><div><dt>Dönem</dt><dd data-on-donem></dd></div></dl>
    <div class="ft-toplam" data-tax-summary aria-live="polite"></div>
@@ -183,7 +184,12 @@ export function taslakPenceresi(root,ctx,d,{onSaved,kesilecek=false}={}){
  dialog.querySelector('[data-vazgec]').onclick=()=>{if(!busy)dialog.close();};
  const taxSelect=dialog.querySelector('[name=tax]');taxSelect.value=p.taxRateBps===null?String(VARSAYILAN_KDV):String(p.taxRateBps/100);
  const updateTax=()=>{const el=dialog.querySelector('[data-tax-summary]');const tutar=tutarCoz(dialog.querySelector('[name=amount]').value)??d.amountMinor;if(taxSelect.value===''){el.innerHTML=`<div><span>KDV hariç</span><b>Oran seçin</b></div><div class="ft-genel"><span>Toplam (KDV dahil)</span><b>${esc(para(tutar/100))}</b></div>`;return;}const t=taxBreakdown(tutar,Math.round(Number(taxSelect.value)*100));el.innerHTML=`<div><span>KDV hariç</span><b>${esc(para(t.net/100))}</b></div><div><span>KDV %${esc(taxSelect.value)}</span><b>${esc(para(t.tax/100))}</b></div><div class="ft-genel"><span>Toplam (KDV dahil)</span><b>${esc(para(t.gross/100))}</b></div>`;};taxSelect.onchange=()=>{dialog.querySelector('[name=taxApproved]').checked=false;dialog.querySelector('[name=reviewed]').checked=false;updateTax();};updateTax();
- dialog.showModal();dialog.onclose=()=>dialog.remove();dialog.querySelector('[data-close]').onclick=()=>{if(!busy)dialog.close();};dialog.oncancel=e=>{if(busy)e.preventDefault();};
+ dialog.showModal();dialog.onclose=()=>dialog.remove();
+ // İşbaşı "Faturayı Kes" bölümü (özellik anahtarı açıksa görünür). Kesim kaydedilmiş taslaktan
+ // yapılır; pencerede kaydedilmemiş değişiklik varsa kesim düğmesi uyarır.
+ let kirli=false;const degisti=e=>{if(!e.target.closest('[data-kesim]'))kirli=true;};
+ dialog.querySelector('form').addEventListener('input',degisti);dialog.querySelector('form').addEventListener('change',degisti);
+ import('./kesim.js?v=1').then(m=>m.kesimBolumu(dialog.querySelector('[data-kesim]'),ctx,d,{kirli:()=>kirli})).catch(()=>{});dialog.querySelector('[data-close]').onclick=()=>{if(!busy)dialog.close();};dialog.oncancel=e=>{if(busy)e.preventDefault();};
  dialog.querySelector('details.invoice-audit').ontoggle=async e=>{if(!e.target.open)return;const el=dialog.querySelector('#draftHistory');if(!d.saved){el.textContent='Henüz kaydedilmedi.';return;}try{const s=await ctx.fb.getDocs(ctx.fb.query(ctx.fb.collection(ctx.db,DRAFT_COLLECTION,d.id,'history'),ctx.fb.orderBy('version','desc'),ctx.fb.limit(20)));el.innerHTML=s.docs.map(x=>{const h=x.data(),m=mevcutFatura(h.decision);return `<p>Sürüm ${h.version} · ${esc(h.at?.toDate?.().toLocaleString('tr-TR')||'')} · ${m?"İşbaşı'nda kesildi · No "+esc(m.no):h.decision.reviewed?'Kontrol edildi':'Taslak kaydedildi'}${!m&&h.decision.reason?' · '+esc(h.decision.reason):''}</p>`;}).join('');}catch{el.textContent='İşlem geçmişi okunamadı.';}};
  dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();if(busy)return;const alert=dialog.querySelector('[role=alert]');const button=e.target.querySelector('button.invoice-primary'),f=new FormData(e.target);
   let patch;

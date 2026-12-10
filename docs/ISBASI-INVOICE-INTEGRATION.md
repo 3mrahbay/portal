@@ -137,3 +137,13 @@ Başvuru gönderildi; sağlayıcının yanıtını bekle. İşbaşı'ndan okul i
 - Sol menü › **Faturalar** (kurucu müdür, müdür, muhasebe): çocuk × ay tablosu. Her hücre o ayın tahsilatlarının fatura durumunu gösterir: İşbaşı'nda kesildi / kesime hazır / taslak / eksik (süresi içinde) / gecikti (sonraki ayın 7'si geçti) / düzeltme / kesilmeyecek; mükerrer uyarısı kırmızı nokta. "Tüm kayıtlar" sekmesi Fatura hazırlığı listesidir. Kod: `js/finans/invoices/sayfa.js`.
 - Öğrenci › aidat kutucukları: ödemesi girilmiş her ayda **🧾 Faturasını kes** düğmesi ve ayın fatura durumu. Düğme o ayın taslağını "Fatura kesilecek" ile açar (tek öğrenci okunur: `data.js → ogrenciVerisi`). Pencerede "İşbaşı için bilgileri kopyala" ve İşbaşı bağlantısı var; elle kesildikten sonra "İşbaşı'nda zaten kesildi" ile numara girilir.
 - Kutucuktan elle girilen (hareket kaydı olmayan) ödemelerde taslak hazırlanır ve İşbaşı faturası eşleştirilir; "kontrol edildi" onayı için tekil tahsilat hareketi ve banka mutabakatı gerekir (mevcut kural).
+
+---
+
+# Faturayı Kes — İşbaşı test ortamı (10 Aralık 2026)
+
+- Sunucu: `zeky-backend` → `prod-work/isbasi-fatura` (`isbasiFaturaV1`, europe-west3, App Check). Kontrollerin tamamı sunucuda: taslak onayı ve sürümü, KDV, tekil/iadesiz tahsilat, banka mutabakatı, alıcı T.C./VKN, 7 gün kuralı (sunucu saati), "İşbaşı'nda zaten kesildi" kaydı, öğrenci + dönem + kalem kilidi.
+- Portal: taslak penceresinde **Faturayı Kes** bölümü (`js/finans/invoices/kesim.js`). Yalnız kaydedilmiş, "fatura kesilecek" + "kontrol edildi" taslakta açılır; pencerede kaydedilmemiş değişiklik varsa kesmez. "Durumu sorgula" ve (yalnız kurucu müdür) belirsiz işi kapatma.
+- Özellik anahtarı `config/ozellikBayraklari.isbasiFaturaKes`, varsayılan kapalı; Personel → Özellik yönetiminden açılır.
+- Bu sürüm yalnız Logo **test** ortamına bağlıdır: gerçek fatura oluşmaz, alıcı yerine test alıcısı gider ve sonuç taslağa yazılmaz. Canlıya geçişte sunucu ortamı, `KESIM_ORTAMI` ve kesilen faturanın numarasının taslağa yazılması birlikte ele alınır.
+- Belirsiz sonuçta (bağlantı kopması vb.) yeniden kesim kapalıdır; sunucu faturadaki `Ref: BCKA-…` ile İşbaşı'nda arar.
