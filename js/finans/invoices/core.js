@@ -19,6 +19,11 @@ export function studentCustomer(d) {
  const parts=r.name.split(/\s+/); const lastName=parts.pop();
  return {code:c.id,isPerson:true,firstName:parts.join(' '),lastName,tcknVkn:r.tckn};
 }
+// Banka eşleştirmesi şart değil, uyarıdır (Emrah Bay kararı, 10 Ara 2026). Engel listesi
+// (ve taslak parmak izi) eskisiyle aynı kalır; eşleştirme HİÇ yoksa bu engel kontrolde sayılmaz.
+// Eşleştirme var ama tutarsızsa engel olmaya devam eder. Sunucu (isbasiFaturaV1) aynı kuralı uygular.
+export const BANKA_ESLESME_YOK='Banka hareketi ile eşleşme doğrulanmalı';
+export const engeller=d=>(d?.blockers||[]).filter(b=>!(b===BANKA_ESLESME_YOK&&d.bankaEslesmesiYok));
 export function candidates(data, now=new Date()) {
  const moves=data.gelirler||[], counts=new Map();
  for(const m of moves) counts.set(sourceKey(m),(counts.get(sourceKey(m))||0)+1);
@@ -35,12 +40,12 @@ export function candidates(data, now=new Date()) {
   const customers=(data.invoiceCustomers||[]).filter(c=>c.ownerType==='student'&&c.studentId===recipient.studentId&&c.tckn===recipient.tckn&&sameName(c.name,recipient.name));
   const customer=customers.length===1?copy(customers[0]):null;
   const matches=(data.mutabakatlar||[]).filter(r=>sourceKey(r)===key);
-  if(matches.length!==1||!matches[0].bankaReferans||kurus(matches[0].tahsilatTutar)!==kurus(m.tutar)||!Number.isFinite(matches[0].komisyon)||matches[0].komisyon<0||kurus(matches[0].bankaTutar)+kurus(matches[0].komisyon)!==kurus(m.tutar))blockers.push('Banka hareketi ile eşleşme doğrulanmalı');
-  return {key,source:{donem:m.donem||'',ogrenciId:m.ogrenciId||'',kalemId:m.kalemId||'',hareketId:m.hareketId||''},name:recipient.name||m.ogrenci||'',recipient,customer,customerId:customer?.id||'',item:m.kalem||'',date:m.tarih||'',amountMinor:kurus(m.tutar),currency:'TRY',blockers,requirement:'review',status:'draft'};
+  if(matches.length!==1||!matches[0].bankaReferans||kurus(matches[0].tahsilatTutar)!==kurus(m.tutar)||!Number.isFinite(matches[0].komisyon)||matches[0].komisyon<0||kurus(matches[0].bankaTutar)+kurus(matches[0].komisyon)!==kurus(m.tutar))blockers.push(BANKA_ESLESME_YOK);
+  return {key,source:{donem:m.donem||'',ogrenciId:m.ogrenciId||'',kalemId:m.kalemId||'',hareketId:m.hareketId||''},name:recipient.name||m.ogrenci||'',recipient,customer,customerId:customer?.id||'',item:m.kalem||'',date:m.tarih||'',amountMinor:kurus(m.tutar),currency:'TRY',blockers,bankaEslesmesiYok:matches.length===0,requirement:'review',status:'draft'};
  });
 }
 export function readyIssues(d) {
- const issues=[...d.blockers];
+ const issues=[...engeller(d)];
  if(d.requirement!=='required')issues.push('Fatura gerekliliği belirlenmeli');
  try{studentCustomer(d);}catch(e){issues.push(e.message);}
  if(!['efatura','earsiv'].includes(d.documentType))issues.push('Alıcının GİB durumu doğrulanmalı');

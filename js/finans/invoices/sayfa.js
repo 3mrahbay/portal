@@ -6,9 +6,9 @@
 // ═══════════════════════════════════════════════════════════════
 import {esc,para} from '../core.js?v=290';
 import {okulVerisi,ogrenciVerisi} from '../data.js?v=257';
-import {theme} from './ui.js?v=259';
-import {readDrafts,draftRows} from './drafts.js?v=257';
-import {zenginlestir,taslakPenceresi,invoiceWorkspace} from './workspace.js?v=260';
+import {theme} from './ui.js?v=260';
+import {readDrafts,draftRows} from './drafts.js?v=258';
+import {zenginlestir,taslakPenceresi,invoiceWorkspace} from './workspace.js?v=261';
 import {trTarih,mevcutFatura} from './sure.js?v=258';
 
 export const FATURA_ROLLERI = ['kurucu_mudur', 'mudur', 'muhasebe'];

@@ -1,6 +1,6 @@
 import {esc,para} from '../core.js?v=290';
-import {theme,header,recipient,rowTable} from './ui.js?v=259';
-import {readDrafts,draftRows,saveDraft,draftIssues,taxBreakdown,DRAFT_COLLECTION,aliciHatasi} from './drafts.js?v=257';
+import {theme,header,recipient,rowTable} from './ui.js?v=260';
+import {readDrafts,draftRows,saveDraft,draftIssues,taxBreakdown,DRAFT_COLLECTION,aliciHatasi} from './drafts.js?v=258';
 import {kesimSuresi,sureMetni,faturaTarihAraligi,trTarih,mevcutFatura,mevcutFaturaGerekcesi,mukerrerUyarilari,kalemDonemi,sureEsasMetni,VARSAYILAN_KDV,KDV_SECENEKLERI,varsayilanUrunKodu,URUN_ADLARI,ESKI_FATURA_BASLANGIC,DUZELTME_YOLLARI,tutarCoz,tahsilatTarihiHatasi} from './sure.js?v=258';
 
 // Liste sırası: önce süresi yaklaşan/açık olup henüz sonuçlanmamış kayıtlar (en az gün kalan
@@ -83,6 +83,8 @@ export function taslakPenceresi(root,ctx,d,{onSaved,kesilecek=false}={}){
  const varsayilanNot=()=>`${d.name} adına gönderilen ödemeye istinaden kesilen fatura.`;
  const uyarilar=[
   d.uyari&&`<p class="tehlike"><b>Mükerrer fatura riski.</b> ${esc(d.uyari)}</p>`,
+  !d.mevcut&&d.bankaEslesmesiYok&&`<p class="dikkat"><b>Banka eşleştirmesi yok.</b> Fatura kesilebilir; kesmeden önce bu tutarın bankaya geldiğini kontrol edin.</p>`,
+  !d.mevcut&&d.bankaEslesmesiYok&&`<p class="dikkat"><b>Banka eşleştirmesi yok.</b> Fatura kesilebilir; kesmeden önce bu tutarın bankaya geldiğini kontrol edin.</p>`,
   !d.mevcut&&d.sure.durum==='doldu'&&`<p class="tehlike"><b>Süre geçti.</b> Son gün ${esc(trTarih(d.sure.sonGun))} idi. Fatura yine kesilir, ama tarihi ${esc(trTarih(enErken))} ile bugün arasında olmalı; daha eski tarih seçilemez.</p>`,
   !d.mevcut&&d.sure.durum==='yaklasiyor'&&`<p class="dikkat"><b>Süre doluyor.</b> ${esc(sureMetni(d.sure))}.</p>`,
   !d.mevcut&&`<p class="bilgi"><b>Kesim süresi:</b> ${esc(sureEsasMetni(d.sure))}.</p>`,
