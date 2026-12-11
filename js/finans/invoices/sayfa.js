@@ -8,7 +8,7 @@ import {esc,para} from '../core.js?v=290';
 import {okulVerisi,ogrenciVerisi} from '../data.js?v=257';
 import {theme} from './ui.js?v=260';
 import {readDrafts,draftRows} from './drafts.js?v=258';
-import {zenginlestir,taslakPenceresi,invoiceWorkspace} from './workspace.js?v=261';
+import {zenginlestir,taslakPenceresi,invoiceWorkspace} from './workspace.js?v=262';
 import {trTarih,mevcutFatura} from './sure.js?v=258';
 
 export const FATURA_ROLLERI = ['kurucu_mudur', 'mudur', 'muhasebe'];
@@ -182,6 +182,7 @@ export async function faturalarSayfasi(root, ctx, hazirVeri = null) {
     </div>
     <div class="od-sekme-satir"><nav class="fm-sekmeler" aria-label="Fatura görünümü"><button type="button" data-g="cocuk" aria-pressed="${gorunum === 'cocuk'}">Çocuklara göre</button><button type="button" data-g="ay" aria-pressed="${gorunum === 'ay'}">Aylara göre</button><button type="button" data-g="liste" aria-pressed="${gorunum === 'liste'}">Tüm kayıtlar (liste)</button></nav>
     <span class="fm-saat">Gerçek kesim kapalı · taslak · ${esc(yuklenme)}</span>
+    <button type="button" class="od-tam-btn" data-toplu hidden>🧾 Toplu fatura</button>
     <button type="button" class="od-tam-btn" data-tam aria-pressed="${tamSayfa}">${tamSayfa ? '↙ Normal Görünüme Dön' : '⛶ Tam Sayfa Yap'}</button></div>
     <section class="fm-cocuk" ${gorunum === 'cocuk' ? '' : 'hidden'}>
       <div class="invoice-toolbar fm-arac"><label>Çocuk / veli ara<input id="fmAra" value="${esc(ara)}" placeholder="Ad yazın"></label><label>Sınıf<select id="fmSinif"><option value="">Tüm sınıflar</option>${siniflar.map(s => `<option ${s === sinif ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label><label>Göster<select id="fmSuz">${Object.entries(FATURA_SUZGECLERI).map(([k, v]) => `<option value="${k}" ${k === suzgec ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>${odak ? `<span class="fm-odak">${esc(odak === 'diger' ? 'Diğer ödemeler' : ayEtiketi(odak))} · faturası bekleyenler <button type="button" data-odak-kapat aria-label="Ay süzgecini kaldır">×</button></span>` : ''}<button type="button" data-yenile>Yenile</button></div>
@@ -198,6 +199,13 @@ export async function faturalarSayfasi(root, ctx, hazirVeri = null) {
     root.querySelectorAll('[data-suz]').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.suz === suzgec)); b.onclick = () => { suzgec = suzgec === b.dataset.suz ? '' : b.dataset.suz; gorunum = 'cocuk'; ciz(); }; });
     root.querySelectorAll('[data-yenile]').forEach(b => b.onclick = () => yukle());
     root.querySelector('[data-tam]').onclick = () => tamSayfaDegistir();
+    // İşbaşı toplu kesim: yalnız özellik bayrağı açık ve yetkili kullanıcıya görünür
+    const topluBtn = root.querySelector('[data-toplu]');
+    import('./kesim.js?v=2').then(k => k.kesimAcikMi(ctx)).then(acik => {
+      if (!acik || !topluBtn.isConnected) return;
+      topluBtn.hidden = false;
+      topluBtn.onclick = () => import('./toplu.js?v=1').then(t => t.topluPencere(root, ctx, rows, () => yukle(true))).catch(e => alert('Toplu fatura açılamadı: ' + e.message));
+    }).catch(() => {});
     root.querySelectorAll('[data-ay]').forEach(b => b.onclick = () => { odak = b.dataset.ay; suzgec = ''; gorunum = 'cocuk'; ciz(); });
     root.querySelector('[data-odak-kapat]')?.addEventListener('click', () => { odak = ''; ciz(); });
     if (gorunum === 'liste') invoiceWorkspace(root.querySelector('.fm-liste'), {...ctx, reload: () => yukle()}, data);
