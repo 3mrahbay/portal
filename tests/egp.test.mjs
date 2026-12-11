@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {EGP_VARSAYILAN, egpAyarlari, egpKartHtml, egpSayfaHtml, egpEgitimMi, egpEgitimleriSec, egpKitaplariSirala} from '../js/egp/egp.mjs';
+import {EGP_VARSAYILAN, egpAyarlari, egpKartHtml, egpSayfaHtml, egpKitaplariSirala, egpKitapKapagi, egpEtkinlikDuzenle, egpEtkinlikleriSec, egpKayitAdresi, egpKitapKapaklariEsle} from '../js/egp/egp.mjs';
 
 const simdi = new Date('2026-12-11T12:00:00+03:00');
+
+const site = (o = {}) => ({status: 'published', title: 'Uyku rutini', date: '2026-12-18', startTime: '19:00', type: 'egitim', images: ['https://firebasestorage.googleapis.com/x.jpg'], capacity: 20, filledSpots: 14, katilimciTuru: 'anneler', audience: 'bircicekli', location: 'Okul lobisi, Tuzla', ...o});
 
 test('EGP varsayılanları: yalnız Kitap Kulübü ve Eğitimler açık; bayrak üzerine yazar', () => {
   assert.deepEqual({...EGP_VARSAYILAN}, {egp: true, egpAyinOnerileri: false, egpBlog: false, egpPodcast: false, egpKitapKulubu: true, egpEgitimler: true});
@@ -13,21 +15,23 @@ test('EGP varsayılanları: yalnız Kitap Kulübü ve Eğitimler açık; bayrak 
 });
 
 test('EGP ekranı: kapalı bölümler bulanık ve "Yakında"; uydurma içerik yok', () => {
-  const h = egpSayfaHtml({ayar: egpAyarlari({}), kitap: {erisim: true, kitaplar: []}, egitim: {yaklasan: [], gecmis: []}, simdi});
+  const h = egpSayfaHtml({ayar: egpAyarlari({}), kitap: {erisim: true, kitaplar: []}, etkinlik: {liste: []}, simdi});
   for (const b of ['Ayın önerileri', 'Blog yazıları', 'Podcast'])
     assert.match(h, new RegExp(`aria-label="${b} — yakında"`), b);
   assert.equal((h.match(/egp-yakinda-rozet/g) || []).length, 3);
   assert.doesNotMatch(h, /Karışık yaş|Evde pratik yaşam|Uyku rutini/, 'tasarımdaki örnek başlıklar canlıya girmez');
-  assert.match(h, /Planlanmış eğitim veya seminer yok/);
+  assert.match(h, /Eğitimler ve etkinlikler/);
+  assert.match(h, /Planlanmış eğitim veya etkinlik yok/);
   const acik = egpSayfaHtml({ayar: egpAyarlari({egpBlog: true, egpPodcast: true, egpAyinOnerileri: true}), simdi});
   assert.doesNotMatch(acik, /egp-yakinda-rozet/);
   assert.doesNotMatch(egpSayfaHtml({baslik: false}), /egp-sh/);
 });
 
-test('Kitap Kulübü: erişimi olmayana kitap listesi yok; kitaplar sıradaki → geçmiş', () => {
-  const yok = egpSayfaHtml({kitap: {erisim: false}, egitim: {yaklasan: [], gecmis: []}, simdi});
+test('Kitap Kulübü: erişimi olmayana liste yok; sıradaki → geçmiş; kapak görseli kitap görünümünde', () => {
+  const yok = egpSayfaHtml({kitap: {erisim: false}, etkinlik: {liste: []}, simdi});
   assert.match(yok, /Annelere özel aylık kitap buluşmaları/);
   assert.doesNotMatch(yok, /data-egp-kitap=/);
+  assert.doesNotMatch(egpSayfaHtml({gorunum: 'kitaplar', kitap: {erisim: false}, simdi}), /data-egp-kitap=/);
   const s = egpKitaplariSirala([
     {id: 'a', title: 'A', date: '2026-10-22T19:00:00+03:00'},
     {id: 'b', title: 'B', date: '2026-12-24T19:00:00+03:00'},
@@ -35,27 +39,68 @@ test('Kitap Kulübü: erişimi olmayana kitap listesi yok; kitaplar sıradaki �
   ], simdi);
   assert.deepEqual(s.map(k => [k.id, k.etiket]), [['b', 'Sıradaki buluşma'], ['c', 'Geçmiş buluşma'], ['a', 'Geçmiş buluşma']]);
   assert.equal(egpKitaplariSirala([{id: 'c', date: '2026-11-26T19:00:00+03:00'}], simdi)[0].etiket, 'Son buluşma');
-  const h = egpSayfaHtml({kitap: {erisim: true, kitaplar: [{id: 'x', title: '<b>X</b>', date: '2026-12-24T19:00:00+03:00'}]}, egitim: {yaklasan: [], gecmis: []}, simdi});
+  const h = egpSayfaHtml({kitap: {erisim: true, kitaplar: [{id: 'x', title: '<b>X</b>', date: '2026-12-24T19:00:00+03:00'}]}, etkinlik: {liste: []}, simdi});
   assert.match(h, /&lt;b&gt;X&lt;\/b&gt;/, 'başlık kaçışlı');
+  assert.match(egpKitapKapagi({title: 'K', kapak: 'data:image/jpeg;base64,AAAA'}), /<span class="egp-kapak"><img src="data:image\/jpeg;base64,AAAA" alt="K kapağı"/);
+  assert.match(egpKitapKapagi({title: 'K', kapak: 'javascript:alert(1)'}), /egp-kapak cizim/, 'güvensiz kaynak yerine çizilmiş kapak');
 });
 
-test('Eğitimler ve seminerler: tip "egitim" ya da başlıkta seminer/eğitim/atölye; kitap kulübü ve öğretim yılı hariç', () => {
-  assert.equal(egpEgitimMi({tip: 'egitim', baslik: 'X'}), true);
-  assert.equal(egpEgitimMi({kategori: 'Seminer', baslik: 'X'}), true);
-  assert.equal(egpEgitimMi({tip: 'etkinlik', baslik: 'Anne eğitimi: uyku'}), true);
-  assert.equal(egpEgitimMi({baslik: 'Montessori atölyesi'}), true);
-  assert.equal(egpEgitimMi({baslik: 'Eğitim-öğretim yılı başlıyor'}), false);
-  assert.equal(egpEgitimMi({baslik: 'Kış şenliği', tip: 'etkinlik'}), false);
-  assert.equal(egpEgitimMi({kaynak: 'kitapKulubu', baslik: 'Kitap Kulübü semineri'}), false);
-  const {yaklasan, gecmis} = egpEgitimleriSec([
-    {id: 1, tip: 'egitim', tarih: '2026-12-18', baslangicSaat: '19:00'},
-    {id: 2, tip: 'egitim', tarih: '2026-12-11'},
-    {id: 3, tip: 'egitim', tarih: '2026-11-01'},
-    {id: 4, tip: 'egitim', tarih: 'gecersiz'},
-    {id: 5, tip: 'egitim', tarih: '2026-10-01'}, {id: 6, tip: 'egitim', tarih: '2026-09-01'}, {id: 7, tip: 'egitim', tarih: '2026-08-01'}
-  ], simdi);
-  assert.deepEqual(yaklasan.map(e => e.id), [2, 1], 'bugün dahil, yakın olan önce');
-  assert.deepEqual(gecmis.map(e => e.id), [3, 5, 6], 'en fazla 3 geçmiş, yeni önce');
+test('Kitap kapağı: etkinlikler sitesinde aynı güne girilen buluşmanın kapağı', () => {
+  const kap = 'https://firebasestorage.googleapis.com/kapak.jpg';
+  const liste = [egpEtkinlikDuzenle(site({id: 'k', title: 'Annelerle Kitap Kulübü: Beni Ödülle Cezalandırma', date: '2026-12-30', kitapKapagi: kap})),
+    egpEtkinlikDuzenle(site({id: 'z', title: 'Başka', date: '2026-12-30'}))];
+  const [a, b] = egpKitapKapaklariEsle([{id: 'b', title: 'Beni Ödülle Cezalandırma', date: '2026-12-30T19:00:00+03:00'}, {id: 'c', title: 'Eski', date: '2026-11-26T19:00:00+03:00'}], liste);
+  assert.equal(a.kapak, kap);
+  assert.equal(b.kapak, undefined);
+  assert.equal(egpEtkinlikDuzenle(site({kitapKapagi: 'http://x'})).kitapKapagi, '', 'yalnız https');
+  const h = egpSayfaHtml({gorunum: 'kitaplar', kitap: {erisim: true, kitaplar: [{id: 'b', title: 'Beni Ödülle Cezalandırma', date: '2026-12-30T19:00:00+03:00'}]}, etkinlik: {liste}, simdi});
+  assert.match(h, /<span class="egp-kapak buyuk"><img src="https:\/\/firebasestorage\.googleapis\.com\/kapak\.jpg"/);
+});
+
+test('Kitaplarımız (Tümünü gör): sıradaki buluşma "Okumaya geç", okuduklarımız ızgarada', () => {
+  const h = egpSayfaHtml({gorunum: 'kitaplar', kitap: {erisim: true, kitaplar: [
+    {id: 'b', title: 'Sıradaki', authors: 'Y', date: '2026-12-30T19:00:00+03:00', place: 'Okul lobisi', leader: 'PDR'},
+    {id: 'c', title: 'Eski', date: '2026-11-26T19:00:00+03:00'}
+  ]}, simdi});
+  assert.match(h, /Sıradaki buluşma/);
+  assert.match(h, /30 Aralık · 19\.00/);
+  assert.match(h, /data-egp-kitap="b">Okumaya geç/);
+  assert.doesNotMatch(h, /Kulüp alanına git/);
+  assert.match(h, /Okuduklarımız<\/h3><div class="egp-izgara"><button type="button" class="egp-kc genis" data-egp-kitap="c">/);
+});
+
+test('Etkinlikler sitesi kaydı: yalnız yayındakiler; alanlar ve kontenjan', () => {
+  assert.equal(egpEtkinlikDuzenle(site({status: 'draft'})), null);
+  assert.equal(egpEtkinlikDuzenle({baslik: 'Portal takvimi', tarih: '2026-12-18'}), null, 'portal takvim kaydı alınmaz');
+  assert.equal(egpEtkinlikDuzenle(site({date: ''})), null);
+  const e = egpEtkinlikDuzenle(site(), 'evt-1');
+  assert.equal(e.id, 'evt-1');
+  assert.equal(e.saat, '19.00');
+  assert.equal(e.kalan, 6);
+  assert.equal(e.katilimci, 'Annelere özel');
+  assert.equal(e.konum, 'Okul lobisi');
+  assert.equal(egpEtkinlikDuzenle(site({images: ['javascript:x']})).gorsel, '', 'yalnız https veya görsel verisi');
+  assert.equal(egpEtkinlikDuzenle(site({type: 'bilinmeyen'})).tur, 'atolye');
+  assert.equal(egpKayitAdresi('evt 1'), 'https://etkinlikler.bircicekkoleji.com/?etkinlik=evt%201');
+  const liste = [site({id: 'a', date: '2026-12-21', type: 'atolye', capacity: 10, filledSpots: 10}), site({id: 'b'}), site({id: 'c', date: '2026-11-01', type: 'gezi'}), site({id: 'd', date: '2026-12-11', startTime: '10:00'})].map(k => egpEtkinlikDuzenle(k));
+  const sec = egpEtkinlikleriSec(liste, simdi);
+  assert.deepEqual(sec.yaklasan.map(e => e.id), ['d', 'b', 'a'], 'bugün dahil, yakın önce');
+  assert.deepEqual(sec.gecmis.map(e => e.id), ['c']);
+  assert.deepEqual(sec.turler, ['egitim', 'atolye', 'gezi']);
+  assert.deepEqual(egpEtkinlikleriSec(liste, simdi, 'atolye').yaklasan.map(e => e.id), ['a']);
+  const ana = egpSayfaHtml({kitap: {erisim: false}, etkinlik: {liste}, simdi});
+  assert.match(ana, /data-egp-etkinlik="d"/);
+  assert.match(ana, /src="https:\/\/firebasestorage\.googleapis\.com\/x\.jpg"/, 'sitedeki kapak görseli');
+  assert.match(ana, /data-egp-tumu="etkinlikler"/);
+  const tum = egpSayfaHtml({gorunum: 'etkinlikler', etkinlik: {liste}, filtre: {tur: 'atolye'}, simdi});
+  assert.match(tum, /data-egp-tur="atolye" aria-pressed="true"/);
+  assert.match(tum, /Kontenjan dolu/);
+  assert.match(tum, /İncele/);
+  assert.doesNotMatch(tum, /data-egp-etkinlik="b"/, 'filtre dışı');
+  const gec = egpSayfaHtml({gorunum: 'etkinlikler', etkinlik: {liste}, filtre: {donem: 'gecmis'}, simdi});
+  assert.match(gec, /data-egp-etkinlik="c"/);
+  assert.match(gec, /Tamamlandı/);
+  assert.doesNotMatch(gec, /Kayıt ol/);
 });
 
 test('Ana sayfa kartı: küçültülebilir; logo ve giriş düğmesi', () => {
@@ -73,7 +118,9 @@ test('Portal: veli ana sayfasında EGP kartı, EGP ekranı, menü ve bayraklar',
   assert.match(h, /\(caEkran === "egp"\) \? '<div class="ca-page" id="caEgpKok"><\/div>'/);
   assert.match(h, /\{ k:"egp", ad:"Ebeveyn Geliştirme Programı"/);
   assert.match(h, /egp: true, egpKitapKulubu: true, egpEgitimler: true,\s*egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,/);
-  assert.match(h, /<option value="egitim">🎓 Eğitim \/ seminer/);
+  assert.doesNotMatch(h, /<option value="egitim">/, 'eğitimler takvimden değil etkinlikler sitesinden gelir');
+  assert.match(h, /getDocs\(collection\(db, "etkinlikler"\)\)/);
+  assert.match(h, /window\.open\(m\.egpKayitAdresi\(id\), "_blank", "noopener"\)/);
 });
 
 test('EGP ortak dosyaları ZEKY ile birebir', { skip: !process.env.ZEKY_DIR }, () => {

@@ -13,7 +13,7 @@
 .egp-kucult{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(45,94,62,.08);color:var(--egp-yesil);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1}
 .egp-ok{display:none;color:var(--egp-yesil);margin-left:auto}
 .egp-giris{width:100%;height:46px;border:0;border-radius:14px;background:var(--egp-yesil);color:#fff;font:inherit;font-weight:750;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
-.egp-giris:active,.egp-c:active{transform:scale(.98)}
+.egp-giris:active{transform:scale(.98)}
 .egp-kart.kucuk{padding:10px 14px;border-radius:18px}
 .egp-kart.kucuk p,.egp-kart.kucuk .egp-giris,.egp-kart.kucuk .egp-kucult,.egp-kart.kucuk .egp-baslik small{display:none}
 .egp-kart.kucuk .egp-ust{gap:10px}
@@ -35,16 +35,80 @@
 .egp-satir{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:none}
 .egp-satir::-webkit-scrollbar{display:none}
 .egp-satir>*{scroll-snap-align:start;flex:0 0 auto}
-.egp-c{width:140px;border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:flex-start;align-self:flex-start}
-.egp-c-kapak{height:92px;border-radius:16px;display:flex;align-items:center;justify-content:center;position:relative;background:radial-gradient(circle at 70% 30%,rgba(255,255,255,.55),transparent 45%),linear-gradient(160deg,var(--c,#C5E1B5),#9fb8a6);color:var(--egp-yesil);overflow:hidden}
-.egp-kitap-kapak{background:#F9F1E3}
-.egp-kitap{width:54px;height:74px;border-radius:4px 8px 8px 4px;box-shadow:inset 4px 0 0 rgba(0,0,0,.12),0 3px 8px rgba(0,0,0,.14);display:flex;align-items:flex-end;padding:6px;color:#fff;font-size:8px;font-weight:700;line-height:1.1;overflow:hidden}
-.egp-c>b{display:block;font-size:12.5px;line-height:1.3;margin-top:7px;max-height:33px;overflow:hidden}
-.egp-c>small{display:block;font-size:11px;color:var(--egp-soluk);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.egp-tarih{background:rgba(255,255,255,.78);border-radius:12px;padding:5px 10px;font-size:11px;font-weight:700;text-align:center;line-height:1.1;color:var(--egp-yesil)}
-.egp-tarih b{display:block;font-size:20px}
-.egp-etiket{position:absolute;left:8px;top:8px;background:rgba(45,45,45,.55);color:#fff;font-size:10px;font-weight:700;border-radius:999px;padding:2px 8px}
-.egp-c.gecmis .egp-c-kapak{filter:saturate(.55)}
+/* ── Kitap kartları ve kapak mockup'ı ── */
+.egp-kc{width:104px;border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-self:flex-start}
+.egp-kc>b{display:block;font-size:12px;line-height:1.28;margin-top:8px;max-height:31px;overflow:hidden}
+.egp-kc>small{display:block;font-size:10.5px;color:var(--egp-soluk);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.egp-kapak{position:relative;display:block;width:100%;aspect-ratio:2/3;border-radius:3px 9px 9px 3px;overflow:hidden;background:#e9e4d8;
+  box-shadow:3px 0 0 -1px #f4efe4,4px 1px 0 -1px #d8d0c0,6px 2px 0 -2px #efe9dc,0 9px 16px -4px rgba(40,30,20,.32),0 2px 4px rgba(40,30,20,.14)}
+.egp-kapak img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.egp-kapak::before{content:"";position:absolute;inset:0 auto 0 0;width:11%;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(0,0,0,.30),rgba(255,255,255,.22) 38%,rgba(0,0,0,.10) 62%,rgba(0,0,0,0))}
+.egp-kapak::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(118deg,rgba(255,255,255,.20),rgba(255,255,255,0) 38%),linear-gradient(90deg,rgba(0,0,0,0) 94%,rgba(0,0,0,.10))}
+.egp-kapak.cizim{display:flex;flex-direction:column;justify-content:space-between;padding:10px 8px 9px 13px;color:#fff}
+.egp-kapak.cizim b{font-size:11px;font-weight:800;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}
+.egp-kapak.cizim small{font-size:8.5px;font-weight:600;opacity:.85;line-height:1.2;overflow:hidden;max-height:21px}
+.egp-kapak.buyuk{width:96px;flex:0 0 96px}
+.egp-kapak.buyuk.cizim b{font-size:12.5px}
+
+/* ── Etkinlik kartı (ana ekran, yatay) ── */
+.egp-ec{width:214px;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.06);display:flex;flex-direction:column;align-self:stretch}
+.egp-ec-gorsel{position:relative;display:block;height:104px}
+.egp-ec-yazi{display:block;padding:8px 11px 11px}
+.egp-ec-yazi b{display:block;font-size:12.5px;line-height:1.3;max-height:33px;overflow:hidden}
+.egp-ec-yazi small{display:block;font-size:11px;color:var(--egp-soluk);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.egp-ec.gecmis .egp-gorsel,.egp-ev.gecmis .egp-gorsel{filter:saturate(.45) brightness(1.03)}
+.egp-gorsel{position:absolute;inset:0;display:block;overflow:hidden;background:#e9e4d8}
+.egp-gorsel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.egp-gorsel img.arka{filter:blur(16px) brightness(.85);transform:scale(1.15)}
+.egp-gorsel img.sigdir{object-fit:contain}
+.egp-gorsel.bos{display:flex;align-items:center;justify-content:center;font-size:30px;background:radial-gradient(circle at 70% 30%,rgba(255,255,255,.55),transparent 45%),linear-gradient(160deg,var(--c,#C5E1B5),#9fb8a6)}
+.egp-rozet{position:absolute;left:8px;top:8px;z-index:1;background:rgba(255,255,255,.93);font-size:10.5px;font-weight:750;border-radius:999px;padding:3px 9px;max-width:calc(100% - 64px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── Tümünü gör: ortak ── */
+.egp-sayfa.alt{padding-top:2px}
+.egp-sayfa .egp-ara{font-size:15px;font-weight:750;margin:20px 2px 10px;color:var(--egp-yazi);letter-spacing:-.1px}
+.egp-sayfa .egp-ara:first-of-type{margin-top:4px}
+.egp-izgara{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px}
+.egp-kc.genis{width:auto}
+.egp-kc.genis>b{font-size:12.5px;max-height:33px}
+.egp-kc.genis>small{font-size:11px}
+.egp-dipnot{font-size:11px;color:var(--egp-soluk);text-align:center;margin:14px 0 0}
+
+/* Kitaplarımız · sıradaki buluşma */
+.egp-sirada{display:flex;gap:14px;background:#fff;border-radius:22px;padding:13px;box-shadow:0 2px 10px rgba(45,94,62,.08)}
+.egp-sirada-yazi{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.egp-sirada-yazi>b{font-size:16px;line-height:1.22;margin:6px 0 2px;color:var(--egp-yazi)}
+.egp-sirada-yazi>small{font-size:12px;color:var(--egp-soluk)}
+.egp-sirada-yazi p{font-size:12px;color:#4f5a55;line-height:1.5;margin:7px 0 10px}
+.egp-hap{display:inline-block;font-size:11px;font-weight:750;border-radius:999px;padding:3px 10px;background:var(--egp-acik);color:var(--egp-yesil)}
+.egp-okuma{margin-top:auto;align-self:stretch;height:38px;border:0;border-radius:12px;background:var(--egp-yesil);color:#fff;font:inherit;font-size:13px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+
+/* Eğitimler ve etkinlikler · liste */
+.egp-cipler{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;margin-bottom:8px;scrollbar-width:none}
+.egp-cipler::-webkit-scrollbar{display:none}
+.egp-cip{flex:0 0 auto;font:inherit;font-size:12px;font-weight:700;border-radius:999px;padding:6px 12px;background:#fff;border:1px solid var(--egp-cizgi);color:#4f5a55;cursor:pointer}
+.egp-cip.on{background:var(--egp-yesil);border-color:var(--egp-yesil);color:#fff}
+.egp-seg{display:flex;background:#EFEFEA;border-radius:12px;padding:3px;margin-bottom:12px}
+.egp-seg button{flex:1;border:0;background:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--egp-soluk);padding:7px 0;border-radius:9px;cursor:pointer}
+.egp-seg button.on{background:#fff;color:var(--egp-yesil);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.egp-seg i{font-style:normal;font-size:10.5px;background:var(--egp-acik);color:var(--egp-yesil);border-radius:999px;padding:1px 6px;margin-left:2px}
+.egp-ev-liste{display:flex;flex-direction:column;gap:12px}
+.egp-ev{display:block;width:100%;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.egp-ev-gorsel{position:relative;display:block;height:132px}
+.egp-gun{position:absolute;right:10px;top:10px;z-index:1;background:#fff;border-radius:12px;padding:4px 9px;text-align:center;font-size:10px;font-weight:750;color:var(--egp-yesil);line-height:1.1}
+.egp-gun b{display:block;font-size:17px}
+.egp-ev-yazi{display:block;padding:10px 12px 12px}
+.egp-ev-yazi>b{display:block;font-size:14px;line-height:1.3}
+.egp-ev-yazi>small{display:block;font-size:11.5px;color:var(--egp-soluk);margin-top:3px}
+.egp-ev-alt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;min-height:30px}
+.egp-kont{font-size:11.5px;font-weight:700;color:var(--egp-orta)}
+.egp-kont.dolu{color:#c2452d}
+.egp-ev.gecmis .egp-kont{color:var(--egp-soluk)}
+.egp-kb{flex:0 0 auto;display:flex;align-items:center;gap:2px;font-size:12px;font-weight:750;color:#fff;background:var(--egp-yesil);border-radius:10px;padding:7px 10px 7px 12px}
+.egp-ec:active,.egp-ev:active,.egp-kc:active,.egp-okuma:active{transform:scale(.98)}
+
 .egp-bilgi{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--egp-cizgi);border-radius:16px;padding:14px;color:var(--egp-yesil);margin-bottom:10px}
 .egp-bilgi b{display:block;font-size:13.5px;color:var(--egp-yazi)}
 .egp-bilgi small{display:block;font-size:12px;color:#5f6a65;margin-top:3px;line-height:1.4}
@@ -58,6 +122,13 @@
 .egp-c-kalip i{display:block;height:92px;border-radius:16px;background:linear-gradient(160deg,#dfe8dc,#c3d3c6)}
 .egp-c-kalip b{display:block;height:11px;border-radius:6px;background:#dcdcd6;margin-top:9px;width:90%}
 .egp-c-kalip b.k{width:55%;margin-top:6px}
+.egp-c-kalip.kitap{width:104px}
+.egp-c-kalip.kitap i{height:156px;border-radius:3px 9px 9px 3px}
+.egp-c-kalip.genis{width:214px}
+.egp-c-kalip.liste{width:100%}
+.egp-c-kalip.liste i{height:132px;border-radius:20px}
+.egp-izgara .egp-c-kalip.kitap{width:auto}
+.egp-izgara .egp-c-kalip.kitap i{height:auto;aspect-ratio:2/3}
 .egp-c-kalip.yukleniyor i,.egp-c-kalip.yukleniyor b{animation:egpNabiz 1.2s ease-in-out infinite}
 @keyframes egpNabiz{50%{opacity:.5}}
 .egp-yakinda-not{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:12px}
@@ -68,6 +139,11 @@
 @media (min-width:900px){
   .egp-satir{overflow-x:visible;flex-wrap:wrap}
   .egp-yakinda-kap .egp-satir{flex-wrap:nowrap}
-  .egp-c,.egp-c-kalip{width:160px}
+  .egp-c-kalip{width:160px}
+  .egp-kc{width:120px}
+  .egp-ec{width:240px}
+  .egp-izgara{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  .egp-ev-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+  .egp-sirada{max-width:560px}
 }
 @media (prefers-reduced-motion:reduce){.egp-c-kalip.yukleniyor i,.egp-c-kalip.yukleniyor b{animation:none}}
