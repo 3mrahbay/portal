@@ -8,7 +8,7 @@
 import {esc} from '../core.js?v=290';
 import {rgDugme,rgKur} from '../gizlilik.js?v=1';
 import {odemeYetkili} from '../odemeler/cekirdek.js?v=5';
-import {yetkili as faturaYetkili} from '../invoices/sayfa.js?v=263';
+import {yetkili as faturaYetkili} from '../invoices/sayfa.js?v=264';
 
 export const SEKMELER = [
   {kod: 'ozet', ad: 'Özet', ikon: 'layout-dashboard', renk: 'indigo'},
@@ -72,9 +72,9 @@ export async function muhasebeHub(root, ctx) {
       if (!yuklu.has(kod) || (kod !== 'ozet' && alt)) {
         yuklu.add(kod);
         try {
-          if (kod === 'ozet') { const m = await import('./ozet.js?v=7'); await m.muhasebeOzetSayfasi(panel, {...pctx, rozetler: r => hub.rozetler(r)}); }
-          else if (kod === 'odemeler') { const m = await import('../odemeler/sayfa.js?v=10'); await m.odemelerSayfasi(panel, pctx); }
-          else if (kod === 'faturalar') { const m = await import('../invoices/sayfa.js?v=263'); await m.faturalarSayfasi(panel, pctx); }
+          if (kod === 'ozet') { const m = await import('./ozet.js?v=8'); await m.muhasebeOzetSayfasi(panel, {...pctx, rozetler: r => hub.rozetler(r)}); }
+          else if (kod === 'odemeler') { const m = await import('../odemeler/sayfa.js?v=11'); await m.odemelerSayfasi(panel, pctx); }
+          else if (kod === 'faturalar') { const m = await import('../invoices/sayfa.js?v=264'); await m.faturalarSayfasi(panel, pctx); }
         } catch (e) { yuklu.delete(kod); panel.textContent = 'Bölüm yüklenemedi: ' + e.message; }
       } else if (kod === 'ozet') panel._yenile?.();
     },
