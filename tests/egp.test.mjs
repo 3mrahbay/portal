@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {EGP_VARSAYILAN, egpAyarlari, egpKartHtml, egpSayfaHtml, egpKitaplariSirala, egpKitapKapagi, egpEtkinlikDuzenle, egpEtkinlikleriSec, egpKayitAdresi, egpKitapKapaklariEsle} from '../js/egp/egp.mjs';
+import {EGP_VARSAYILAN, egpAyarlari, egpBagla, egpKartHtml, egpSayfaHtml, egpKitaplariSirala, egpKitapKapagi, egpEtkinlikDuzenle, egpEtkinlikleriSec, egpKayitAdresi, egpKitapKapaklariEsle} from '../js/egp/egp.mjs';
 
+const CSS_YOLU = '../js/egp/egp.css';
 const simdi = new Date('2026-12-11T12:00:00+03:00');
 
 const site = (o = {}) => ({status: 'published', title: 'Uyku rutini', date: '2026-12-18', startTime: '19:00', type: 'egitim', images: ['https://firebasestorage.googleapis.com/x.jpg'], capacity: 20, filledSpots: 14, katilimciTuru: 'anneler', audience: 'bircicekli', location: 'Okul lobisi, Tuzla', ...o});
@@ -14,11 +15,15 @@ test('EGP varsayılanları: yalnız Kitap Kulübü ve Eğitimler açık; bayrak 
   assert.equal(egpAyarlari(null).egp, true);
 });
 
-test('EGP ekranı: kapalı bölümler bulanık ve "Yakında"; uydurma içerik yok', () => {
+test('EGP ekranı: kapalı bölümler bulanık değil, başlık + boş kutu; dokununca "Yakında yayında"', () => {
   const h = egpSayfaHtml({ayar: egpAyarlari({}), kitap: {erisim: true, kitaplar: []}, etkinlik: {liste: []}, simdi});
   for (const b of ['Ayın önerileri', 'Blog yazıları', 'Podcast'])
-    assert.match(h, new RegExp(`aria-label="${b} — yakında"`), b);
+    assert.match(h, new RegExp(`<h3>${b}</h3><span class="egp-yakinda-rozet">Yakında</span>`), b);
   assert.equal((h.match(/egp-yakinda-rozet/g) || []).length, 3);
+  assert.match(h, /data-egp-yakinda="Blog yazıları"/);
+  assert.doesNotMatch(h, /<img/, 'yayına girmeyen bölümde görsel yok');
+  const css = readFileSync(new URL(CSS_YOLU, import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /filter:blur\(2/, 'bulanıklık kaldırıldı');
   assert.doesNotMatch(h, /Karışık yaş|Evde pratik yaşam|Uyku rutini/, 'tasarımdaki örnek başlıklar canlıya girmez');
   assert.match(h, /Eğitimler ve etkinlikler/);
   assert.match(h, /Planlanmış eğitim veya etkinlik yok/);

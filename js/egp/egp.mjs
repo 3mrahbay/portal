@@ -15,9 +15,10 @@
 // Ekranlar (gorunum): "ana" (EGP), "kitaplar" (Kitaplarımız),
 // "etkinlikler" (Eğitimler ve etkinlikler · Tümünü gör).
 //
-// Bölümler (11 Ara 2026 kararı): Kitap Kulübü ve Eğitimler & etkinlikler açık;
-// Ayın önerileri, Blog yazıları ve Podcast içerik eklenene kadar bulanık ve
-// "Yakında" etiketiyle görünür. Açmak için config/ozellikBayraklari:
+// Bölümler (11–13 Ara 2026 kararı): Kitap Kulübü ve Eğitimler & etkinlikler açık;
+// Ayın önerileri, Blog yazıları ve Podcast içerik eklenene kadar başlığı ve
+// resimsiz boş kutularıyla görünür (bulanık değil); dokununca "Yakında yayında"
+// penceresi açılır. Yayına girince her içerik kendi görseliyle gösterilmeli. Açmak için config/ozellikBayraklari:
 //   egp (tüm program), egpAyinOnerileri, egpBlog, egpPodcast,
 //   egpKitapKulubu, egpEgitimler  → true/false
 // Uydurma (örnek) içerik gösterilmez: kapalı bölümlerde yalnız boş kalıp var.
@@ -267,16 +268,38 @@ const bilgi = (ikon, baslik, aciklama = "") =>
   `<div class="egp-bilgi">${svg(ikon, 22)}<div><b>${esc(baslik)}</b>${aciklama ? `<small>${esc(aciklama)}</small>` : ""}</div></div>`;
 const kalipSatir = (n, sinif = "") => `<div class="egp-satir">${Array.from({length: n}, () => `<div class="egp-c-kalip${sinif}"><i></i><b></b><b class="k"></b></div>`).join("")}</div>`;
 
+// Henüz yayında olmayan bölüm: başlığı ve resimsiz boş kutuları görünür (bulanık değil).
+// Kutuya dokununca "Yakında yayında" penceresi açılır. Bölüm açılınca (bayrak true)
+// her içerik kendi görseliyle gösterilir; boş kutu yalnız bu bekleme dönemi içindir.
 function yakindaBolum(baslik, aciklama, tur) {
-  const kalip = tur === "oneri"
-    ? `<div class="egp-satir">${[0, 1, 2, 3].map(() => `<div class="egp-oneri-kalip"></div>`).join("")}</div>`
-    : kalipSatir(6);
+  const n = tur === "oneri" ? 3 : 5;
+  const kutu = () => `<button type="button" class="egp-bos${tur === "oneri" ? " oneri" : ""}" data-egp-yakinda="${esc(baslik)}" data-egp-yakinda-not="${esc(aciklama)}" aria-label="${esc(baslik)} — yakında yayında"><i></i><b></b><b class="k"></b></button>`;
   return `<section class="egp-bolum yakinda" aria-label="${esc(baslik)} — yakında">
-    ${bolumBaslik(baslik)}
-    <div class="egp-yakinda-kap">${kalip}
-      <div class="egp-yakinda-not"><span class="egp-yakinda-rozet">Yakında</span><small>${esc(aciklama)}</small></div>
-    </div>
+    <div class="egp-bh"><h3>${esc(baslik)}</h3><span class="egp-yakinda-rozet">Yakında</span></div>
+    <div class="egp-satir">${Array.from({length: n}, kutu).join("")}</div>
   </section>`;
+}
+
+// "Yakında yayında" penceresi (Portal ve ZEKY ortak). Tek pencere; arka plana veya
+// Tamam'a dokununca, Esc ile kapanır.
+export function egpYakindaGoster(baslik = "", aciklama = "") {
+  if (typeof document === "undefined") return;
+  document.querySelector(".egp-pencere-arka")?.remove();
+  const arka = document.createElement("div");
+  arka.className = "egp-pencere-arka";
+  arka.innerHTML = `<div class="egp-pencere" role="dialog" aria-modal="true" aria-labelledby="egpPencereBaslik">
+    <span class="egp-pencere-ikon" aria-hidden="true">${svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>', 26)}</span>
+    <small>${esc(baslik)}</small>
+    <h4 id="egpPencereBaslik">Yakında yayında!</h4>
+    <p>${esc(aciklama)} Yayına girdiğinde bildirim alacaksınız.</p>
+    <button type="button" class="egp-pencere-tamam">Tamam</button>
+  </div>`;
+  const kapat = () => { arka.remove(); document.removeEventListener("keydown", tus); };
+  const tus = (o) => { if (o.key === "Escape") kapat(); };
+  arka.addEventListener("click", (o) => { if (o.target === arka || o.target.closest(".egp-pencere-tamam")) kapat(); });
+  document.addEventListener("keydown", tus);
+  document.body.appendChild(arka);
+  arka.querySelector(".egp-pencere-tamam").focus();
 }
 
 const KITAP_YOK = () => bilgi(IKON.kitap, "Annelere özel aylık kitap buluşmaları", "Her ay bir kitabı birlikte okuyup çay eşliğinde konuşuyoruz. Katılmak için okul yönetimiyle iletişime geçebilirsiniz.");
@@ -376,15 +399,15 @@ export function egpSayfaHtml({gorunum = "ana", filtre = {}, ayar = egpAyarlari()
     ${ust}
     ${oneri}
     ${ayar.egpKitapKulubu ? kitapBolumu(kitap, simdi) : yakindaBolum("Kitap Kulübü", "Kitap buluşmaları burada olacak.", "c")}
-    ${ayar.egpBlog ? "" : yakindaBolum("Blog yazıları", "Uzman yazıları eklendiğinde burada okuyabileceksiniz.", "c")}
-    ${ayar.egpPodcast ? "" : yakindaBolum("Podcast", "Podcast bölümleri eklendiğinde burada dinleyebileceksiniz.", "c")}
+    ${ayar.egpBlog ? "" : yakindaBolum("Blog yazıları", "Uzman yazılarını burada okuyabileceksiniz.", "c")}
+    ${ayar.egpPodcast ? "" : yakindaBolum("Podcast", "Podcast bölümlerini burada dinleyebileceksiniz.", "c")}
     ${ayar.egpEgitimler ? etkinlikBolumu(etkinlik, simdi) : yakindaBolum(ETKINLIK_BASLIK, "Aile eğitimleri burada olacak.", "c")}
   </div>`;
 }
 
 // ── Tıklamalar: tek dinleyici, platform kendi yönlendirmesini verir ──
 // yap: {ac(), geri(), kitapKulubu(id), etkinlik(id), tumu("kitaplar"|"etkinlikler"),
-//       filtre({tur}|{donem}), kucult(bool)}
+//       filtre({tur}|{donem}), kucult(bool), yakinda(baslik, not) — yoksa ortak pencere}
 export function egpBagla(kok, yap = {}) {
   if (!kok || kok.__egpBagli) return;
   kok.__egpBagli = true;
@@ -405,6 +428,8 @@ export function egpBagla(kok, yap = {}) {
     if (kitapEl) { yap.kitapKulubu?.(kitapEl.dataset.egpKitap); return true; }
     const etk = hedef.closest("[data-egp-etkinlik]");
     if (etk) { yap.etkinlik?.(etk.dataset.egpEtkinlik); return true; }
+    const yakinda = hedef.closest("[data-egp-yakinda]");
+    if (yakinda) { (yap.yakinda || egpYakindaGoster)(yakinda.dataset.egpYakinda, yakinda.dataset.egpYakindaNot || ""); return true; }
     const tumu = hedef.closest("[data-egp-tumu]");
     if (tumu) { yap.tumu?.(tumu.dataset.egpTumu); return true; }
     const tur = hedef.closest("[data-egp-tur]");
