@@ -9417,6 +9417,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 <link rel="stylesheet" href="stil/personel-nobet.css?v=1">
 <link rel="stylesheet" href="stil/yonetim-takibi.css?v=2">
 <link rel="stylesheet" href="js/kitap-kulubu.css?v=2">
+<link rel="stylesheet" href="js/egp/egp.css?v=4">
 <script src="js/kitap-kulubu.js?v=2"></script>
 <style>
 @media(pointer:coarse){#egitimMatrixContainer .matrix-stu-buton,#egitimMatrixContainer[data-boyut] .matrix-stu-buton{min-width:44px;min-height:44px}}
@@ -14584,7 +14585,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v295-fatura-kesim-gizli";
+window.PORTAL_SURUM = "v296-egp";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15936,6 +15937,9 @@ const OZELLIK_VARSAYILAN = {
   galeriVideo: false,       // Galeri video (henüz hazır değil)
   havaKiyafet: true,        // Veli ana sayfası: hava ve kıyafet önerisi (ZEKY ile ortak anahtar)
   isbasiFaturaKes: false,   // Muhasebe: taslak penceresinde İşbaşı "Faturayı Kes" (js/finans/invoices/kesim.js)
+  // EGP · Ebeveyn Geliştirme Programı (portal + ZEKY; js/egp/egp.mjs EGP_VARSAYILAN ile aynı)
+  egp: true, egpKitapKulubu: true, egpEgitimler: true,
+  egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,
   okulYolu: false           // Veli ana sayfası: okula tahmini yol süresi (ZEKY ile ortak; sunucu kurulunca açılır)
   // Gelecekte: okulZili, girisCikisOnay, anketModulu, vb.
 };
@@ -15946,6 +15950,12 @@ const OZELLIK_ETIKETLERI = {
   galeriVideo: { ad: "Galeride Video", aciklama: "Galeriye video yükleme (yakında)." },
   havaKiyafet: { ad: "Hava ve Kıyafet Önerisi", aciklama: "Veli ana sayfasında okulun havası ve ne giyileceği (portal ve ZEKY)." },
   okulYolu: { ad: "Okul Yolu", aciklama: "Velinin konumundan okula tahmini yol süresi: araba (trafikle), yürüyerek, otobüs (portal ve ZEKY)." },
+  egp: { ad: "Ebeveyn Geliştirme Programı (EGP)", aciklama: "Veli ana sayfasındaki EGP kartı ve programı (portal ve ZEKY)." },
+  egpKitapKulubu: { ad: "EGP · Kitap Kulübü", aciklama: "EGP içinde Kitap Kulübü bölümü." },
+  egpEgitimler: { ad: "EGP · Eğitimler ve seminerler", aciklama: "Takvimdeki eğitim/seminer kayıtları EGP'de listelenir." },
+  egpAyinOnerileri: { ad: "EGP · Ayın önerileri", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. İçerik eklenince açın." },
+  egpBlog: { ad: "EGP · Blog yazıları", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Yazılar eklenince açın." },
+  egpPodcast: { ad: "EGP · Podcast", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Bölümler eklenince açın." },
   isbasiFaturaKes: { ad: "İşbaşı'nda Faturayı Kes", aciklama: "Fatura taslağı penceresinde İşbaşı'na fatura kesme düğmesi (kurucu müdür, müdür, muhasebe). Şu an İşbaşı test ortamına bağlı." }
 };
 
@@ -18783,6 +18793,7 @@ function veliRenderYeniApp() {
                  : (caEkran === "etkinlikler") ? caEtkinliklerHTML()
                  : (caEkran === "takvim") ? caTakvimHTML()
                  : (caEkran === "yemek") ? caYemekHTML()
+                 : (caEkran === "egp") ? '<div class="ca-page" id="caEgpKok"></div>'
                  : caHomeHTML();
   if (caEkran === "menu") { const i = document.getElementById("caMenuSearch"); if (i) i.focus(); }
   if (caEkran === "pdr") { try { caPdrYukle(); } catch(e) { console.warn(e); } }
@@ -18791,7 +18802,9 @@ function veliRenderYeniApp() {
   if (caEkran === "etkinlikler") { try { caEtkinlikleriRender(); } catch(e) { console.warn(e); } }
   if (caEkran === "takvim") { try { veliTakvimRender(); randevuSlotlariYukle().then(() => veliRandevuSayaclariniGuncelle()); } catch(e) { console.warn(e); } }
   if (caEkran === "yemek") { try { caYemekYukle(); } catch(e) { console.warn(e); } }
+  if (caEkran === "egp") { caEgpYukle(); }
   if (caEkran === "profil") { setTimeout(() => { try { caProfilDoldur(); } catch(e) { console.warn(e); } }, 60); }
+  if (caEkran === "home" || !caEkran) caEgpKartDoldur();
   if (caEkran === "home" || !caEkran) { try { setTimeout(() => { caHomeTakvimOnizlemeRender(); caHomeEgitimOzetRender(); caHomeMesajlariDoldur(); caHomeGunlukDoldur(); caHomeRandevulariDoldur(); caHomeOryantasyonDoldur(); caHomeHavaDoldur(); caHomeYolDoldur(); veliOkulZiliDoldur(); modulYukle("sabah-girisi").then(m => m && m.veliKart("veliSabahGirisiKart")); modulYukle("veli-izinleri").then(m => m && m.veliKart("veliIzinKart")); modulYukle("pickup-yetkilileri").then(m => m && m.veliKart("veliPickupYetkiKart")); modulYukle("geri-bildirim").then(m => { if (!m) return; m.memnuniyetPopupKontrol(); m.veliBelgeUyari?.("caHomeBelgeUyari"); }); modulYukle("veli-ani-video").then(m => m && m.anaSayfaUyari("caHomeAniVideo")); }, 100); } catch(e) { console.warn(e); } }
   // Lucide ikonları her render sonrası yeniden çizilmeli; aksi halde
   // <i data-lucide> etiketleri boş kutu olarak kalıyordu.
@@ -20639,7 +20652,8 @@ function caHomeHTML() {
 
 
 
-      ${window.KitapKulubu?.card("portal") || ""}
+      <!-- EGP · Ebeveyn Geliştirme Programı (Kitap Kulübü kartının yerine) — js/egp/egp.mjs, ZEKY ile ortak -->
+      <div id="caHomeEgp"></div>
       <!-- Dashboard: değişen yükseklikli kartlar (masonry) -->
       <div class="ca-dash">
 
@@ -20893,6 +20907,7 @@ async function caHomeTakvimOnizlemeRender() {
 // ===== Menü (Tüm Modüller) ekranı =====
 // ZEKY veli modül listesi (caMenu + hızlı işlemler ortak kullanır)
 const CA_MODULLER = [
+  { k:"egp", ad:"Ebeveyn Geliştirme Programı", ikon:"sprout", renk:"var(--c-green-light)", git:"caGo('egp')" },
   { k:"kitapKulubu", ad:"Kitap Kulübü", ikon:"book-open", renk:"var(--c-yellow-soft)", git:"location.href='kitap-kulubu.html'" },
   { k:"home",      ad:"Ana Sayfa",         ikon:"home", renk:"var(--c-green-light)", git:"caGo('home')" },
   { k:"cocugum",   ad:"Çocuğum",           ikon:"baby", renk:"var(--c-pink-soft)",   git:"caGo('profil')" },
@@ -27412,6 +27427,65 @@ window.caEtkinlikSekmeSec = function(s) {
     b.classList.toggle("active", b.dataset.s === s));
   caEtkinlikleriRender();
 };
+
+// ═══════════════════════════════════════════════════════════════
+// EGP · Ebeveyn Geliştirme Programı — veli ana sayfası kartı + ekran
+// Ortak bileşen: js/egp/egp.mjs (ZEKY ile birebir). Kitap Kulübü bölümü
+// kulüp erişimi olan (anne, personel) hesaplarda kitapları kapaklarıyla
+// listeler (kapak: etkinlikler sitesindeki buluşmanın "Kitap kapağı" görseli).
+// Eğitimler ve etkinlikler: etkinlikler.bircicekkoleji.com'da yayındaki
+// kayıtlar (tek veri girişi sitede; "Kayıt ol" sitedeki etkinliği açar).
+// Alt ekranlar: Kitaplarımız ve Eğitimler ve etkinlikler (Tümünü gör).
+// ═══════════════════════════════════════════════════════════════
+const EGP_SURUM = "4";
+let egpModulVaadi = null;
+function egpModul() { return egpModulVaadi ||= import(`./js/egp/egp.mjs?v=${EGP_SURUM}`); }
+async function caEgpKartDoldur() {
+  const kok = document.getElementById("caHomeEgp");
+  if (!kok) return;
+  try {
+    const m = await egpModul();
+    const ayar = m.egpAyarlari(ozellikBayraklari);
+    if (!ayar.egp || !document.body.contains(kok)) return;
+    const uid = currentUser?.uid || "";
+    kok.innerHTML = m.egpKartHtml({ logo: "img/egp-logo.webp", kucuk: m.egpKucukMu(uid) });
+    m.egpBagla(kok, { ac: () => window.caGo("egp"), kucult: (k) => m.egpKucukKaydet(uid, k) });
+  } catch (e) { console.warn("EGP kartı:", e); }
+}
+async function caEgpYukle() {
+  const kok = document.getElementById("caEgpKok");
+  if (!kok) return;
+  const m = await egpModul();
+  const durum = { gorunum: "ana", filtre: { tur: "tumu", donem: "yaklasan" }, ayar: m.egpAyarlari(ozellikBayraklari), kitap: { yukleniyor: true }, etkinlik: { yukleniyor: true }, geri: true };
+  const ciz = () => { const k = document.getElementById("caEgpKok"); if (k) k.innerHTML = m.egpSayfaHtml(durum); };
+  const gorunumAc = (g) => { durum.gorunum = m.egpGorunum(g); ciz(); window.scrollTo(0, 0); };
+  m.egpBagla(kok, {
+    geri: () => durum.gorunum === "ana" ? window.caGo("home") : gorunumAc("ana"),
+    kitapKulubu: () => { location.href = "kitap-kulubu.html"; },
+    etkinlik: (id) => { if (id) window.open(m.egpKayitAdresi(id), "_blank", "noopener"); },
+    tumu: (hedef) => gorunumAc(hedef),
+    filtre: (f) => { Object.assign(durum.filtre, f); ciz(); }
+  });
+  ciz();
+  (async () => {
+    try {
+      const [{ auth, db: kdb, fb }, { createStore }] = await Promise.all([import("./js/kitap-kulubu/adapter.mjs"), import("./js/kitap-kulubu/store.mjs")]);
+      const store = createStore(fb, kdb, auth);
+      const erisim = await store.identity();
+      if (!erisim.read) { durum.kitap = { erisim: false }; return ciz(); }
+      // Kitap kapakları, etkinlikler sitesinde aynı güne girilen buluşmanın "Kitap kapağı" alanından eşlenir (egp.mjs).
+      const kapat = store.books((kitaplar) => { durum.kitap = { erisim: true, kitaplar }; ciz(); kapat?.(); },
+        () => { durum.kitap = { erisim: true, kitaplar: [] }; ciz(); });
+    } catch (e) { console.warn("EGP · Kitap Kulübü:", e); durum.kitap = { erisim: false }; ciz(); }
+  })();
+  // Blog yazıları (henüz yayında değil): başlıklar js/egp/egp-yazilar.json'dan (scripts/egp-yazilar.mjs)
+  fetch(`js/egp/egp-yazilar.json?v=${EGP_SURUM}`).then(r => r.ok ? r.json() : null).then(v => { if (v) { durum.yazilar = v; ciz(); } }).catch(() => {});
+  try {
+    const snap = await getDocs(collection(db, "etkinlikler"));
+    durum.etkinlik = { liste: snap.docs.map(d => m.egpEtkinlikDuzenle(d.data(), d.id)).filter(Boolean) };
+  } catch (e) { console.warn("EGP · etkinlikler:", e); durum.etkinlik = { hata: true }; }
+  ciz();
+}
 
 function caEtkinliklerHTML() {
   const tab = (id, ad) =>
@@ -50753,13 +50827,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=295");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=296");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v295";
+          const anahtar = "portalSwReload_v296";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

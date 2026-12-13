@@ -1,0 +1,167 @@
+/* EGP · Ebeveyn Geliştirme Programı — Portal ve ZEKY ortak görünüm (js/egp/egp.mjs) */
+.egp-kart,.egp-sayfa,.egp-pencere-arka{--egp-yesil:#2D5E3E;--egp-orta:#4A7C59;--egp-acik:#EEF5EF;--egp-kahve:#775943;--egp-yazi:#2D2D2D;--egp-soluk:#8E8E93;--egp-cizgi:#E5E5EA;font-family:inherit;color:var(--egp-yazi);box-sizing:border-box}
+.egp-kart *,.egp-sayfa *{box-sizing:border-box}
+.egp-kart svg,.egp-sayfa svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+/* ── Ana sayfa kartı ── */
+.egp-kart{position:relative;margin:14px 0;border:1px solid #e7dfd0;border-radius:24px;padding:18px;background:linear-gradient(125deg,#fff8eb,#fffdf8 65%,#eef5ef)}
+.egp-ust{display:flex;gap:14px;align-items:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.egp-ust img{flex:0 0 64px;width:64px;height:100px;object-fit:contain;border-radius:10px;background:#fff}
+.egp-baslik small{display:block;color:var(--egp-kahve);font-size:9.5px;font-weight:750;letter-spacing:1.3px}
+.egp-kart .egp-baslik h2{color:var(--egp-yesil);font-size:21px;line-height:1.15;letter-spacing:-.4px;margin:3px 0 0;padding-right:24px;font-weight:800}
+.egp-kart p{font-size:13px;color:#4f5a55;margin:10px 0 12px;line-height:1.45}
+.egp-kucult{position:absolute;top:10px;right:10px;width:30px;height:30px;border:0;border-radius:50%;background:rgba(45,94,62,.08);color:var(--egp-yesil);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:1}
+.egp-ok{display:none;color:var(--egp-yesil);margin-left:auto}
+.egp-giris{width:100%;height:46px;border:0;border-radius:14px;background:var(--egp-yesil);color:#fff;font:inherit;font-weight:750;font-size:14.5px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer}
+.egp-giris:active{transform:scale(.98)}
+.egp-kart.kucuk{padding:10px 14px;border-radius:18px}
+.egp-kart.kucuk p,.egp-kart.kucuk .egp-giris,.egp-kart.kucuk .egp-kucult,.egp-kart.kucuk .egp-baslik small{display:none}
+.egp-kart.kucuk .egp-ust{gap:10px}
+.egp-kart.kucuk .egp-ust img{width:30px;height:47px;flex-basis:30px;border-radius:6px}
+.egp-kart.kucuk .egp-baslik h2{font-size:14px;letter-spacing:-.2px;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.egp-kart.kucuk .egp-ok{display:flex}
+
+/* ── EGP ekranı ── */
+.egp-sayfa{padding:6px 0 24px}
+.egp-sh{display:flex;align-items:center;gap:10px;margin:2px 0 6px}
+.egp-geri{width:38px;height:38px;border-radius:50%;border:0;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--egp-yesil);box-shadow:0 1px 3px rgba(0,0,0,.08);cursor:pointer}
+.egp-sh small{display:block;font-size:10px;font-weight:750;letter-spacing:1.3px;color:var(--egp-kahve)}
+.egp-sayfa .egp-sh b{display:block;font-size:17px;color:var(--egp-yesil);letter-spacing:-.3px}
+.egp-bolum{margin-top:20px}
+.egp-bh{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 10px}
+.egp-sayfa .egp-bh h3{font-size:17px;font-weight:750;margin:0;color:var(--egp-yazi)}
+.egp-tumu{border:0;background:none;font:inherit;font-size:12.5px;font-weight:650;color:var(--egp-orta);display:flex;align-items:center;gap:2px;cursor:pointer;padding:4px 0}
+.egp-sag{font-size:12.5px;font-weight:650;color:var(--egp-orta)}
+.egp-satir{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;scrollbar-width:none}
+.egp-satir::-webkit-scrollbar{display:none}
+.egp-satir>*{scroll-snap-align:start;flex:0 0 auto}
+/* ── Kitap kartları ve kapak mockup'ı ── */
+.egp-kc{width:104px;border:0;background:none;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;display:flex;flex-direction:column;align-self:flex-start}
+.egp-kc>b{display:block;font-size:12px;line-height:1.28;margin-top:8px;max-height:31px;overflow:hidden}
+.egp-kc>small{display:block;font-size:10.5px;color:var(--egp-soluk);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.egp-kapak{position:relative;display:block;width:100%;aspect-ratio:2/3;border-radius:3px 9px 9px 3px;overflow:hidden;background:#e9e4d8;
+  box-shadow:3px 0 0 -1px #f4efe4,4px 1px 0 -1px #d8d0c0,6px 2px 0 -2px #efe9dc,0 9px 16px -4px rgba(40,30,20,.32),0 2px 4px rgba(40,30,20,.14)}
+.egp-kapak img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.egp-kapak::before{content:"";position:absolute;inset:0 auto 0 0;width:11%;z-index:1;pointer-events:none;
+  background:linear-gradient(90deg,rgba(0,0,0,.30),rgba(255,255,255,.22) 38%,rgba(0,0,0,.10) 62%,rgba(0,0,0,0))}
+.egp-kapak::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:linear-gradient(118deg,rgba(255,255,255,.20),rgba(255,255,255,0) 38%),linear-gradient(90deg,rgba(0,0,0,0) 94%,rgba(0,0,0,.10))}
+.egp-kapak.cizim{display:flex;flex-direction:column;justify-content:space-between;padding:10px 8px 9px 13px;color:#fff}
+.egp-kapak.cizim b{font-size:11px;font-weight:800;line-height:1.2;overflow:hidden;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical}
+.egp-kapak.cizim small{font-size:8.5px;font-weight:600;opacity:.85;line-height:1.2;overflow:hidden;max-height:21px}
+.egp-kapak.buyuk{width:96px;flex:0 0 96px}
+.egp-kapak.buyuk.cizim b{font-size:12.5px}
+
+/* ── Etkinlik kartı (ana ekran, yatay) ── */
+.egp-ec{width:214px;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.06);display:flex;flex-direction:column;align-self:stretch}
+.egp-ec-gorsel{position:relative;display:block;height:104px}
+.egp-ec-yazi{display:block;padding:8px 11px 11px}
+.egp-ec-yazi b{display:block;font-size:12.5px;line-height:1.3;max-height:33px;overflow:hidden}
+.egp-ec-yazi small{display:block;font-size:11px;color:var(--egp-soluk);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.egp-ec.gecmis .egp-gorsel,.egp-ev.gecmis .egp-gorsel{filter:saturate(.45) brightness(1.03)}
+.egp-gorsel{position:absolute;inset:0;display:block;overflow:hidden;background:#e9e4d8}
+.egp-gorsel img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.egp-gorsel img.arka{filter:blur(16px) brightness(.85);transform:scale(1.15)}
+.egp-gorsel img.sigdir{object-fit:contain}
+.egp-gorsel.bos{display:flex;align-items:center;justify-content:center;font-size:30px;background:radial-gradient(circle at 70% 30%,rgba(255,255,255,.55),transparent 45%),linear-gradient(160deg,var(--c,#C5E1B5),#9fb8a6)}
+.egp-rozet{position:absolute;left:8px;top:8px;z-index:1;background:rgba(255,255,255,.93);font-size:10.5px;font-weight:750;border-radius:999px;padding:3px 9px;max-width:calc(100% - 64px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ── Tümünü gör: ortak ── */
+.egp-sayfa.alt{padding-top:2px}
+.egp-sayfa .egp-ara{font-size:15px;font-weight:750;margin:20px 2px 10px;color:var(--egp-yazi);letter-spacing:-.1px}
+.egp-sayfa .egp-ara:first-of-type{margin-top:4px}
+.egp-izgara{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px}
+.egp-kc.genis{width:auto}
+.egp-kc.genis>b{font-size:12.5px;max-height:33px}
+.egp-kc.genis>small{font-size:11px}
+.egp-dipnot{font-size:11px;color:var(--egp-soluk);text-align:center;margin:14px 0 0}
+
+/* Kitaplarımız · sıradaki buluşma */
+.egp-sirada{display:flex;gap:14px;background:#fff;border-radius:22px;padding:13px;box-shadow:0 2px 10px rgba(45,94,62,.08)}
+.egp-sirada-yazi{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.egp-sirada-yazi>b{font-size:16px;line-height:1.22;margin:6px 0 2px;color:var(--egp-yazi)}
+.egp-sirada-yazi>small{font-size:12px;color:var(--egp-soluk)}
+.egp-sirada-yazi p{font-size:12px;color:#4f5a55;line-height:1.5;margin:7px 0 10px}
+.egp-hap{display:inline-block;font-size:11px;font-weight:750;border-radius:999px;padding:3px 10px;background:var(--egp-acik);color:var(--egp-yesil)}
+.egp-okuma{margin-top:auto;align-self:stretch;height:38px;border:0;border-radius:12px;background:var(--egp-yesil);color:#fff;font:inherit;font-size:13px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer}
+
+/* Eğitimler ve etkinlikler · liste */
+.egp-cipler{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 4px;margin-bottom:8px;scrollbar-width:none}
+.egp-cipler::-webkit-scrollbar{display:none}
+.egp-cip{flex:0 0 auto;font:inherit;font-size:12px;font-weight:700;border-radius:999px;padding:6px 12px;background:#fff;border:1px solid var(--egp-cizgi);color:#4f5a55;cursor:pointer}
+.egp-cip.on{background:var(--egp-yesil);border-color:var(--egp-yesil);color:#fff}
+.egp-seg{display:flex;background:#EFEFEA;border-radius:12px;padding:3px;margin-bottom:12px}
+.egp-seg button{flex:1;border:0;background:none;font:inherit;font-size:12.5px;font-weight:700;color:var(--egp-soluk);padding:7px 0;border-radius:9px;cursor:pointer}
+.egp-seg button.on{background:#fff;color:var(--egp-yesil);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.egp-seg i{font-style:normal;font-size:10.5px;background:var(--egp-acik);color:var(--egp-yesil);border-radius:999px;padding:1px 6px;margin-left:2px}
+.egp-ev-liste{display:flex;flex-direction:column;gap:12px}
+.egp-ev{display:block;width:100%;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+.egp-ev-gorsel{position:relative;display:block;height:132px}
+.egp-gun{position:absolute;right:10px;top:10px;z-index:1;background:#fff;border-radius:12px;padding:4px 9px;text-align:center;font-size:10px;font-weight:750;color:var(--egp-yesil);line-height:1.1}
+.egp-gun b{display:block;font-size:17px}
+.egp-ev-yazi{display:block;padding:10px 12px 12px}
+.egp-ev-yazi>b{display:block;font-size:14px;line-height:1.3}
+.egp-ev-yazi>small{display:block;font-size:11.5px;color:var(--egp-soluk);margin-top:3px}
+.egp-ev-alt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;min-height:30px}
+.egp-kont{font-size:11.5px;font-weight:700;color:var(--egp-orta)}
+.egp-kont.dolu{color:#c2452d}
+.egp-ev.gecmis .egp-kont{color:var(--egp-soluk)}
+.egp-kb{flex:0 0 auto;display:flex;align-items:center;gap:2px;font-size:12px;font-weight:750;color:#fff;background:var(--egp-yesil);border-radius:10px;padding:7px 10px 7px 12px}
+.egp-ec:active,.egp-ev:active,.egp-kc:active,.egp-okuma:active{transform:scale(.98)}
+
+.egp-bilgi{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--egp-cizgi);border-radius:16px;padding:14px;color:var(--egp-yesil);margin-bottom:10px}
+.egp-bilgi b{display:block;font-size:13.5px;color:var(--egp-yazi)}
+.egp-bilgi small{display:block;font-size:12px;color:#5f6a65;margin-top:3px;line-height:1.4}
+
+/* ── Yakında (bulanık) ── */
+/* ── Yakında: resimsiz boş kutular (bulanık değil) ── */
+.egp-bh .egp-yakinda-rozet{background:var(--egp-acik);color:var(--egp-yesil);font-size:11px;font-weight:750;border-radius:999px;padding:3px 10px}
+.egp-bos{width:140px;border:0;padding:0;background:none;text-align:left;cursor:pointer;display:block;align-self:flex-start}
+.egp-bos i{display:block;height:92px;border-radius:16px;background:#fff;border:1.5px dashed #d6ddd6}
+.egp-bos b{display:block;height:10px;border-radius:6px;background:#e4e6e1;margin-top:9px;width:88%}
+.egp-bos b.k{width:52%;margin-top:6px}
+.egp-bos.yazi{width:168px}
+.egp-bos.yazi i{height:84px}
+.egp-bos small{display:block;margin-top:8px;font-size:10px;font-weight:700;color:var(--egp-soluk);letter-spacing:.2px}
+.egp-bos strong{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.3;font-weight:700;color:var(--egp-yazi)}
+.egp-bos.oneri{width:246px}
+.egp-bos.oneri i{height:140px;border-radius:22px}
+.egp-bos:active{transform:scale(.98)}
+/* "Yakında yayında" penceresi */
+.egp-pencere-arka{position:fixed;inset:0;z-index:10000;background:rgba(20,28,24,.45);display:flex;align-items:center;justify-content:center;padding:24px;animation:egpBelir .15s ease-out}
+.egp-pencere{width:100%;max-width:320px;background:#fff;border-radius:24px;padding:24px 20px 18px;text-align:center;font-family:inherit;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.egp-pencere-ikon{display:inline-flex;width:54px;height:54px;border-radius:50%;align-items:center;justify-content:center;background:var(--egp-acik);color:var(--egp-yesil)}
+.egp-pencere-ikon svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.egp-pencere small{display:block;margin-top:10px;font-size:11px;font-weight:750;letter-spacing:.5px;text-transform:uppercase;color:var(--egp-kahve)}
+.egp-pencere h4{margin:4px 0 6px;font-size:19px;font-weight:800;color:var(--egp-yesil)}
+.egp-pencere .egp-pencere-yazi{margin:0 0 8px;font-weight:700;color:var(--egp-yazi)}
+.egp-pencere p{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:#4f5a55}
+.egp-pencere-tamam{width:100%;height:44px;border:0;border-radius:14px;background:var(--egp-yesil);color:#fff;font:inherit;font-size:14px;font-weight:750;cursor:pointer}
+@keyframes egpBelir{from{opacity:0}to{opacity:1}}
+.egp-c-kalip{width:140px}
+.egp-c-kalip i{display:block;height:92px;border-radius:16px;background:linear-gradient(160deg,#dfe8dc,#c3d3c6)}
+.egp-c-kalip b{display:block;height:11px;border-radius:6px;background:#dcdcd6;margin-top:9px;width:90%}
+.egp-c-kalip b.k{width:55%;margin-top:6px}
+.egp-c-kalip.kitap{width:104px}
+.egp-c-kalip.kitap i{height:156px;border-radius:3px 9px 9px 3px}
+.egp-c-kalip.genis{width:214px}
+.egp-c-kalip.liste{width:100%}
+.egp-c-kalip.liste i{height:132px;border-radius:20px}
+.egp-izgara .egp-c-kalip.kitap{width:auto}
+.egp-izgara .egp-c-kalip.kitap i{height:auto;aspect-ratio:2/3}
+.egp-c-kalip.yukleniyor i,.egp-c-kalip.yukleniyor b{animation:egpNabiz 1.2s ease-in-out infinite}
+@keyframes egpNabiz{50%{opacity:.5}}
+
+/* Geniş ekran (portal masaüstü) */
+@media (min-width:900px){
+  .egp-satir{overflow-x:visible;flex-wrap:wrap}
+  .egp-c-kalip,.egp-bos{width:160px}
+  .egp-bos.oneri{width:280px}
+  .egp-bos.yazi{width:190px}
+  .egp-kc{width:120px}
+  .egp-ec{width:240px}
+  .egp-izgara{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  .egp-ev-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+  .egp-sirada{max-width:560px}
+}
+@media (prefers-reduced-motion:reduce){.egp-c-kalip.yukleniyor i,.egp-c-kalip.yukleniyor b{animation:none}}
