@@ -271,14 +271,36 @@ const kalipSatir = (n, sinif = "") => `<div class="egp-satir">${Array.from({leng
 // Henüz yayında olmayan bölüm: başlığı ve resimsiz boş kutuları görünür (bulanık değil).
 // Kutuya dokununca "Yakında yayında" penceresi açılır. Bölüm açılınca (bayrak true)
 // her içerik kendi görseliyle gösterilir; boş kutu yalnız bu bekleme dönemi içindir.
-function yakindaBolum(baslik, aciklama, tur, yazilar = []) {
-  const kutu = (y) => `<button type="button" class="egp-bos${tur === "oneri" ? " oneri" : ""}${y ? " yazi" : ""}" data-egp-yakinda="${esc(baslik)}" data-egp-yakinda-not="${esc(aciklama)}"${y ? ` data-egp-yakinda-yazi="${esc(y.baslik)}"` : ""} aria-label="${esc(y ? y.baslik : baslik)} — yakında yayında"><i></i>${y ? `<small>${esc(y.site)}</small><strong>${esc(y.baslik)}</strong>` : `<b></b><b class="k"></b>`}</button>`;
-  const kutular = yazilar.length ? yazilar.map(kutu) : Array.from({length: tur === "oneri" ? 3 : 5}, () => kutu(null));
+// Yayına girmeyen bölümlerin renkli kartları (görselsiz). Her kartın içinde ne
+// geleceği yazar; dokununca "Yakında yayında" penceresi açılır. Bölüm yayına
+// girince kartlar her içeriğin kendi görseliyle gösterilir.
+const YAKINDA_RENK = ["#F9E5A0", "#C5E1B5", "#B8D4E8", "#F4C2C2", "#D4C4E8", "#FFD9B3"];
+function yakindaBolum(baslik, aciklama, tur, kartlar = []) {
+  const kutu = (k, i) => `<button type="button" class="egp-bos ${tur}" style="--c:${YAKINDA_RENK[(i + (tur === "podcast" ? 2 : tur === "oneri" ? 4 : 0)) % YAKINDA_RENK.length]}" data-egp-yakinda="${esc(baslik)}" data-egp-yakinda-not="${esc(aciklama)}"${k.yazi ? ` data-egp-yakinda-yazi="${esc(k.baslik)}"` : ""} aria-label="${esc(k.baslik)} — yakında yayında">
+    <span class="egp-bos-ust">${k.ikon ? `<i aria-hidden="true">${k.ikon}</i>` : ""}<small>${esc(k.ust)}</small></span>
+    <strong>${esc(k.baslik)}</strong>
+    ${k.alt ? `<em>${esc(k.alt)}</em>` : ""}
+  </button>`;
   return `<section class="egp-bolum yakinda" aria-label="${esc(baslik)} — yakında">
     <div class="egp-bh"><h3>${esc(baslik)}</h3><span class="egp-yakinda-rozet">Yakında</span></div>
-    <div class="egp-satir">${kutular.join("")}</div>
+    <div class="egp-satir">${kartlar.map(kutu).join("")}</div>
   </section>`;
 }
+// Ayın önerileri: her ay seçilecek içerik türleri (başlıklar yönetim seçince gelir)
+const oneriKartlari = (ay) => [
+  {ikon: "📖", ust: `${ay} seçkisi`, baslik: "Ayın yazısı", alt: "Yakında"},
+  {ikon: "🎧", ust: `${ay} seçkisi`, baslik: "Ayın podcast bölümü", alt: "Yakında"},
+  {ikon: "🎓", ust: `${ay} seçkisi`, baslik: "Ayın eğitimi", alt: "Yakında"}
+];
+// Podcast: planlanan iki kanal (bölümler yayınlanınca kendi kapaklarıyla gelir)
+const podcastKartlari = () => [1, 2].flatMap((n) => [
+  {ikon: "🎙️", ust: "Montessori Okulu Podcast", baslik: `${n}. bölüm`, alt: "Yakında"},
+  {ikon: "🎙️", ust: "Evde Montessori", baslik: `${n}. bölüm`, alt: "Yakında"}
+]);
+const SITE_IKON = {"bircicekkoleji.com": "🌼", "montessoriokulu.com": "🧩", "evdemontessori.com": "🏡"};
+const yaziKartlari = (yazilar) => yazilar.length
+  ? yazilar.map((y) => ({ikon: SITE_IKON[y.site] || "📝", ust: y.site, baslik: y.baslik, yazi: true}))
+  : Object.entries(SITE_IKON).map(([site, ikon]) => ({ikon, ust: site, baslik: "Veli rehberi yazıları", alt: "Yakında"}));
 
 // Blog yazıları listesi (js/egp/egp-yazilar.json, scripts/egp-yazilar.mjs ile sitelerden toplanır).
 // Yalnız https bağlantılı ve başlığı olan kayıtlar; bölüm yayına girene kadar görsel gösterilmez.
@@ -405,14 +427,14 @@ export function egpSayfaHtml({gorunum = "ana", filtre = {}, yazilar = [], ayar =
   const ay = AYLAR[+egpGun(simdi).slice(5, 7) - 1] || "";
   const oneri = ayar.egpAyinOnerileri
     ? `<section class="egp-bolum">${bolumBaslik("Ayın önerileri", {sag: ay})}${bilgi(IKON.yildiz, "Bu ayın önerileri hazırlanıyor")}</section>`
-    : yakindaBolum("Ayın önerileri", "Her ay seçtiğimiz yazı, podcast ve eğitimler burada olacak.", "oneri");
+    : yakindaBolum("Ayın önerileri", "Her ay seçtiğimiz yazı, podcast ve eğitimler burada olacak.", "oneri", oneriKartlari(ay));
   return `<div class="egp-sayfa" data-egp-gorunum="ana">
     ${ust}
     ${oneri}
-    ${ayar.egpKitapKulubu ? kitapBolumu(kitap, simdi) : yakindaBolum("Kitap Kulübü", "Kitap buluşmaları burada olacak.", "c")}
-    ${ayar.egpBlog ? "" : yakindaBolum("Blog yazıları", "Uzman yazılarını burada okuyabileceksiniz.", "c", egpYazilariSec(yazilar))}
-    ${ayar.egpPodcast ? "" : yakindaBolum("Podcast", "Podcast bölümlerini burada dinleyebileceksiniz.", "c")}
-    ${ayar.egpEgitimler ? etkinlikBolumu(etkinlik, simdi) : yakindaBolum(ETKINLIK_BASLIK, "Aile eğitimleri burada olacak.", "c")}
+    ${ayar.egpKitapKulubu ? kitapBolumu(kitap, simdi) : yakindaBolum("Kitap Kulübü", "Kitap buluşmaları burada olacak.", "yazi", [{ikon: "📚", ust: "Kitap Kulübü", baslik: "Aylık kitap buluşmaları", alt: "Yakında"}])}
+    ${ayar.egpBlog ? "" : yakindaBolum("Blog yazıları", "Uzman yazılarını burada okuyabileceksiniz.", "yazi", yaziKartlari(egpYazilariSec(yazilar)))}
+    ${ayar.egpPodcast ? "" : yakindaBolum("Podcast", "Podcast bölümlerini burada dinleyebileceksiniz.", "podcast", podcastKartlari())}
+    ${ayar.egpEgitimler ? etkinlikBolumu(etkinlik, simdi) : yakindaBolum(ETKINLIK_BASLIK, "Aile eğitimleri burada olacak.", "yazi", [{ikon: "🎓", ust: "Okulumuzdan", baslik: "Aile eğitimleri ve etkinlikler", alt: "Yakında"}])}
   </div>`;
 }
 

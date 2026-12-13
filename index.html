@@ -9417,7 +9417,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 <link rel="stylesheet" href="stil/personel-nobet.css?v=1">
 <link rel="stylesheet" href="stil/yonetim-takibi.css?v=2">
 <link rel="stylesheet" href="js/kitap-kulubu.css?v=2">
-<link rel="stylesheet" href="js/egp/egp.css?v=4">
+<link rel="stylesheet" href="js/egp/egp.css?v=5">
 <script src="js/kitap-kulubu.js?v=2"></script>
 <style>
 @media(pointer:coarse){#egitimMatrixContainer .matrix-stu-buton,#egitimMatrixContainer[data-boyut] .matrix-stu-buton{min-width:44px;min-height:44px}}
@@ -14585,7 +14585,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v296-egp";
+window.PORTAL_SURUM = "v297-egp";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -27437,7 +27437,7 @@ window.caEtkinlikSekmeSec = function(s) {
 // kayıtlar (tek veri girişi sitede; "Kayıt ol" sitedeki etkinliği açar).
 // Alt ekranlar: Kitaplarımız ve Eğitimler ve etkinlikler (Tümünü gör).
 // ═══════════════════════════════════════════════════════════════
-const EGP_SURUM = "4";
+const EGP_SURUM = "5";
 let egpModulVaadi = null;
 function egpModul() { return egpModulVaadi ||= import(`./js/egp/egp.mjs?v=${EGP_SURUM}`); }
 async function caEgpKartDoldur() {
@@ -50827,13 +50827,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=296");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=297");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v296";
+          const anahtar = "portalSwReload_v297";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();
