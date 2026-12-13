@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {EGP_VARSAYILAN, egpAyarlari, egpBagla, egpKartHtml, egpSayfaHtml, egpKitaplariSirala, egpKitapKapagi, egpEtkinlikDuzenle, egpEtkinlikleriSec, egpKayitAdresi, egpKitapKapaklariEsle} from '../js/egp/egp.mjs';
+import {EGP_VARSAYILAN, egpAyarlari, egpBagla, egpKartHtml, egpSayfaHtml, egpKitaplariSirala, egpKitapKapagi, egpEtkinlikDuzenle, egpEtkinlikleriSec, egpKayitAdresi, egpKitapKapaklariEsle, egpYazilariSec} from '../js/egp/egp.mjs';
 
 const CSS_YOLU = '../js/egp/egp.css';
 const simdi = new Date('2026-12-11T12:00:00+03:00');
@@ -30,6 +30,19 @@ test('EGP ekranı: kapalı bölümler bulanık değil, başlık + boş kutu; dok
   const acik = egpSayfaHtml({ayar: egpAyarlari({egpBlog: true, egpPodcast: true, egpAyinOnerileri: true}), simdi});
   assert.doesNotMatch(acik, /egp-yakinda-rozet/);
   assert.doesNotMatch(egpSayfaHtml({baslik: false}), /egp-sh/);
+});
+
+test('Blog yazıları: gerçek başlıklar resimsiz kutularda; dokununca yazı adıyla Yakında penceresi', () => {
+  const json = JSON.parse(readFileSync(new URL(CSS_YOLU.replace('egp.css', 'egp-yazilar.json'), import.meta.url), 'utf8'));
+  const sec = egpYazilariSec(json);
+  assert.equal(sec.length, 8);
+  assert.ok(json.yazilar.length >= sec.length);
+  assert.deepEqual(egpYazilariSec([{baslik: 'x', url: 'javascript:1'}, {baslik: '', url: 'https://a'}]), [], 'yalnız https ve başlıklı');
+  const h = egpSayfaHtml({yazilar: json, kitap: {erisim: false}, etkinlik: {liste: []}, simdi});
+  const blog = h.slice(h.indexOf('<h3>Blog yazıları</h3>'), h.indexOf('<h3>Podcast</h3>'));
+  assert.match(blog, new RegExp(`<strong>${sec[0].baslik.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, '&#39;')}</strong>`));
+  assert.match(blog, /data-egp-yakinda-yazi="/);
+  assert.doesNotMatch(blog, /<img/, 'yayına girene kadar görsel yok');
 });
 
 test('Kitap Kulübü: erişimi olmayana liste yok; sıradaki → geçmiş; kapak görseli kitap görünümünde', () => {
@@ -129,6 +142,6 @@ test('Portal: veli ana sayfasında EGP kartı, EGP ekranı, menü ve bayraklar',
 });
 
 test('EGP ortak dosyaları ZEKY ile birebir', { skip: !process.env.ZEKY_DIR }, () => {
-  for (const f of ['egp.mjs', 'egp.css'])
+  for (const f of ['egp.mjs', 'egp.css', 'egp-yazilar.json'])
     assert.equal(readFileSync(new URL(`../js/egp/${f}`, import.meta.url), 'utf8'), readFileSync(`${process.env.ZEKY_DIR}/www/js/egp/${f}`, 'utf8'), f);
 });

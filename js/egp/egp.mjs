@@ -271,18 +271,28 @@ const kalipSatir = (n, sinif = "") => `<div class="egp-satir">${Array.from({leng
 // Henüz yayında olmayan bölüm: başlığı ve resimsiz boş kutuları görünür (bulanık değil).
 // Kutuya dokununca "Yakında yayında" penceresi açılır. Bölüm açılınca (bayrak true)
 // her içerik kendi görseliyle gösterilir; boş kutu yalnız bu bekleme dönemi içindir.
-function yakindaBolum(baslik, aciklama, tur) {
-  const n = tur === "oneri" ? 3 : 5;
-  const kutu = () => `<button type="button" class="egp-bos${tur === "oneri" ? " oneri" : ""}" data-egp-yakinda="${esc(baslik)}" data-egp-yakinda-not="${esc(aciklama)}" aria-label="${esc(baslik)} — yakında yayında"><i></i><b></b><b class="k"></b></button>`;
+function yakindaBolum(baslik, aciklama, tur, yazilar = []) {
+  const kutu = (y) => `<button type="button" class="egp-bos${tur === "oneri" ? " oneri" : ""}${y ? " yazi" : ""}" data-egp-yakinda="${esc(baslik)}" data-egp-yakinda-not="${esc(aciklama)}"${y ? ` data-egp-yakinda-yazi="${esc(y.baslik)}"` : ""} aria-label="${esc(y ? y.baslik : baslik)} — yakında yayında"><i></i>${y ? `<small>${esc(y.site)}</small><strong>${esc(y.baslik)}</strong>` : `<b></b><b class="k"></b>`}</button>`;
+  const kutular = yazilar.length ? yazilar.map(kutu) : Array.from({length: tur === "oneri" ? 3 : 5}, () => kutu(null));
   return `<section class="egp-bolum yakinda" aria-label="${esc(baslik)} — yakında">
     <div class="egp-bh"><h3>${esc(baslik)}</h3><span class="egp-yakinda-rozet">Yakında</span></div>
-    <div class="egp-satir">${Array.from({length: n}, kutu).join("")}</div>
+    <div class="egp-satir">${kutular.join("")}</div>
   </section>`;
+}
+
+// Blog yazıları listesi (js/egp/egp-yazilar.json, scripts/egp-yazilar.mjs ile sitelerden toplanır).
+// Yalnız https bağlantılı ve başlığı olan kayıtlar; bölüm yayına girene kadar görsel gösterilmez.
+export function egpYazilariSec(veri, n = 8) {
+  const liste = Array.isArray(veri) ? veri : veri?.yazilar;
+  return (Array.isArray(liste) ? liste : [])
+    .filter((y) => y && typeof y.baslik === "string" && y.baslik.trim() && /^https:\/\//.test(y.url || ""))
+    .slice(0, n)
+    .map((y) => ({site: String(y.site || "").replace(/^www\./, ""), url: y.url, baslik: y.baslik.trim(), gorsel: gorselGuvenli(y.gorsel) ? y.gorsel : ""}));
 }
 
 // "Yakında yayında" penceresi (Portal ve ZEKY ortak). Tek pencere; arka plana veya
 // Tamam'a dokununca, Esc ile kapanır.
-export function egpYakindaGoster(baslik = "", aciklama = "") {
+export function egpYakindaGoster(baslik = "", aciklama = "", yazi = "") {
   if (typeof document === "undefined") return;
   document.querySelector(".egp-pencere-arka")?.remove();
   const arka = document.createElement("div");
@@ -291,6 +301,7 @@ export function egpYakindaGoster(baslik = "", aciklama = "") {
     <span class="egp-pencere-ikon" aria-hidden="true">${svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>', 26)}</span>
     <small>${esc(baslik)}</small>
     <h4 id="egpPencereBaslik">Yakında yayında!</h4>
+    ${yazi ? `<p class="egp-pencere-yazi">“${esc(yazi)}”</p>` : ""}
     <p>${esc(aciklama)} Yayına girdiğinde bildirim alacaksınız.</p>
     <button type="button" class="egp-pencere-tamam">Tamam</button>
   </div>`;
@@ -381,9 +392,9 @@ export const EGP_GORUNUMLER = Object.freeze({
 });
 export const egpGorunum = (g) => (EGP_GORUNUMLER[g] ? g : "ana");
 
-// veri: {gorunum, filtre:{tur, donem}, ayar, kitap:{erisim, kitaplar, yukleniyor},
+// veri: {gorunum, filtre:{tur, donem}, yazilar (egp-yazilar.json), ayar, kitap:{erisim, kitaplar, yukleniyor},
 //        etkinlik:{liste (egpEtkinlikDuzenle çıktısı), hata, yukleniyor}, geri, baslik}
-export function egpSayfaHtml({gorunum = "ana", filtre = {}, ayar = egpAyarlari(), kitap = {yukleniyor: true}, etkinlik = {yukleniyor: true}, geri = true, baslik = true, simdi = new Date()} = {}) {
+export function egpSayfaHtml({gorunum = "ana", filtre = {}, yazilar = [], ayar = egpAyarlari(), kitap = {yukleniyor: true}, etkinlik = {yukleniyor: true}, geri = true, baslik = true, simdi = new Date()} = {}) {
   const g = egpGorunum(gorunum);
   const b = EGP_GORUNUMLER[g];
   if (kitap?.kitaplar && etkinlik?.liste) kitap = {...kitap, kitaplar: egpKitapKapaklariEsle(kitap.kitaplar, etkinlik.liste)};
@@ -399,7 +410,7 @@ export function egpSayfaHtml({gorunum = "ana", filtre = {}, ayar = egpAyarlari()
     ${ust}
     ${oneri}
     ${ayar.egpKitapKulubu ? kitapBolumu(kitap, simdi) : yakindaBolum("Kitap Kulübü", "Kitap buluşmaları burada olacak.", "c")}
-    ${ayar.egpBlog ? "" : yakindaBolum("Blog yazıları", "Uzman yazılarını burada okuyabileceksiniz.", "c")}
+    ${ayar.egpBlog ? "" : yakindaBolum("Blog yazıları", "Uzman yazılarını burada okuyabileceksiniz.", "c", egpYazilariSec(yazilar))}
     ${ayar.egpPodcast ? "" : yakindaBolum("Podcast", "Podcast bölümlerini burada dinleyebileceksiniz.", "c")}
     ${ayar.egpEgitimler ? etkinlikBolumu(etkinlik, simdi) : yakindaBolum(ETKINLIK_BASLIK, "Aile eğitimleri burada olacak.", "c")}
   </div>`;
@@ -407,7 +418,7 @@ export function egpSayfaHtml({gorunum = "ana", filtre = {}, ayar = egpAyarlari()
 
 // ── Tıklamalar: tek dinleyici, platform kendi yönlendirmesini verir ──
 // yap: {ac(), geri(), kitapKulubu(id), etkinlik(id), tumu("kitaplar"|"etkinlikler"),
-//       filtre({tur}|{donem}), kucult(bool), yakinda(baslik, not) — yoksa ortak pencere}
+//       filtre({tur}|{donem}), kucult(bool), yakinda(baslik, not, yazi) — yoksa ortak pencere}
 export function egpBagla(kok, yap = {}) {
   if (!kok || kok.__egpBagli) return;
   kok.__egpBagli = true;
@@ -429,7 +440,7 @@ export function egpBagla(kok, yap = {}) {
     const etk = hedef.closest("[data-egp-etkinlik]");
     if (etk) { yap.etkinlik?.(etk.dataset.egpEtkinlik); return true; }
     const yakinda = hedef.closest("[data-egp-yakinda]");
-    if (yakinda) { (yap.yakinda || egpYakindaGoster)(yakinda.dataset.egpYakinda, yakinda.dataset.egpYakindaNot || ""); return true; }
+    if (yakinda) { (yap.yakinda || egpYakindaGoster)(yakinda.dataset.egpYakinda, yakinda.dataset.egpYakindaNot || "", yakinda.dataset.egpYakindaYazi || ""); return true; }
     const tumu = hedef.closest("[data-egp-tumu]");
     if (tumu) { yap.tumu?.(tumu.dataset.egpTumu); return true; }
     const tur = hedef.closest("[data-egp-tur]");
