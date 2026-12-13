@@ -116,16 +116,16 @@
 /* ── Yakında (bulanık) ── */
 /* ── Yakında: resimsiz boş kutular (bulanık değil) ── */
 .egp-bh .egp-yakinda-rozet{background:var(--egp-acik);color:var(--egp-yesil);font-size:11px;font-weight:750;border-radius:999px;padding:3px 10px}
-.egp-bos{width:140px;border:0;padding:0;background:none;text-align:left;cursor:pointer;display:block;align-self:flex-start}
-.egp-bos i{display:block;height:92px;border-radius:16px;background:#fff;border:1.5px dashed #d6ddd6}
-.egp-bos b{display:block;height:10px;border-radius:6px;background:#e4e6e1;margin-top:9px;width:88%}
-.egp-bos b.k{width:52%;margin-top:6px}
-.egp-bos.yazi{width:168px}
-.egp-bos.yazi i{height:84px}
-.egp-bos small{display:block;margin-top:8px;font-size:10px;font-weight:700;color:var(--egp-soluk);letter-spacing:.2px}
-.egp-bos strong{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;font-size:12.5px;line-height:1.3;font-weight:700;color:var(--egp-yazi)}
-.egp-bos.oneri{width:246px}
-.egp-bos.oneri i{height:140px;border-radius:22px}
+.egp-bos{width:168px;min-height:150px;border:0;border-radius:18px;padding:12px 12px 13px;text-align:left;cursor:pointer;display:flex;flex-direction:column;align-self:stretch;font:inherit;color:#2b2b2b;
+  background:radial-gradient(circle at 88% 12%,rgba(255,255,255,.55),rgba(255,255,255,0) 42%),var(--c,#C5E1B5);box-shadow:0 1px 6px rgba(0,0,0,.06)}
+.egp-bos-ust{display:flex;align-items:center;gap:6px;min-width:0}
+.egp-bos-ust i{font-style:normal;font-size:17px;line-height:1}
+.egp-bos-ust small{font-size:10px;font-weight:750;letter-spacing:.2px;color:rgba(43,43,43,.68);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.egp-bos strong{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin-top:auto;padding-top:14px;font-size:13.5px;line-height:1.28;font-weight:800;color:#26302b}
+.egp-bos em{display:inline-block;align-self:flex-start;margin-top:8px;font-style:normal;font-size:10.5px;font-weight:750;color:var(--egp-yesil);background:rgba(255,255,255,.7);border-radius:999px;padding:2px 9px}
+.egp-bos.oneri{width:236px;min-height:132px}
+.egp-bos.oneri strong{font-size:16px}
+.egp-bos.podcast{width:158px}
 .egp-bos:active{transform:scale(.98)}
 /* "Yakında yayında" penceresi */
 .egp-pencere-arka{position:fixed;inset:0;z-index:10000;background:rgba(20,28,24,.45);display:flex;align-items:center;justify-content:center;padding:24px;animation:egpBelir .15s ease-out}
@@ -155,9 +155,10 @@
 /* Geniş ekran (portal masaüstü) */
 @media (min-width:900px){
   .egp-satir{overflow-x:visible;flex-wrap:wrap}
-  .egp-c-kalip,.egp-bos{width:160px}
+  .egp-c-kalip{width:160px}
+  .egp-bos{width:190px}
   .egp-bos.oneri{width:280px}
-  .egp-bos.yazi{width:190px}
+  .egp-bos.podcast{width:180px}
   .egp-kc{width:120px}
   .egp-ec{width:240px}
   .egp-izgara{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
