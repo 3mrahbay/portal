@@ -8,7 +8,7 @@
 // ═══════════════════════════════════════════════════════════════
 import {esc, para} from '../core.js?v=290';
 import {faturaTarihAraligi, trTarih} from './sure.js?v=258';
-import {cagir, eylemler, kesimAcikMi, kesimDurumu, kesimEngeli, hataMetni, stilEkle, KESIM_ORTAMI, TOPLU_ARALIK_MS} from './kesim.js?v=2';
+import {cagir, eylemler, kesimAcikMi, kesimDurumu, kesimEngeli, hataMetni, stilEkle, KESIM_ORTAMI, TOPLU_ARALIK_MS} from './kesim.js?v=3';
 
 export const TOPLU_EN_FAZLA = 200;
 // Bu hatalar tüm işlemi durdurur (sorun tek faturaya değil bağlantıya / yetkiye ait)

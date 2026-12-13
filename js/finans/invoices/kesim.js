@@ -101,7 +101,8 @@ export const STIL = `.ft-kesim{background:#fff;border:1px solid #e0d9fb;border-r
 .ft-kesim [data-blok]{display:grid;gap:8px}.ft-kesim label{display:grid;gap:4px;font-size:12.5px}
 .ft-kesim .ft-onay{display:flex;gap:8px;align-items:flex-start}.ft-kesim .ft-dugmeler{display:flex;flex-wrap:wrap;gap:8px}
 .ft-kesim .ft-hata:empty,.fk-toplu .ft-hata:empty{display:none}.ft-kesim .ft-hata,.fk-toplu .ft-hata{color:#b42318;font-size:12.5px;margin:0}
-.ft-kesim .fk-tehlikeli{border-color:#f6caca;color:#b42318}`;
+.ft-kesim .fk-tehlikeli{border-color:#f6caca;color:#b42318}
+.ft-kesim [hidden],.fk-toplu [hidden]{display:none!important}`;
 export function stilEkle() {
   if (document.getElementById('kesimCss')) return;
   const st = document.createElement('style'); st.id = 'kesimCss'; st.textContent = STIL; document.head.append(st);
