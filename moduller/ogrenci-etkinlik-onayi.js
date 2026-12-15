@@ -240,6 +240,62 @@ async function kaydet(eventId, ogrenciId, durum) {
   }
 }
 
+// ───────────────────────────────────────────────────────────────────
+// VELİ · AÇILIŞ PENCERESİ (duyuru popup'larından sonra)
+// Yanıt bekleyen bir öğrenci etkinliği varsa, veli portala girince aynı kart
+// bir pencerede açılır. "Daha sonra" bu oturum için kapatır; yanıt verilene
+// kadar her girişte yeniden gelir.
+// ───────────────────────────────────────────────────────────────────
+export function yanitBekleyenler(etkinlikler = [], kayitlar = [], cocuklar = [], sinifBul = (o) => o.sinif || "", simdi = new Date()) {
+  return ogrenciEtkinlikleri(etkinlikler, simdi).filter(e => {
+    if (!yanitAcikMi(e, simdi)) return false;
+    const son = sonYanitlar(kayitlar, e.id);
+    return uygunCocuklar(e, cocuklar, sinifBul).some(o => !son[o.id]);
+  });
+}
+
+export async function veliPopup() {
+  if (document.getElementById("oeoPopup")) return;
+  const { fb, db, state } = P();
+  const eposta = (state.currentUser?.email || "").toLowerCase();
+  const cocuklar = state.veliOgrenciler || [];
+  if (!eposta || !cocuklar.length) return;
+  let bekleyen = [];
+  try {
+    const [etk, snap] = await Promise.all([
+      etkinlikleriOku(),
+      fb.getDocs(fb.query(fb.collection(db, KAYIT), fb.where("userEmail", "==", eposta)))
+    ]);
+    bekleyen = yanitBekleyenler(etk, snap.docs.map(d => d.data()), cocuklar, o => cocukSinifi(state, o));
+  } catch (e) { console.warn("öğrenci etkinliği penceresi:", e.code || e.message); return; }
+  if (!bekleyen.length) return;
+  const anahtar = "oeoPopup_" + eposta + "_" + bekleyen.map(e => e.id).join(",");
+  try { if (sessionStorage.getItem(anahtar)) return; sessionStorage.setItem(anahtar, "1"); } catch (e) { /* gizli mod */ }
+
+  const kat = document.createElement("div");
+  kat.id = "oeoPopup";
+  kat.setAttribute("role", "dialog");
+  kat.setAttribute("aria-label", "Etkinlik katılım onayı");
+  kat.style.cssText = "position:fixed; inset:0; z-index:10000; background:rgba(31,95,51,.4); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:max(16px, env(safe-area-inset-top, 0px)) 16px max(16px, env(safe-area-inset-bottom, 0px));";
+  kat.innerHTML = `<div style="background:var(--c-bg, #fff); border-radius:20px; width:100%; max-width:460px; max-height:calc(100vh - 32px); overflow-y:auto; box-shadow:0 24px 48px rgba(0,0,0,.18); padding:16px 14px 14px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 2px 10px;">
+        <div style="font-size:12px; font-weight:800; color:#B45309; letter-spacing:.4px;">🎭 ETKİNLİK DUYURUSU · YANITINIZ BEKLENİYOR</div>
+        <button type="button" id="oeoPopupKapat" aria-label="Kapat" style="width:34px; height:34px; border-radius:100px; border:0; background:#F3F4F6; font-size:15px; font-weight:800; cursor:pointer; flex-shrink:0;">✕</button>
+      </div>
+      <div id="oeoPopupKart"></div>
+      <button type="button" id="oeoPopupSonra" style="width:100%; min-height:46px; margin-top:4px; border:1px solid #E5E7EB; background:white; border-radius:12px; font-size:14px; font-weight:600; color:#374151; cursor:pointer;">Daha sonra</button>
+    </div>`;
+  document.body.appendChild(kat);
+  const kapat = () => {
+    kat.remove();
+    // Ana sayfadaki / Etkinlikler ekranındaki kart güncel yanıtla yeniden çizilsin
+    for (const id of ["caHomeOgrenciEtkinlik", "caOgrenciEtkinlikOnay"]) if (document.getElementById(id)) veliKart(id);
+  };
+  kat.querySelector("#oeoPopupKapat").onclick = kapat;
+  kat.querySelector("#oeoPopupSonra").onclick = kapat;
+  await veliKart("oeoPopupKart");
+}
+
 // Etkinlik görselini tam ekranda gösterir (dokununca veya ✕ ile kapanır).
 export function gorselBuyut(src) {
   if (!/^https:\/\//.test(String(src || ""))) return;
@@ -268,6 +324,7 @@ export function gorselBuyut(src) {
 
 window._oeo = {
   buyut: gorselBuyut,
+  filtre: (kimlik, durum) => yonetimFiltre(kimlik, durum),
   ac: (anahtar) => { veliDurum.acik = veliDurum.acik === anahtar ? "" : anahtar; veliCiz(); },
   kaydet
 };
@@ -314,29 +371,89 @@ export async function yonetimKart(hedefId) {
     }
     const haric = Array.isArray(e.katilmayanSiniflar) ? e.katilmayanSiniflar : [];
     const oz = sinifOzeti(ogrenciler.filter(o => !sinifKatilmiyorMu(e, o.sinif)), yanitlar);
-    const ETIKET = { katilacak: ["✓ Katılacak", "#059669", "#ECFDF5"], katilmayacak: ["Katılmayacak", "#6B7280", "#F3F4F6"], yanitYok: ["Yanıt yok", "#B45309", "#FFFBEB"] };
-    const siniflar = Object.keys(oz.siniflar).sort((a, b) => a.localeCompare(b, "tr")).map(s => {
-      const liste = oz.siniflar[s];
-      const say = (d) => liste.filter(x => x.durum === d).length;
-      return `<details style="border-top:1px dashed #E5E7EB; padding:8px 0;">
-        <summary style="cursor:pointer; font-size:13px; font-weight:700;">${esc(s)} · ${say("katilacak")} katılacak · ${say("katilmayacak")} katılmayacak · ${say("yanitYok")} yanıt yok</summary>
-        <div style="display:flex; flex-direction:column; gap:4px; margin-top:8px;">
-          ${liste.map(x => { const [t, r, bg] = ETIKET[x.durum]; return `<div style="display:flex; justify-content:space-between; gap:8px; font-size:12.5px; flex-wrap:wrap;"><span>${esc(x.ad)}</span><span style="font-size:11px; font-weight:800; color:${r}; background:${bg}; padding:2px 8px; border-radius:100px;">${t}</span></div>`; }).join("")}
-        </div>
-      </details>`;
-    }).join("");
-    kartlar.push(`<div style="background:white; border:1px solid #FDE68A; border-left:4px solid #B45309; border-radius:12px; padding:14px 18px; margin-bottom:12px;">
-      <div style="font-size:11px; font-weight:800; color:#B45309; letter-spacing:.4px;">ÖĞRENCİ ETKİNLİĞİ · VELİ ONAYLARI</div>
-      <div style="font-size:16px; font-weight:700; margin:4px 0;">${esc(e.title)}</div>
-      <div style="font-size:12.5px; color:var(--gray-600);">📅 ${esc(tarihYaz(e.date))}${saatYaz(e) ? " · ⏰ " + esc(saatYaz(e)) : ""}${e.location ? " · 📍 " + esc(e.location) : ""}</div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 6px;">
-        <span style="background:#ECFDF5; color:#059669; font-weight:800; font-size:12px; padding:5px 10px; border-radius:8px;">✓ ${oz.katilacak} katılacak (onaylı)</span>
-        <span style="background:#F3F4F6; color:#374151; font-weight:800; font-size:12px; padding:5px 10px; border-radius:8px;">${oz.katilmayacak} katılmayacak</span>
-        <span style="background:#FFFBEB; color:#B45309; font-weight:800; font-size:12px; padding:5px 10px; border-radius:8px;">${oz.yanitYok} yanıt yok</span>
-      </div>
-      ${haric.length ? `<div style="font-size:12px; color:var(--gray-600); margin-bottom:4px;">Katılmayan sınıflar (velilere sorulmaz): ${esc(haric.join(", "))}</div>` : ""}
-      ${siniflar}
-    </div>`);
+    kartlar.push(yonetimEtkinlikHTML(e, oz, haric, esc));
   }
   el.innerHTML = kartlar.join("");
 }
+
+// Durum renkleri ve sıralaması (yönetim ekranı)
+const DURUM = {
+  katilacak:    { etiket: "Katılacak",    ikon: "✓", renk: "#047857", zemin: "#ECFDF5", kenar: "#6EE7B7", sira: 0 },
+  katilmayacak: { etiket: "Katılmayacak", ikon: "✕", renk: "#B91C1C", zemin: "#FEF2F2", kenar: "#FCA5A5", sira: 1 },
+  yanitYok:     { etiket: "Yanıt yok",    ikon: "…", renk: "#B45309", zemin: "#FFFBEB", kenar: "#FCD34D", sira: 2 }
+};
+
+function saatKisa(iso) {
+  const d = new Date(iso || "");
+  if (isNaN(d)) return "";
+  return `${d.getDate()} ${AYLAR[d.getMonth()].slice(0, 3)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+// Bir etkinliğin yönetim kartı: üstte üç özet kutusu (dokununca listeyi süzer),
+// altta sınıf sınıf çocuk kartları (ad ve durum aynı kutuda).
+export function yonetimEtkinlikHTML(e, oz, haric, esc) {
+  const kimlik = "oeoY_" + String(e.id).replace(/[^a-zA-Z0-9_-]/g, "");
+  const toplam = oz.katilacak + oz.katilmayacak + oz.yanitYok;
+  const ozetKutu = (anahtar) => {
+    const d = DURUM[anahtar];
+    return `<button type="button" data-oeo-filtre="${anahtar}" onclick="window._oeo.filtre('${kimlik}','${anahtar}')"
+      style="text-align:left; cursor:pointer; background:${d.zemin}; border:1.5px solid ${d.kenar}; border-radius:12px; padding:10px 12px; display:flex; align-items:center; gap:10px; min-width:0;">
+      <span style="width:30px; height:30px; border-radius:100px; background:${d.renk}; color:white; font-weight:900; font-size:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${d.ikon}</span>
+      <span style="min-width:0;"><span style="display:block; font-size:22px; font-weight:900; line-height:1; color:${d.renk};">${oz[anahtar]}</span>
+      <span style="display:block; font-size:12px; font-weight:700; color:${d.renk}; margin-top:3px;">${d.etiket}</span></span>
+    </button>`;
+  };
+  const cocukKart = (x) => {
+    const d = DURUM[x.durum];
+    const zaman = x.durum !== "yanitYok" && saatKisa(x.zaman) ? ` · ${esc(saatKisa(x.zaman))}` : "";
+    return `<div data-oeo-durum="${x.durum}" style="display:flex; align-items:center; gap:8px; background:${d.zemin}; border:1px solid ${d.kenar}; border-left:4px solid ${d.renk}; border-radius:10px; padding:7px 10px; min-width:0;">
+      <span style="width:20px; height:20px; border-radius:100px; background:${d.renk}; color:white; font-size:11px; font-weight:900; display:flex; align-items:center; justify-content:center; flex-shrink:0;">${d.ikon}</span>
+      <span style="min-width:0;"><span style="display:block; font-size:13px; font-weight:700; color:#111827; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(x.ad)}</span>
+      <span style="display:block; font-size:11px; font-weight:700; color:${d.renk};">${d.etiket}${zaman}</span></span>
+    </div>`;
+  };
+  const siniflar = Object.keys(oz.siniflar).sort((a, b) => a.localeCompare(b, "tr")).map(s => {
+    const liste = oz.siniflar[s].slice().sort((a, b) => DURUM[a.durum].sira - DURUM[b.durum].sira || a.ad.localeCompare(b.ad, "tr"));
+    const say = (k) => liste.filter(x => x.durum === k).length;
+    const rozet = (k) => `<span style="font-size:11px; font-weight:800; color:${DURUM[k].renk}; background:${DURUM[k].zemin}; padding:2px 8px; border-radius:100px;">${say(k)} ${DURUM[k].etiket.toLocaleLowerCase("tr")}</span>`;
+    return `<div data-oeo-sinif style="margin-top:14px;">
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+        <span style="font-size:14px; font-weight:800; color:#111827; margin-right:4px;">${esc(s)}</span>
+        ${rozet("katilacak")}${rozet("katilmayacak")}${rozet("yanitYok")}
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:6px;">${liste.map(cocukKart).join("")}</div>
+    </div>`;
+  }).join("");
+  return `<div id="${kimlik}" style="background:white; border:1px solid #FDE68A; border-left:4px solid #B45309; border-radius:12px; padding:14px 16px; margin-bottom:12px;">
+      <div style="font-size:11px; font-weight:800; color:#B45309; letter-spacing:.4px;">ÖĞRENCİ ETKİNLİĞİ · VELİ ONAYLARI</div>
+      <div style="font-size:16px; font-weight:700; margin:4px 0;">${esc(e.title)}</div>
+      <div style="font-size:12.5px; color:var(--gray-600);">📅 ${esc(tarihYaz(e.date))}${saatYaz(e) ? " · ⏰ " + esc(saatYaz(e)) : ""}${e.location ? " · 📍 " + esc(e.location) : ""}</div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:8px; margin:12px 0 6px;">
+        ${ozetKutu("katilacak")}${ozetKutu("katilmayacak")}${ozetKutu("yanitYok")}
+      </div>
+      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:12px; color:var(--gray-600);">
+        <span>${toplam} öğrenci${haric.length ? ` · Katılmayan sınıflar (velilere sorulmaz): ${esc(haric.join(", "))}` : ""}</span>
+        <span data-oeo-filtre-bilgi style="font-weight:700;"></span>
+      </div>
+      ${siniflar}
+    </div>`;
+}
+
+// Özet kutusuna dokununca yalnız o durumdaki çocuklar görünür; tekrar dokununca hepsi.
+function yonetimFiltre(kimlik, durum) {
+  const kok = document.getElementById(kimlik);
+  if (!kok) return;
+  const yeni = kok.dataset.oeoFiltre === durum ? "" : durum;
+  kok.dataset.oeoFiltre = yeni;
+  kok.querySelectorAll("[data-oeo-filtre]").forEach(b => {
+    b.style.opacity = !yeni || b.dataset.oeoFiltre === yeni ? "1" : ".45";
+    b.style.boxShadow = b.dataset.oeoFiltre === yeni ? "0 0 0 2px currentColor inset" : "none";
+  });
+  kok.querySelectorAll("[data-oeo-durum]").forEach(k => { k.style.display = !yeni || k.dataset.oeoDurum === yeni ? "flex" : "none"; });
+  kok.querySelectorAll("[data-oeo-sinif]").forEach(s => {
+    s.style.display = [...s.querySelectorAll("[data-oeo-durum]")].some(k => k.style.display !== "none") ? "block" : "none";
+  });
+  const bilgi = kok.querySelector("[data-oeo-filtre-bilgi]");
+  if (bilgi) bilgi.innerHTML = yeni ? `Yalnız "${DURUM[yeni].etiket}" gösteriliyor · <a href="#" onclick="window._oeo.filtre('${kimlik}','${yeni}'); return false;">hepsini göster</a>` : "";
+}
+
