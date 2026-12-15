@@ -174,7 +174,7 @@ function veliCiz() {
 
     return `<div class="ca-card" style="padding:0; overflow:hidden; margin-bottom:12px; border:1.5px solid #FDE68A;">
       <div style="display:flex; gap:12px; padding:14px 16px; background:#FFFBEB; align-items:center;">
-        ${gorsel ? `<img src="${esc(gorsel)}" alt="" style="width:56px; height:56px; object-fit:cover; border-radius:12px; flex-shrink:0;">` : `<span style="font-size:30px;">🎭</span>`}
+        ${gorsel ? `<button type="button" onclick="window._oeo.buyut(this.firstElementChild.src)" aria-label="Görseli büyüt" style="padding:0; border:0; background:none; cursor:zoom-in; flex-shrink:0; position:relative;"><img src="${esc(gorsel)}" alt="" style="width:56px; height:56px; object-fit:cover; border-radius:12px; display:block;"><span style="position:absolute; right:-4px; bottom:-4px; background:white; border-radius:100px; width:20px; height:20px; display:flex; align-items:center; justify-content:center; font-size:11px; box-shadow:0 1px 4px rgba(0,0,0,.25);">🔍</span></button>` : `<span style="font-size:30px;">🎭</span>`}
         <div style="flex:1; min-width:0;">
           <div class="ca-tile-sub" style="color:#B45309;">KATILIM ONAYI</div>
           <div class="ca-head" style="font-size:15px;">${esc(e.title)}</div>
@@ -240,7 +240,34 @@ async function kaydet(eventId, ogrenciId, durum) {
   }
 }
 
+// Etkinlik görselini tam ekranda gösterir (dokununca veya ✕ ile kapanır).
+export function gorselBuyut(src) {
+  if (!/^https:\/\//.test(String(src || ""))) return;
+  document.getElementById("oeoGorselTamEkran")?.remove();
+  const kat = document.createElement("div");
+  kat.id = "oeoGorselTamEkran";
+  kat.setAttribute("role", "dialog");
+  kat.setAttribute("aria-label", "Etkinlik görseli");
+  kat.style.cssText = "position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.92); display:flex; align-items:center; justify-content:center; padding:max(12px, env(safe-area-inset-top, 0px)) 12px max(12px, env(safe-area-inset-bottom, 0px)); cursor:zoom-out;";
+  const img = document.createElement("img");
+  img.src = src;
+  img.alt = "";
+  img.style.cssText = "max-width:100%; max-height:100%; object-fit:contain; border-radius:8px; touch-action:pinch-zoom;";
+  const kapat = document.createElement("button");
+  kapat.type = "button";
+  kapat.textContent = "✕";
+  kapat.setAttribute("aria-label", "Kapat");
+  kapat.style.cssText = "position:absolute; top:max(12px, env(safe-area-inset-top, 0px)); right:12px; width:40px; height:40px; border-radius:100px; border:0; background:rgba(255,255,255,.9); font-size:18px; font-weight:800; cursor:pointer;";
+  const kapa = () => { kat.remove(); document.removeEventListener("keydown", esc); };
+  const esc = (ev) => { if (ev.key === "Escape") kapa(); };
+  kat.addEventListener("click", kapa);
+  document.addEventListener("keydown", esc);
+  kat.append(img, kapat);
+  document.body.appendChild(kat);
+}
+
 window._oeo = {
+  buyut: gorselBuyut,
   ac: (anahtar) => { veliDurum.acik = veliDurum.acik === anahtar ? "" : anahtar; veliCiz(); },
   kaydet
 };
