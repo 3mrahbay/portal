@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v300-ogrenci-etkinlik-tasarim";
+const CACHE_VERSION = "v301-bildirim-kartlari";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -78,7 +78,7 @@ const PRECACHE = [
   "./js/kitap-kulubu/store.mjs?v=265",
   "./js/kitap-kulubu.js?v=2",
   "./js/kitap-kulubu.css?v=2",
-  "./js/kitap-kulubu/club.css?v=8",
+  "./js/kitap-kulubu/club.css?v=9",
   "./js/galeri-onay-canli.js?v=186",
   "./js/galeri-onay-bildirimi.js?v=186",
   "./js/portal-google-login.js?v=178",
@@ -148,7 +148,7 @@ const PRECACHE = [
   "./js/zeky-galeri-onay-egitim.js?v=227",
   "./js/galeri-gozlem-metadata.js?v=216",
   "./js/zeky-veli-egitim-koprusu.js?v=9",
-  "./js/zeky-veli-ogrenme-deneyimi.js?v=3",
+  "./js/zeky-veli-ogrenme-deneyimi.js?v=4",
   "./js/zeky-egitim-portfolyo.js?v=2",
   "./js/zeky-veli-donem-raporu.js?v=1",
   "./js/veli-egitim-gorunum.js?v=1",

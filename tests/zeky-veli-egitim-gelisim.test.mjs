@@ -85,7 +85,7 @@ test('eğitim köprüsü PortalAPI uyumluluğuyla global caGo ve veli deneyimini
   assert.match(kopru, /veliEgitimRender\('cicekAppRoot'\)/);
   assert.match(kopru, /zeky-ogrenci-guvenlik-koprusu\.js\?v=7/);
   assert.match(kopru, /zeky-aktif-donem-senkron\.js\?v=3/);
-  assert.match(kopru, /zeky-veli-ogrenme-deneyimi\.js\?v=3/);
+  assert.match(kopru, /zeky-veli-ogrenme-deneyimi\.js\?v=4/);
   assert.match(kopru, /__zekyEgitimKoprusuSurum/);
   assert.doesNotMatch(kopru, /typeof win\.caEgitimYukle/);
   assert.match(baslangic, /zeky-veli-egitim-koprusu\.js\?v=9/);
