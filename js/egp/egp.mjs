@@ -124,6 +124,8 @@ const KATILIMCI = {aile: "Ailece", anneCocuk: "Anne + çocuk", babaCocuk: "Baba 
 // sitenin kaydı olmayan (portal takvimi: baslik/tarih) kayıtlar için null.
 export function egpEtkinlikDuzenle(k = {}, id = "") {
   if (!k || k.status !== "published" || typeof k.title !== "string" || !k.title.trim()) return null;
+  // Öğrenci etkinlikleri (okul gezisi) aile programına girmez; veli onayı ayrı kartta alınır.
+  if (k.katilimciTuru === "ogrenciler") return null;
   const tarih = String(k.date || "").slice(0, 10);
   if (!gunGecerli(tarih)) return null;
   const kapasite = Number(k.capacity) > 0 ? Math.floor(Number(k.capacity)) : 0;

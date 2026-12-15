@@ -11785,6 +11785,9 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
             <button class="btn-primary etkinlik-yazma" onclick="openEtkinlikModal()" style="background:#3b82f6; border:none; color:white;">+ Yeni Etkinlik</button>
           </div>
 
+          <!-- Öğrenci etkinlikleri: veli katılım yanıtları — moduller/ogrenci-etkinlik-onayi.js -->
+          <div id="ogrenciEtkinlikYanitlari"></div>
+
           <!-- Liste -->
           <div id="etkinlikListesi">
             <div class="loading"><div class="spinner"></div><p>Etkinlikler yükleniyor...</p></div>
@@ -14585,7 +14588,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v297-egp";
+window.PORTAL_SURUM = "v298-ogrenci-etkinlik";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -18805,7 +18808,7 @@ function veliRenderYeniApp() {
   if (caEkran === "egp") { caEgpYukle(); }
   if (caEkran === "profil") { setTimeout(() => { try { caProfilDoldur(); } catch(e) { console.warn(e); } }, 60); }
   if (caEkran === "home" || !caEkran) caEgpKartDoldur();
-  if (caEkran === "home" || !caEkran) { try { setTimeout(() => { caHomeTakvimOnizlemeRender(); caHomeEgitimOzetRender(); caHomeMesajlariDoldur(); caHomeGunlukDoldur(); caHomeRandevulariDoldur(); caHomeOryantasyonDoldur(); caHomeHavaDoldur(); caHomeYolDoldur(); veliOkulZiliDoldur(); modulYukle("sabah-girisi").then(m => m && m.veliKart("veliSabahGirisiKart")); modulYukle("veli-izinleri").then(m => m && m.veliKart("veliIzinKart")); modulYukle("pickup-yetkilileri").then(m => m && m.veliKart("veliPickupYetkiKart")); modulYukle("geri-bildirim").then(m => { if (!m) return; m.memnuniyetPopupKontrol(); m.veliBelgeUyari?.("caHomeBelgeUyari"); }); modulYukle("veli-ani-video").then(m => m && m.anaSayfaUyari("caHomeAniVideo")); }, 100); } catch(e) { console.warn(e); } }
+  if (caEkran === "home" || !caEkran) { try { setTimeout(() => { caHomeTakvimOnizlemeRender(); caHomeEgitimOzetRender(); caHomeMesajlariDoldur(); caHomeGunlukDoldur(); caHomeRandevulariDoldur(); caHomeOryantasyonDoldur(); caHomeHavaDoldur(); caHomeYolDoldur(); veliOkulZiliDoldur(); modulYukle("sabah-girisi").then(m => m && m.veliKart("veliSabahGirisiKart")); modulYukle("veli-izinleri").then(m => m && m.veliKart("veliIzinKart")); modulYukle("pickup-yetkilileri").then(m => m && m.veliKart("veliPickupYetkiKart")); modulYukle("geri-bildirim").then(m => { if (!m) return; m.memnuniyetPopupKontrol(); m.veliBelgeUyari?.("caHomeBelgeUyari"); }); modulYukle("veli-ani-video").then(m => m && m.anaSayfaUyari("caHomeAniVideo")); modulYukle("ogrenci-etkinlik-onayi").then(m => m && m.veliKart("caHomeOgrenciEtkinlik")); }, 100); } catch(e) { console.warn(e); } }
   // Lucide ikonları her render sonrası yeniden çizilmeli; aksi halde
   // <i data-lucide> etiketleri boş kutu olarak kalıyordu.
   if (window.lucideYenile) { setTimeout(window.lucideYenile, 30); setTimeout(window.lucideYenile, 200); }
@@ -20604,6 +20607,9 @@ function caHomeHTML() {
           </div>
         </div>
       </div>
+
+      <!-- Öğrenci etkinliği katılım onayı (varsa) — moduller/ogrenci-etkinlik-onayi.js → veliKart -->
+      <div id="caHomeOgrenciEtkinlik" hidden></div>
 
       <!-- Yeni anı videosu (izlenmemişse) — moduller/veli-ani-video.js → anaSayfaUyari -->
       <div id="caHomeAniVideo" hidden></div>
@@ -27437,7 +27443,7 @@ window.caEtkinlikSekmeSec = function(s) {
 // kayıtlar (tek veri girişi sitede; "Kayıt ol" sitedeki etkinliği açar).
 // Alt ekranlar: Kitaplarımız ve Eğitimler ve etkinlikler (Tümünü gör).
 // ═══════════════════════════════════════════════════════════════
-const EGP_SURUM = "5";
+const EGP_SURUM = "6";
 let egpModulVaadi = null;
 function egpModul() { return egpModulVaadi ||= import(`./js/egp/egp.mjs?v=${EGP_SURUM}`); }
 async function caEgpKartDoldur() {
@@ -27506,6 +27512,8 @@ function caEtkinliklerHTML() {
         ${tab("yaklasan", "Yaklaşan")}${tab("gecmis", "Geçmiş")}${tab("tumu", "Tümü")}
       </div>
 
+      <div id="caOgrenciEtkinlikOnay" hidden></div>
+
       <div id="caEtkinlikListe">
         <div class="ca-card" style="padding:20px; text-align:center; color:var(--c-muted); font-size:13px;">Yükleniyor...</div>
       </div>
@@ -27521,6 +27529,7 @@ function caEtkinliklerHTML() {
 async function caEtkinlikleriRender() {
   const el = document.getElementById("caEtkinlikListe");
   if (!el) return;
+  modulYukle("ogrenci-etkinlik-onayi").then(m => m && m.veliKart("caOgrenciEtkinlikOnay"));
 
   const AY_KISA = ["OCA","ŞUB","MAR","NİS","MAY","HAZ","TEM","AĞU","EYL","EKİ","KAS","ARA"];
   const GUN_AD  = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
@@ -33747,6 +33756,7 @@ async function loadEtkinlikler() {
 async function renderEtkinlikler() {
   const el = document.getElementById("etkinlikListesi");
   if (!el) return;
+  if (document.getElementById("ogrenciEtkinlikYanitlari")) modulYukle("ogrenci-etkinlik-onayi").then(m => m && m.yonetimKart("ogrenciEtkinlikYanitlari"));
 
   await loadEtkinlikler();
   const etkEkModul = etkinlikListesi.some(x => Array.isArray(x.ekler) && x.ekler.length) ? await modulYukle("duyuru-ekleri") : null;
@@ -50827,13 +50837,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=297");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=298");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v297";
+          const anahtar = "portalSwReload_v298";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();
