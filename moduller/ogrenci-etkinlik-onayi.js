@@ -60,10 +60,34 @@ export function sonYanitlar(kayitlar = [], eventId) {
   return son;
 }
 
+// Sınıf adı karşılaştırması: "İlk Adımlar" ↔ "İlk Adımlar Sınıfı",
+// "Mimoza" ↔ "Mimoza Çiçekleri Sınıfı" eşleşir.
+export function sinifNorm(ad) {
+  const tr = { "ç": "c", "ğ": "g", "ı": "i", "i̇": "i", "ö": "o", "ş": "s", "ü": "u", "â": "a", "î": "i", "û": "u" };
+  return String(ad || "").toLocaleLowerCase("tr").replace(/[çğıöşüâîû]|i̇/g, h => tr[h] || h)
+    .replace(/[^a-z0-9]/g, "").replace(/sinifi?$/, "");
+}
+
+// Etkinliğin "katılmayacak sınıflar" listesinde mi? (sınıfı boş olan çocuk dışarıda kalmaz)
+export function sinifKatilmiyorMu(e, sinifAdi) {
+  const n = sinifNorm(sinifAdi);
+  if (!n) return false;
+  return (Array.isArray(e?.katilmayanSiniflar) ? e.katilmayanSiniflar : [])
+    .map(sinifNorm).filter(Boolean)
+    .some(h => n === h || n.startsWith(h) || h.startsWith(n));
+}
+
+const cocukSinifi = (state, o) => state.ayarListesi?.[o.id]?.kayit?.sinif || o.sinif || o.sinifi || "";
+
+// Bu etkinlik için yanıt verebilecek çocuklar
+export function uygunCocuklar(e, cocuklar = [], sinifBul = (o) => o.sinif || "") {
+  return cocuklar.filter(o => !sinifKatilmiyorMu(e, sinifBul(o)));
+}
+
 export function onayMetni(e, cocukAdSoyad) {
-  const yer = e.location ? `, ${e.location}` : "";
-  const saat = saatYaz(e) ? ` saat ${saatYaz(e)}` : "";
-  return `Velisi olduğum ${cocukAdSoyad}'ın ${tarihYaz(e.date)}${saat} tarihinde yapılacak "${e.title}" etkinliğine${yer}, Bir Çiçek Koleji Anaokulu öğretmenleri eşliğinde katılmasına izin veriyorum.`;
+  const saat = saatYaz(e) ? `, saat ${saatYaz(e)} arasında` : "";
+  const yer = e.location ? ` (yer: ${e.location})` : "";
+  return `Velisi olduğum öğrencinin (${cocukAdSoyad}), ${tarihYaz(e.date)}${saat} yapılacak "${e.title}" etkinliğine${yer} Bir Çiçek Koleji Anaokulu öğretmenleri eşliğinde katılmasına izin veriyorum.`;
 }
 
 async function etkinlikleriOku() {
@@ -96,6 +120,10 @@ export async function veliKart(hedefId) {
     kayitlar = snap.docs.map(d => d.data());
   } catch (e) { console.warn("etkinlik yanıtları:", e.code || e.message); }
 
+  // Çocuklarından hiçbiri katılmayan sınıflarda değilse kart gösterilmez
+  etkinlikler = etkinlikler.filter(e => uygunCocuklar(e, cocuklar, o => cocukSinifi(state, o)).length);
+  if (!etkinlikler.length) { el.hidden = true; el.innerHTML = ""; return; }
+
   const yanit = {};
   for (const e of etkinlikler) yanit[e.id] = sonYanitlar(kayitlar, e.id);
   veliDurum = { hedefId, etkinlikler, yanit, acik: veliDurum.hedefId === hedefId ? veliDurum.acik : "" };
@@ -113,7 +141,7 @@ function veliCiz() {
   el.innerHTML = etkinlikler.map(e => {
     const acikMi = yanitAcikMi(e);
     const gorsel = Array.isArray(e.images) && /^https:\/\//.test(e.images[0] || "") ? e.images[0] : "";
-    const satirlar = cocuklar.map(o => {
+    const satirlar = uygunCocuklar(e, cocuklar, o => cocukSinifi(state, o)).map(o => {
       const y = yanit[e.id]?.[o.id];
       const ad = esc(ilkAd(o.ogrenciAdSoyad));
       const anahtar = `${e.id}|${o.id}`;
@@ -169,6 +197,7 @@ async function kaydet(eventId, ogrenciId, durum) {
   const o = (state.veliOgrenciler || []).find(x => x.id === ogrenciId);
   const user = state.currentUser;
   if (!e || !o || !user?.email) return;
+  if (sinifKatilmiyorMu(e, cocukSinifi(state, o))) return;
   if (!yanitAcikMi(e)) { toast("Bu etkinlik için yanıt süresi doldu.", "error"); return; }
   if (durum === "katilacak" && !document.getElementById("oeoOnay")?.checked) {
     const h = document.getElementById("oeoHata"); if (h) h.style.display = "block";
@@ -256,7 +285,8 @@ export async function yonetimKart(hedefId) {
         <strong>${esc(e.title)}</strong> · veli yanıtlarını yalnız yönetici ve kurucu müdür görebilir.</div>`);
       continue;
     }
-    const oz = sinifOzeti(ogrenciler, yanitlar);
+    const haric = Array.isArray(e.katilmayanSiniflar) ? e.katilmayanSiniflar : [];
+    const oz = sinifOzeti(ogrenciler.filter(o => !sinifKatilmiyorMu(e, o.sinif)), yanitlar);
     const ETIKET = { katilacak: ["✓ Katılacak", "#059669", "#ECFDF5"], katilmayacak: ["Katılmayacak", "#6B7280", "#F3F4F6"], yanitYok: ["Yanıt yok", "#B45309", "#FFFBEB"] };
     const siniflar = Object.keys(oz.siniflar).sort((a, b) => a.localeCompare(b, "tr")).map(s => {
       const liste = oz.siniflar[s];
@@ -277,6 +307,7 @@ export async function yonetimKart(hedefId) {
         <span style="background:#F3F4F6; color:#374151; font-weight:800; font-size:12px; padding:5px 10px; border-radius:8px;">${oz.katilmayacak} katılmayacak</span>
         <span style="background:#FFFBEB; color:#B45309; font-weight:800; font-size:12px; padding:5px 10px; border-radius:8px;">${oz.yanitYok} yanıt yok</span>
       </div>
+      ${haric.length ? `<div style="font-size:12px; color:var(--gray-600); margin-bottom:4px;">Katılmayan sınıflar (velilere sorulmaz): ${esc(haric.join(", "))}</div>` : ""}
       ${siniflar}
     </div>`);
   }
