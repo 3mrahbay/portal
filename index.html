@@ -14588,7 +14588,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v299-etkinlik-gorsel";
+window.PORTAL_SURUM = "v300-ogrenci-etkinlik-tasarim";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -26385,7 +26385,7 @@ async function simsekDuyuruKontrolEt() {
       bekleyen.push({ id: d.id, ...data });
     });
 
-    if (bekleyen.length === 0) return;
+    if (bekleyen.length === 0) { ogrenciEtkinlikPopupAc(); return; }
 
     // En yeni olanı önce göster (sıraya koy)
     bekleyen.sort((a, b) => new Date(b.olusturuldu || 0) - new Date(a.olusturuldu || 0));
@@ -26393,7 +26393,14 @@ async function simsekDuyuruKontrolEt() {
     simsekPopupGoster(bekleyen, 0);
   } catch (e) {
     console.warn("Şimşek duyuru kontrolü başarısız:", e);
+    ogrenciEtkinlikPopupAc();
   }
+}
+
+// Öğrenci etkinliği katılım onayı penceresi — şimşek duyurulardan sonra açılır
+// (yanıt bekleyen etkinlik yoksa hiçbir şey göstermez) — moduller/ogrenci-etkinlik-onayi.js
+function ogrenciEtkinlikPopupAc() {
+  try { modulYukle("ogrenci-etkinlik-onayi").then(m => m && m.veliPopup && m.veliPopup()); } catch (e) { console.warn(e); }
 }
 
 // Bu duyurunun hedefi bu veliyi içeriyor mu?
@@ -26414,7 +26421,7 @@ function simsekHedefUygun(d) {
 
 // Popup'ı göster (kuyruktan)
 function simsekPopupGoster(kuyruk, idx) {
-  if (idx >= kuyruk.length) return;
+  if (idx >= kuyruk.length) { ogrenciEtkinlikPopupAc(); return; }
   const d = kuyruk[idx];
   const aciliyetRenk = d.aciliyet === "yuksek"
     ? { bg: "#FEE2E2", bord: "#FCA5A5", ikon: "🚨", baslik: "Önemli Duyuru" }
@@ -26492,6 +26499,7 @@ function simsekPopupGoster(kuyruk, idx) {
       if (currentUser !== popupUser || !m?.simsekTopluKapat) throw new Error("Oturum değişti");
       await m.simsekTopluKapat(kuyruk.slice(idx));
       document.getElementById("simsekOverlay")?.remove();
+      ogrenciEtkinlikPopupAc();
     } catch (e) {
       popupMesgul = false; topluBtn.disabled = false; tekBtn.disabled = false;
       topluBtn.textContent = "Tümünü okundu yap";
@@ -50837,13 +50845,13 @@ window.mufredatEditorAc = async function() {
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", async () => {
       try {
-        const reg = await navigator.serviceWorker.register("serviceworker.js?v=299");
+        const reg = await navigator.serviceWorker.register("serviceworker.js?v=300");
         reg.update().catch(() => {});
         let yenilendi = false;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v299";
+          const anahtar = "portalSwReload_v300";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();

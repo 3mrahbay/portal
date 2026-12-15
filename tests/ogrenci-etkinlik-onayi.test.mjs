@@ -32,3 +32,22 @@ test("yanıt etkinlik başlayana kadar açık", () => {
   assert.equal(m.yanitAcikMi(e, new Date("2026-12-16T11:01:00")), false);
   assert.equal(m.ogrenciEtkinlikleri([e], new Date("2026-12-15T12:00:00")).length, 1);
 });
+
+test("pencere yalnız yanıt bekleyen uygun çocuk varsa açılır", () => {
+  const simdi = new Date("2026-12-15T16:00:00");
+  const c = [{ id: "a", sinif: "Lavanta" }, { id: "b", sinif: "Mimoza" }];
+  assert.deepEqual(m.yanitBekleyenler([e], [], c, o => o.sinif, simdi).map(x => x.id), ["evt-1"]);
+  const k = [{ eventId: "evt-1", katilimciTuru: "ogrenciler", ogrenciId: "a", timestamp: "t", katilimDurumu: "katilmayacak" }];
+  assert.equal(m.yanitBekleyenler([e], k, c, o => o.sinif, simdi).length, 0);
+  assert.equal(m.yanitBekleyenler([e], [], [{ id: "b", sinif: "Mimoza" }], o => o.sinif, simdi).length, 0);
+  assert.equal(m.yanitBekleyenler([e], [], c, o => o.sinif, new Date("2026-12-16T11:30:00")).length, 0);
+});
+
+test("yönetim kartı özet kutularını ve çocuk kartlarını üretir", () => {
+  const oz = m.sinifOzeti([{ id: "a", ad: "Ali", sinif: "Lavanta" }, { id: "b", ad: "Ece", sinif: "Lavanta" }, { id: "c", ad: "Can", sinif: "Yasemin" }],
+    { a: { katilimDurumu: "katilacak", timestamp: "2026-12-15T12:00:00Z" } });
+  const html = m.yonetimEtkinlikHTML(e, oz, ["Mimoza"], t => String(t));
+  for (const d of ["katilacak", "katilmayacak", "yanitYok"]) assert.ok(html.includes(`data-oeo-filtre="${d}"`));
+  assert.equal((html.match(/data-oeo-durum=/g) || []).length, 3);
+  assert.ok(html.indexOf("Ali") < html.indexOf("Ece"), "katılacaklar önce gelir");
+});
