@@ -14611,7 +14611,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v301-bildirim-kartlari";
+window.PORTAL_SURUM = "v303-etkinlik-kucult-sonlandir";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -33799,13 +33799,23 @@ async function renderEtkinlikler() {
   if (document.getElementById("ogrenciEtkinlikYanitlari")) modulYukle("ogrenci-etkinlik-onayi").then(m => m && m.yonetimKart("ogrenciEtkinlikYanitlari"));
 
   await loadEtkinlikler();
-  const etkEkModul = etkinlikListesi.some(x => Array.isArray(x.ekler) && x.ekler.length) ? await modulYukle("duyuru-ekleri") : null;
+  etkinlikEkModulu = etkinlikListesi.some(x => Array.isArray(x.ekler) && x.ekler.length) ? await modulYukle("duyuru-ekleri") : null;
+  etkinlikListesiCiz();
+}
+
+var etkinlikEkModulu = null;
+function etkinlikListesiCiz() {
+  const el = document.getElementById("etkinlikListesi");
+  if (!el) return;
+  const etkEkModul = etkinlikEkModulu;
 
   const bugun = new Date();
   bugun.setHours(0, 0, 0, 0);
   const buAy = bugun.getFullYear() + "-" + String(bugun.getMonth() + 1).padStart(2, "0");
 
-  let liste = [...etkinlikListesi];
+  // etkinlikler.bircicekkoleji.com'un kendi etkinlikleri (title/date) burada
+  // boş kart olarak görünmesin; öğrenci etkinlikleri üstteki bölümde listelenir.
+  let liste = etkinlikListesi.filter(e => e.baslik || e.tarih || !(e.title || e.date));
   if (aktifEtkinlikFilter === "yaklasan") {
     liste = liste.filter(e => e.tarih && new Date(e.tarih) >= bugun);
   } else if (aktifEtkinlikFilter === "buAy") {
@@ -33838,8 +33848,29 @@ async function renderEtkinlikler() {
     diger:    { ikon: "📌", label: "Diğer",             renk: "#6b7280", bg: "#f9fafb", border: "#d1d5db" }
   };
 
-  let html = `<div style="display:flex; flex-direction:column; gap:12px;">`;
-  for (const e of liste) {
+  // Açılır kapanır kartlar: ilk 10 etkinlik, "Tümünü göster" ile hepsi ay ay.
+  const ETK_ILK = 10;
+  const etkTumu = !!window._etkTumu;
+  const etkAcik = window._etkAcik || (window._etkAcik = new Set());
+  const ayAdlari = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+  const gosterilen = etkTumu ? liste : liste.slice(0, ETK_ILK);
+  let oncekiAy = "";
+
+  let html = `<div style="display:flex; flex-direction:column; gap:10px;">`;
+  for (const e of gosterilen) {
+    if (etkTumu) {
+      const ay = (e.tarih || "").slice(0, 7);
+      if (ay !== oncekiAy) {
+        oncekiAy = ay;
+        const adet = liste.filter(x => (x.tarih || "").slice(0, 7) === ay).length;
+        html += `<div style="display:flex; align-items:center; gap:8px; margin-top:8px;">
+          <span style="font-size:14px; font-weight:800; color:var(--gray-800);">${ay ? ayAdlari[Number(ay.slice(5, 7)) - 1] + " " + ay.slice(0, 4) : "Tarihsiz"}</span>
+          <span style="font-size:11.5px; font-weight:700; color:var(--gray-600); background:#f3f4f6; padding:2px 8px; border-radius:100px;">${adet} etkinlik</span>
+          <span style="flex:1; height:1px; background:var(--gray-200);"></span>
+        </div>`;
+      }
+    }
+    const acikMi = etkAcik.has(e.id);
     const st = kategoriStilleri[e.kategori] || kategoriStilleri.diger;
     const etkinlikTarih = e.tarih ? new Date(e.tarih) : null;
     const gecmisMi = etkinlikTarih && etkinlikTarih < bugun;
@@ -33850,9 +33881,9 @@ async function renderEtkinlikler() {
     const saatStr = e.baslangicSaat ? (e.bitisSaat ? `${e.baslangicSaat} - ${e.bitisSaat}` : e.baslangicSaat) : "";
 
     html += `
-      <div style="background:white; border:1px solid ${st.border}; border-left:4px solid ${st.renk}; border-radius:12px; padding:16px 20px; ${gecmisMi ? 'opacity:0.7;' : ''}">
-        <div style="display:flex; justify-content:space-between; align-items:start; flex-wrap:wrap; gap:12px;">
-          <div style="flex:1; min-width:220px;">
+      <div style="background:white; border:1px solid ${st.border}; border-left:4px solid ${st.renk}; border-radius:12px; padding:14px 18px; ${gecmisMi ? 'opacity:0.7;' : ''}">
+        <div role="button" tabindex="0" aria-expanded="${acikMi}" onclick="etkinlikAcKapa('${e.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();etkinlikAcKapa('${e.id}')}" style="display:flex; justify-content:space-between; align-items:start; gap:12px; cursor:pointer;">
+          <div style="flex:1; min-width:0;">
             <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
               <span style="background:${st.bg}; border:1px solid ${st.border}; color:${st.renk}; padding:3px 10px; border-radius:8px; font-size:11px; font-weight:700;">${st.ikon} ${st.label}</span>
               <span style="background:#f3f4f6; color:var(--gray-700); padding:3px 10px; border-radius:8px; font-size:11px; font-weight:600;">${hedefLabel}</span>
@@ -33864,10 +33895,12 @@ async function renderEtkinlikler() {
               📅 ${tarihStr}${saatStr ? ' · ⏰ ' + saatStr : ''}
               ${e.konum ? '<br>📍 ' + escapeHtml(e.konum) : ''}
             </div>
-            ${e.aciklama ? `<div style="font-size:13px; color:var(--gray-700); line-height:1.6; margin-top:8px; padding-top:8px; border-top:1px dashed var(--gray-200); white-space:pre-wrap;">${escapeHtml(e.aciklama)}</div>` : ''}
-            ${etkEkModul ? etkEkModul.html(e.ekler) : ""}
           </div>
+          <span aria-hidden="true" style="flex-shrink:0; width:30px; height:30px; border-radius:100px; background:${st.bg}; border:1px solid ${st.border}; color:${st.renk}; font-weight:900; display:flex; align-items:center; justify-content:center; transform:rotate(${acikMi ? 180 : 0}deg);">⌄</span>
         </div>
+        ${!acikMi ? "" : `
+        ${e.aciklama ? `<div style="font-size:13px; color:var(--gray-700); line-height:1.6; margin-top:8px; padding-top:8px; border-top:1px dashed var(--gray-200); white-space:pre-wrap;">${escapeHtml(e.aciklama)}</div>` : ''}
+        ${etkEkModul ? etkEkModul.html(e.ekler) : ""}
         <div class="etkinlik-yazma" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; padding-top:10px; border-top:1px dashed var(--gray-200);">
           ${(typeof ogretmenRolMu === "function" && ogretmenRolMu()
              && (e.olusturan || "").toLowerCase() !== (currentUser?.email || "").toLowerCase())
@@ -33876,13 +33909,28 @@ async function renderEtkinlikler() {
                </span>` : `
           <button onclick="duzenleEtkinlik('${e.id}')" style="padding:6px 12px; background:white; border:1px solid var(--gray-300); color:var(--gray-700); border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;"><i data-lucide="pencil" style="width:14px;height:14px;vertical-align:-2px;"></i> Düzenle</button>
           <button onclick="silEtkinlikHizli('${e.id}')" style="padding:6px 12px; background:white; border:1px solid #fecaca; color:#991b1b; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer; margin-left:auto;"><i data-lucide="trash-2" style="width:14px;height:14px;vertical-align:-2px;"></i> Sil</button>`}
-        </div>
+        </div>`}
       </div>
     `;
   }
   html += `</div>`;
+  if (liste.length > ETK_ILK || etkTumu) {
+    html += `<button type="button" onclick="etkinlikTumuGoster(${etkTumu ? "false" : "true"})" style="width:100%; min-height:42px; margin-top:12px; border:1px dashed var(--gray-300); background:white; color:var(--gray-700); border-radius:12px; font-size:13px; font-weight:800; cursor:pointer;">${etkTumu ? "Son etkinlikleri göster" : `Tümünü göster · ay ay (${liste.length} etkinlik)`}</button>`;
+  }
   el.innerHTML = html;
+  window.lucideYenile && window.lucideYenile();
 }
+
+// Etkinlik kartını aç/kapat ve "Tümünü göster" — veriyi yeniden okumadan çizer
+window.etkinlikAcKapa = function(id) {
+  const acik = window._etkAcik || (window._etkAcik = new Set());
+  if (acik.has(id)) acik.delete(id); else acik.add(id);
+  etkinlikListesiCiz();
+};
+window.etkinlikTumuGoster = function(tumu) {
+  window._etkTumu = !!tumu;
+  etkinlikListesiCiz();
+};
 
 window.openEtkinlikModal = function(mevcutEkler) {
   if (portalDuyuruKaydediliyor || portalEtkinlikKaydediliyor) return showToast("Kayıt işlemi sürüyor, lütfen bekleyin", "info");
@@ -50883,7 +50931,7 @@ window.mufredatEditorAc = async function() {
         navigator.serviceWorker.addEventListener("controllerchange", () => {
           if (yenilendi) return;
           yenilendi = true;
-          const anahtar = "portalSwReload_v301";
+          const anahtar = "portalSwReload_v303";
           if (sessionStorage.getItem(anahtar)) return;
           sessionStorage.setItem(anahtar, "1");
           location.reload();
