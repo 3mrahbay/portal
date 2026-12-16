@@ -72,7 +72,7 @@ export async function arsivErisiminiUygula({ db, fb, ogrenciId, seciliDonem, vel
       const role = /^(anne|baba|vasi)$/i.test(relation) ? relation : account?.rol || relation;
       checks.push({ email, role, allowed: hasActive && account?.onaylandi === true });
     }
-    if (arsivYaz) arsivYaz(tx, term, period, currentTerm === seciliDonem);
+    if (arsivYaz) await arsivYaz(tx, term, period, currentTerm === seciliDonem);
     for (const ref of writes) tx.update(ref, { onaylandi: false, aktif: false });
     return checks;
   });

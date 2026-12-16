@@ -33,6 +33,24 @@ export async function saveGroup(api,values,id='') {
       guncelleyen:api.state.currentUser.uid,guncellendi:fb.serverTimestamp()});
   });guard();return ref.id;
 }
+function activeIn(student,period) {
+  return student.aktifDonem===period && String(student.aktifDonemDurum||student.durum||'').toLocaleLowerCase('tr')==='aktif';
+}
+
+// Called before the first write in the student/parent archive transaction.
+export async function archiveMembership(tx,{fb,db},studentId,period,uid) {
+  const id=membershipId(period,studentId);
+  const ref=fb.doc(db,'egitimGrupUyelikleri',id);
+  const previous=await tx.get(ref);
+  if(!previous.exists()||!previous.data().grupId)return;
+  const old=previous.data();
+  if(old.ogrenciId!==studentId||old.donem!==period||old.program!==GROUP_PROGRAM)
+    throw Error('İngilizce grup üyeliği öğrenciyle eşleşmiyor.');
+  const history=fb.doc(fb.collection(db,'egitimGrupUyelikleri',id,'gecmis'));
+  tx.set(ref,{...old,grupId:'',sonIslemId:history.id,guncelleyen:uid,guncellendi:fb.serverTimestamp()});
+  tx.set(history,{ogrenciId:studentId,donem:period,oncekiGrupId:old.grupId,yeniGrupId:'',degistiren:uid,tarih:fb.serverTimestamp()});
+}
+
 export async function assignStudent(api,studentId,groupId,{expectedGroup}={}) {
   const {guard}=context(api),{fb,db}=api;guard();if(!groupManager(api.state))throw Error('Öğrenci atama yetkiniz yok.');
   if(groupId&&!validId(groupId))throw Error('Grup kimliği geçersiz.');
@@ -42,6 +60,7 @@ export async function assignStudent(api,studentId,groupId,{expectedGroup}={}) {
     guard();const student=await tx.get(fb.doc(db,'ogrenciler',studentId)),previous=await tx.get(ref);
     const group=groupId?await tx.get(fb.doc(db,'egitimGruplari',groupId)):null;guard();
     if(!student.exists())throw Error('Mevcut öğrenci kaydı bulunamadı.');
+    if(groupId&&!activeIn(student.data(),period))throw Error('Yalnız aktif dönem öğrencileri gruba atanabilir.');
     const old=previous.exists()?previous.data():{},before=old.grupId||'';
     if(expectedGroup!==undefined&&before!==expectedGroup)throw Error('Öğrencinin grubu başka bir yönetici tarafından değiştirildi. Listeyi yenileyin.');
     if(groupId&&(!group?.exists()||!groupVisible({...group.data(),id:groupId},api.state)||group.data().durum!=='aktif'))throw Error('Aktif dönemden bir İngilizce grubu seçin.');
@@ -63,13 +82,18 @@ export async function assignStudents(api,ids,groupId,expected={}) {
 }
 export async function resolveGroupAudience(api,groupId) {
   const {guard}=context(api),{fb,db}=api;guard();
-  const snapshot=await fb.getDoc(fb.doc(db,'egitimGruplari',groupId));guard();
+  const read=fb.getDocFromServer||fb.getDoc, listFromServer=fb.getDocsFromServer||fb.getDocs;
+  const snapshot=await read(fb.doc(db,'egitimGruplari',groupId));guard();
   const group=snapshot.exists()?{...snapshot.data(),id:snapshot.id}:null;
   if(!groupVisible(group,api.state)||group.durum!=='aktif')throw Error('İngilizce grubu bulunamadı veya yetkiniz değişti.');
-  const list=await fb.getDocs(fb.query(fb.collection(db,'egitimGrupUyelikleri'),fb.where('grupId','==',groupId),fb.where('donem','==',group.donem)));guard();
+  const list=await listFromServer(fb.query(fb.collection(db,'egitimGrupUyelikleri'),fb.where('grupId','==',groupId),fb.where('donem','==',group.donem)));guard();
   const members=list.docs.map(d=>d.data());
   const ids=uniqueIds(members.map(m=>m.ogrenciId));
-  const snapshots=await Promise.all(ids.map(id=>fb.getDoc(fb.doc(db,'ogrenciler',id))));guard();
-  const students=snapshots.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id})).filter(s=>s.aktifDonem===group.donem&&String(s.aktifDonemDurum||s.durum||'').toLocaleLowerCase('tr')==='aktif');
-  return groupAudience(group,members,students,api.state);
+  const snapshots=await Promise.all(ids.map(id=>read(fb.doc(db,'ogrenciler',id))));guard();
+  const records=snapshots.filter(s=>s.exists()).map(s=>({...s.data(),id:s.id}));
+  // Only a confirmed archive in this term may be skipped. Missing records still block sharing.
+  const archived=new Set(records.filter(s=>s.aktifDonem===group.donem&&s.aktifDonemDurum==='arsiv').map(s=>s.id));
+  const students=records.filter(s=>activeIn(s,group.donem));
+  if(ids.length && archived.size===ids.length)throw Error('Bu grupta aktif öğrenci yok.');
+  return groupAudience(group,members.filter(m=>!archived.has(m.ogrenciId)),students,api.state);
 }

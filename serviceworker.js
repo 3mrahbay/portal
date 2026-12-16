@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v301-bildirim-kartlari";
+const CACHE_VERSION = "v302-ingilizce";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -36,7 +36,8 @@ const PRECACHE = [
   "./js/personel-sure-cubugu.js?v=1",
   "./js/personel-puantaj-core.js?v=1",
   "./moduller/personel-puantaj.js?v=v274",
-  "./js/veli-arsiv-erisim.mjs",
+  "./js/veli-arsiv-erisim.mjs?v=302",
+  "./stil/ingilizce-siniflari.css?v=302",
   "./js/kitap-kulubu/notices.mjs",
   "./js/kitap-kulubu/polls-store.mjs",
   "./js/kitap-kulubu/polls-ui.mjs",
@@ -48,9 +49,9 @@ const PRECACHE = [
   "./js/galeri-silme.js?v=227",
   "./js/galeri-onay-lightbox.js?v=1",
   "./js/egitim-gruplari-core.mjs",
-  "./js/egitim-gruplari-data.mjs",
-  "./js/egitim-gruplari-ui.mjs",
-  "./moduller/egitim-gruplari.js?v=227",
+  "./js/egitim-gruplari-data.mjs?v=302",
+  "./js/egitim-gruplari-ui.mjs?v=302",
+  "./moduller/egitim-gruplari.js?v=302",
   "./js/galeri-toplu-onay.js?v=227",
   "./js/kayit-duyurulari.js?v=222",
   "./assets/kitap-kulubu/annelerle-kitap-kulubu-2026-12.jpeg",

@@ -18,3 +18,14 @@ test('teacher cannot mount assignment controls',async()=>{
  const dom=new JSDOM('<div id="host"></div>');globalThis.document=dom.window.document;const f=groupFixture();f.api.state.rol='ingilizce_ogretmeni';
  const host=document.getElementById('host');await mountGroups(host,f.api,{students:f.students});assert.equal(host.querySelector('button'),null);assert.match(host.textContent,/yalnız okul yönetimi/);dom.window.close();
 });
+test('class cards filter the roster and clear hidden selections',async()=>{
+ const dom=new JSDOM('<div id="host"></div>'),host=dom.window.document.getElementById('host'),f=groupFixture();
+ await mountGroups(host,f.api,{students:f.students});
+ host.querySelector('[data-select]').click();
+ host.querySelector('[data-group="g4"]').click();
+ assert.deepEqual([...host.querySelectorAll('[data-child]')].map(el=>el.dataset.child),['ada']);
+ assert.equal(host.querySelector('[data-child]').checked,false);
+ host.querySelector('[data-reset]').click();
+ assert.equal(host.querySelectorAll('[data-child]').length,4);
+ dom.window.close();
+});
