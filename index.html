@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+  <link rel="stylesheet" href="./stil/ingilizce-siniflari.css?v=302">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bir Çiçek Koleji - Veli Portalı</title>
@@ -10124,7 +10125,11 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         </div>
       </div>
 
-      <button class="btn-ikincil" onclick="egitimGruplariAc()">İngilizce grupları ve öğrenci atama</button>
+      <button id="englishToggle" aria-controls="egitimGruplariPanel" aria-expanded="false" onclick="egitimGruplariAc()">
+        <span class="ig-icon"><i data-lucide="languages"></i></span>
+        <span>İngilizce Sınıfları<small>Grupları yönet ve öğrencileri ata</small></span>
+        <i data-lucide="chevron-down"></i>
+      </button>
       <div id="egitimGruplariPanel" hidden style="margin:16px 0"></div>
       <div id="sinifUyari"></div>
 
@@ -14578,7 +14583,8 @@ import {
 import { educationPrograms, canObserveProgram, EDUCATION_TEACHERS } from "./js/egitim-program-yetki.mjs?v=1";
 import { educationReadScope, createEducationReader, watchEducationRecords } from "./js/egitim-gelisim-okuma.mjs?v=1";
 import { maliKayitImzasi, maliKayitYamasi } from "./js/aidat-mali-kayit.js?v=1";
-import { arsivErisiminiUygula } from "./js/veli-arsiv-erisim.mjs";
+import { arsivErisiminiUygula } from "./js/veli-arsiv-erisim.mjs?v=302";
+import { archiveMembership } from "./js/egitim-gruplari-data.mjs?v=302";
 import { createGooglePopupFlow } from "./js/portal-google-login.js?v=178";
 import { classifyGalleryFile, validateStreamVideo } from "./js/bunny-stream-upload.js?v=192";
 
@@ -26264,7 +26270,10 @@ window.ogrenciArsivle = async function(ogrenciId, sebep, aciklama) {
     // Dönem durumu ile ana kayıttaki güvenli özeti atomik olarak güncelle.
     const simdi = new Date().toISOString();
     const aktifDonemOzeti = aktifDonemOzetAlanlari("arsiv", simdi);
-    await arsivVeliKontrolu(ogrenciId, (tx, ref, snap, okulDonemi) => {
+    const period = AKTIF_DONEM, actor = currentUser.uid;
+    await arsivVeliKontrolu(ogrenciId, async (tx, ref, snap, okulDonemi) => {
+      if (okulDonemi) await archiveMembership(tx, {db, fb:{doc, collection, serverTimestamp}}, ogrenciId, period, actor);
+      if (period !== AKTIF_DONEM || actor !== currentUser?.uid) throw Error("Oturum veya dönem değişti.");
       const alanlar = { durum: "arsiv", arsivBilgi, durumGuncellendi: simdi, durumGuncelleyen: currentUser.email };
       if (!snap.exists()) Object.assign(alanlar, {
         donemYili: AKTIF_DONEM, aktif: true, olusturuldu: simdi, olusturan: currentUser.email
@@ -29990,7 +29999,13 @@ const SINIF_RENKLERI = [
 ];
 const SINIF_EMOJILER = ["🌼","🌷","🌺","🌿","🍀","🌸","🌻","🌱"];
 
-window.egitimGruplariAc = async function(){return (await import('./moduller/egitim-gruplari.js?v=227')).open();};
+window.egitimGruplariAc = async function(){
+  const panel=document.getElementById('egitimGruplariPanel'), button=document.getElementById('englishToggle');
+  if(!panel.hidden && panel.childElementCount){panel.hidden=true;button.setAttribute('aria-expanded','false');return;}
+  const groups=await import('./moduller/egitim-gruplari.js?v=302');
+  button.setAttribute('aria-expanded','true');
+  return groups.open();
+};
 window.sinifYonetimYukle = async function() {
   const el = document.getElementById("sinifListesi");
   if (!el) return;
@@ -33210,7 +33225,7 @@ window.openDuyuruModal = function(mevcutEkler) {
   document.getElementById("duyuruSimsek").checked = false;
   document.getElementById("duyuruSilBtn").style.display = "none";
   duyuruRolKisitiUygula();duyuruHedefDegisti();doldurOgrenciSecici();
-  import('./moduller/egitim-gruplari.js?v=227').then(m=>m.fillGroupSelect('duyuruHedefGrup'));
+  import('./moduller/egitim-gruplari.js?v=302').then(m=>m.fillGroupSelect('duyuruHedefGrup'));
   // Resim/dosya ekleri — düzenlemede mevcut ekler gelir
   modulYukle("duyuru-ekleri").then(m => m && m.formHazirla(Array.isArray(mevcutEkler) ? mevcutEkler : []));
 };
@@ -33245,7 +33260,7 @@ function doldurOgrenciSecici() {
     opt.dataset.ad = o.ogrenciAdSoyad || "";
     sel.appendChild(opt);
   }
-  import('./moduller/egitim-gruplari.js?v=227').then(m=>m.fillTeacherChildren('duyuruHedefOgrenci'));
+  import('./moduller/egitim-gruplari.js?v=302').then(m=>m.fillTeacherChildren('duyuruHedefOgrenci'));
 }
 
 // Düzenle
@@ -33331,7 +33346,7 @@ window.kaydetDuyuru = async function() {
   if(!['tumOkul','sinif','ogrenci','egitimGrup'].includes(hedefTur))return showToast('Hedef kitle seçin','error');
   if(hedefTur==='ogrenci'||hedefTur==='egitimGrup'){
     const hedefOturumu=gallerySession(window.PortalAPI.state);
-    const groups=await import('./moduller/egitim-gruplari.js?v=227');
+    const groups=await import('./moduller/egitim-gruplari.js?v=302');
     hedefBilgi=await groups.selectedAudience(hedefTur,document.getElementById('duyuruHedefGrup').value,document.getElementById('duyuruHedefOgrenci').selectedOptions,{announcement:true});
     if(hedefOturumu!==gallerySession(window.PortalAPI.state))throw Error('Oturum değişti.');
     ({hedefTur,hedefDeger,hedefOgrenciAd}=hedefBilgi);
@@ -38505,7 +38520,7 @@ window.openGaleriYuklemeModal = function(mod) {
   }
 
   galeriRolKisitiUygula();galeriHedefDegisti();doldurGaleriOgrenciSecici();
-  import('./moduller/egitim-gruplari.js?v=227').then(async m=>{await m.fillGroupSelect('galeriHedefGrup');if(albumEkleMod?.egitimGrupId){const sel=document.getElementById('galeriHedefGrup');sel.value=albumEkleMod.egitimGrupId;sel.disabled=true;}});
+  import('./moduller/egitim-gruplari.js?v=302').then(async m=>{await m.fillGroupSelect('galeriHedefGrup');if(albumEkleMod?.egitimGrupId){const sel=document.getElementById('galeriHedefGrup');sel.value=albumEkleMod.egitimGrupId;sel.disabled=true;}});
 };
 
 window.closeGaleriYuklemeModal = function() {
@@ -38537,7 +38552,7 @@ function doldurGaleriOgrenciSecici() {
     opt.dataset.ad = o.ogrenciAdSoyad || "";
     sel.appendChild(opt);
   }
-  import('./moduller/egitim-gruplari.js?v=227').then(m=>m.fillTeacherChildren('galeriHedefOgrenci')).then(()=>{if(albumEkleMod?.hedefTur==='ogrenci'&&!albumEkleMod.egitimGrupId){const ids=contentChildIds(albumEkleMod);[...sel.options].forEach(o=>o.selected=ids.includes(o.value));}});
+  import('./moduller/egitim-gruplari.js?v=302').then(m=>m.fillTeacherChildren('galeriHedefOgrenci')).then(()=>{if(albumEkleMod?.hedefTur==='ogrenci'&&!albumEkleMod.egitimGrupId){const ids=contentChildIds(albumEkleMod);[...sel.options].forEach(o=>o.selected=ids.includes(o.value));}});
 }
 
 // Drag & Drop
@@ -38706,7 +38721,7 @@ window.galeriYukle = async function() {
     if (!hedefDeger) return showToast("Sınıf seçin", "error");
   } else if (hedefTur === 'ogrenci' || hedefTur === 'egitimGrup') {
     galeriYuklemeCalisiyor=true;
-    try{const groups=await import('./moduller/egitim-gruplari.js?v=227');
+    try{const groups=await import('./moduller/egitim-gruplari.js?v=302');
       hedefBilgi=await groups.selectedAudience(hedefTur,document.getElementById('galeriHedefGrup').value,document.getElementById('galeriHedefOgrenci').selectedOptions);
       if(!yuklemeGecerli())throw Error('Oturum değişti.');
       if(albumEkleMod?.hedefTur==='ogrenci'&&!albumEkleMod.egitimGrupId){const original=contentChildIds(albumEkleMod),selected=contentChildIds(hedefBilgi);if(original.length!==selected.length||original.some(id=>!selected.includes(id)))throw Error('Albümün öğrenci listesi tam yüklenemedi. Ekranı yeniden açın.');}

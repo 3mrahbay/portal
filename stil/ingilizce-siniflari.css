@@ -1,0 +1,46 @@
+#englishToggle,.ig-panel {
+  box-sizing:border-box;width:100%;background:var(--c-card,#fff);color:var(--c-text,#203d30);
+  border:1px solid var(--c-line,#d6e4db);border-radius:14px;padding:16px;margin-bottom:14px;
+  font:inherit;font-size:14px;text-align:left;box-shadow:0 3px 10px #173b2408;
+}
+#englishToggle {display:flex;align-items:center;gap:12px;cursor:pointer;font:700 15px var(--font-display,system-ui)}
+#englishToggle small,.ig-panel small {display:block;font:500 12px/1.5 var(--font-body,system-ui);color:var(--c-muted,#576c62)}
+#englishToggle .ig-icon {background:#e4f1e8;color:#2d5e3e;border-radius:12px;display:grid;place-items:center;width:42px;height:42px}
+#englishToggle>:last-child {margin-left:auto;width:18px}
+#englishToggle[aria-expanded=true]>:last-child {transform:rotate(180deg)}
+#englishToggle:hover,.ig-panel button:hover {border-color:#4a7c59}
+.ig-panel * {box-sizing:border-box;min-width:0}
+.ig-panel .ig-row {display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:12px 0}
+.ig-panel .ig-title {justify-content:space-between;margin-top:0}
+.ig-title h3 {font:700 16px var(--font-display,system-ui);margin:0}
+.ig-title span,.ig-panel [data-selected] {font-size:13px;color:#2d5e3e;background:#edf6ef;padding:6px 10px;border-radius:18px}
+.ig-panel :is(button,input:not([type=checkbox]),select) {
+  font:inherit;font-size:13px;max-width:100%;min-height:42px;border:1px solid var(--c-line,#d6e4db);
+  background:var(--c-card,white);color:inherit;border-radius:10px;padding:9px 12px;
+}
+.ig-panel button,.ig-panel summary {font-weight:650;cursor:pointer}
+.ig-panel button:disabled {opacity:.55;cursor:wait}
+.ig-panel :is(input:not([type=checkbox]),select) {flex:1 1 160px}
+.ig-panel input[type=checkbox] {width:18px;height:18px;accent-color:#2d5e3e;vertical-align:middle}
+.ig-panel :is([data-assign],[data-save]) {color:white;background:#2d5e3e}
+.ig-panel [data-remove] {color:#9e3932;border-color:#e9cfca}
+.ig-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+.ig-grid button[data-group] {display:grid;gap:5px;text-align:left;padding:14px;overflow-wrap:anywhere;border-top:3px solid #4a7c59}
+.ig-grid button[aria-pressed=true] {background:#edf6ef;color:#24492e;box-shadow:inset 0 0 0 1px #4a7c59}
+.ig-grid b {font-size:15px}
+.ig-panel .ig-card {margin:14px 0 20px;padding:12px;border-radius:10px;background:var(--c-bg,#f4f7f4)}
+.ig-list {overflow:auto;max-height:55vh;border:1px solid var(--c-line,#d6e4db);border-radius:12px}
+.ig-list table {width:100%;border-collapse:collapse;font-size:13px}
+.ig-list :is(th,td) {padding:10px;text-align:left;overflow-wrap:anywhere;border-bottom:1px solid var(--c-line,#e1eae4)}
+.ig-list th {position:sticky;top:0;background:#eaf3ed;color:#285339}
+.ig-list tr:has(:checked) {background:#4a7c591a}
+.ig-list p {padding:12px;text-align:center}
+@media(max-width:600px){
+  .ig-panel {padding:10px}
+  .ig-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ig-panel .ig-row :is(button,select,input:not([type=checkbox])) {flex:1 1 100%}
+  .ig-panel .ig-row :is(select,input:not([type=checkbox])) {font-size:16px}
+  .ig-list :is(th,td) {padding:8px 4px;font-size:12px}
+  .ig-list table {table-layout:fixed}
+  .ig-list :is(th,td):first-child {width:34px}
+}

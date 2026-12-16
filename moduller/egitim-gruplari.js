@@ -1,5 +1,5 @@
-import {mountGroups} from '../js/egitim-gruplari-ui.mjs';
-import {loadGroups,resolveGroupAudience} from '../js/egitim-gruplari-data.mjs';
+import {mountGroups} from '../js/egitim-gruplari-ui.mjs?v=302';
+import {loadGroups,resolveGroupAudience} from '../js/egitim-gruplari-data.mjs?v=302';
 import {groupManager,groupTeacher,groupSession,childAudience,distinctStudents} from '../js/egitim-gruplari-core.mjs';
 const api=()=>window.PortalAPI;
 export async function open(){
