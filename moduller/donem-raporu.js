@@ -19,14 +19,31 @@ import {
   tekTiklaDoldur, raporId, hazirCumle, cumle, sayac, raporSayfalariHtml, raporBelgesiHtml,
   galeriFotolari, fotolariBagla, secimOku, secimYaz, kartFotosu
 } from '../js/donem-raporu.mjs?v=2';
+import {
+  PROGRAM_RAPORLARI, PROGRAM_IDLERI, PROGRAM_CSS, AY_AD, KADEME_AD, DEGER_AD, KELIME_AD, ING_BECERILER, DUZEY,
+  donemAylari, programRaporId, ormanVerisi, degerlerVerisi, ingilizceVerisi, varsayilanProgramRaporu,
+  programTekTikla, programOtomatikOzet, programOzeti, programRaporuHtml
+} from '../js/donem-raporu-program.mjs?v=1';
 import { htmlYazdir } from '../js/cikti/sozlesme-yazdir.js';
 
 const P = () => window.PortalAPI;
 const PROGRAMLAR = ['montessori', ...DIGER_PROGRAMLAR.map(p => p.id)];
 
-export function yetkiliMi(state = P()?.state || {}) {
-  return !!state.isAdmin || RAPOR_ROLLERI.includes(String(state.rol || ''));
+// Program öğretmeni: yalnız kendi programının raporu (orman_ogretmeni → orman …)
+export function programRolu(state = {}) {
+  return PROGRAM_IDLERI.find(p => PROGRAM_RAPORLARI[p].rol === String(state.rol || '')) || '';
 }
+export function yetkiliMi(state = P()?.state || {}) {
+  return !!state.isAdmin || RAPOR_ROLLERI.includes(String(state.rol || '')) || !!programRolu(state);
+}
+// Ana raporu kim görür: program öğretmeni dışındaki yetkililer
+export function anaRaporGorur(state) { return !!state.isAdmin || RAPOR_ROLLERI.includes(String(state.rol || '')); }
+// Program raporunu kim düzenler: yönetim/koordinatör, sınıf öğretmeni, o programın öğretmeni (müdür yrd. yalnız okur)
+export function programDuzenler(state, program) {
+  if (state.isAdmin || ONAY_ROLLERI.includes(String(state.rol || '')) || OGRETMEN_ROLLERI.includes(String(state.rol || ''))) return true;
+  return programRolu(state) === program;
+}
+export function gorunurProgramlar(state) { const r = programRolu(state); return r ? [r] : [...PROGRAM_IDLERI]; }
 export function duzenleyebilirMi(state, durum) {
   if (state.isAdmin || ONAY_ROLLERI.includes(String(state.rol || ''))) return true;
   return OGRETMEN_ROLLERI.includes(String(state.rol || '')) && ['taslak', 'onayda'].includes(durum || 'taslak');
@@ -37,7 +54,7 @@ export function onaylayabilirMi(state) { return !!state.isAdmin || ONAY_ROLLERI.
 // Öğretmen kendi sınıfını, diğer roller tüm sınıfları görür. Yalnız aktif dönem + aktif öğrenci.
 export function raporOgrencileri(state, durumFn) {
   const ayar = state.ayarListesi || {};
-  const global = !!state.isAdmin || !OGRETMEN_ROLLERI.includes(String(state.rol || ''));
+  const global = !!state.isAdmin || !(OGRETMEN_ROLLERI.includes(String(state.rol || '')) || programRolu(state));
   const p = state.personel || {};
   const siniflar = (Array.isArray(state.siniflar) && state.siniflar.length) ? state.siniflar
     : Array.isArray(p.sinifAtamalari) ? p.sinifAtamalari : (Array.isArray(p.siniflar) ? p.siniflar : []);
@@ -87,6 +104,9 @@ export function varsayilanKaynak(api = P()) {
     async fotoIzniKapali(id) { try { const v = await oku('fotoIzinleri', String(id)); return !!v && v.izin === false; } catch { return false; } },
     ayar: () => oku('ayarlar', 'donemRaporu').catch(() => null),
     rapor: id => oku('donemRaporlari', id),
+    ayarOku: ad => oku('ayarlar', ad).catch(() => null),
+    ormanAy: ayKod => oku('ormanMufredat', ayKod).catch(() => null),
+    degerGozlem: ayKod => oku('degerlerGozlem', ayKod).then(v => v?.kayitlar || {}).catch(() => ({})),
     ayarYaz: veri => fb.setDoc(fb.doc(db, 'ayarlar', 'donemRaporu'), { ...veri, guncellendi: fb.serverTimestamp() }, { merge: true }),
     // Yeni belge setDoc; var olan updateDoc: üst düzey alanlar (secimler, cumleler…) bütün olarak
     // değişir, böylece kaldırılan bir seçim veritabanında da kalkar (merge iç içe birleştirirdi).
@@ -103,10 +123,11 @@ export function varsayilanKaynak(api = P()) {
 const D = {
   kaynak: null, gorunum: 'liste', ogrenciler: [], raporlar: {}, mufredat: {}, ayar: null,
   sinif: 'tum', ara: '', yariyil: '1', secili: null, rapor: null, veri: null, bolumler: [], fotoKapali: false,
-  yeni: false, kirli: false, kayitZamani: null, kayitHata: '', zaman: null, yukleniyor: false
+  yeni: false, kirli: false, kayitZamani: null, kayitHata: '', zaman: null, yukleniyor: false,
+  sekme: 'ana', gelisim: {}, prog: {}, progYeni: {}, progVeri: {}, progAyar: null, progKayitHata: ''
 };
 const durumAd = id => (DURUMLAR.find(d => d.id === id) || DURUMLAR[0]).ad;
-const DURUM_RENK = { taslak: '#9AA6A0', onayda: '#C98A00', onaylandi: '#2E7D4F', verildi: '#2D5E3E' };
+const DURUM_RENK = { taslak: '#9AA6A0', onayda: '#C98A00', onaylandi: '#2E7D4F', verildi: '#2D5E3E', tamam: '#2E7D4F' };
 
 const STIL = `
 .dr-hero{background:linear-gradient(135deg,#2D5E3E 0%,#4A7C59 100%);border-radius:20px;padding:22px 26px;margin-bottom:16px;color:#fff;display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap}
@@ -154,6 +175,16 @@ const STIL = `
 .dr-foto button[aria-pressed=true]{border-color:var(--green-primary);box-shadow:0 0 0 2px var(--green-primary)}
 .dr-foto img{width:100%;height:58px;object-fit:cover;display:block;background:#F2F5F3}
 .dr-foto em{display:block;font-style:normal;font-size:10.5px;line-height:1.25;padding:3px 5px 5px;color:var(--ink-soft)}
+.dr-rsekme{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.dr-rsekme button{display:inline-flex;align-items:center;gap:7px;border:1px solid #DDE1EC;background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:700;color:var(--ink-soft);cursor:pointer;min-height:38px}
+.dr-rsekme button i{width:9px;height:9px;border-radius:50%}
+.dr-rsekme button[aria-selected=true]{background:var(--ink,#1F2A24);border-color:var(--ink,#1F2A24);color:#fff}
+.dr-pkr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dr-pkr span{display:grid;gap:2px}.dr-pkr img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:7px;background:#F2F5F3}
+.dr-pkr em{font-style:normal;font-size:11px;color:var(--ink-soft);line-height:1.2}
+.dr-fb{position:relative}
+.dr-no{position:absolute;top:6px;left:6px;width:24px;height:24px;border-radius:50%;background:var(--green-primary);color:#fff;font-style:normal;font-weight:700;font-size:12px;display:grid;place-items:center}
+.dr-kel.k1{background:#EEF4FA;border-color:#9DB8D6}.dr-kel.k2{background:#2E5C8A;border-color:#2E5C8A;color:#fff}
 .dr-secili{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center}
 .dr-th{width:96px;height:68px;border-radius:9px;overflow:hidden;background:#F2F5F3;display:grid;place-items:center}
 .dr-th img{width:100%;height:100%;object-fit:cover;display:block}
@@ -214,23 +245,28 @@ const STIL = `
 `;
 function stilEkle() {
   if (document.getElementById('drStil')) return;
-  const s = document.createElement('style'); s.id = 'drStil'; s.textContent = STIL + RAPOR_CSS; document.head.append(s);
+  const s = document.createElement('style'); s.id = 'drStil'; s.textContent = STIL + RAPOR_CSS + PROGRAM_CSS; document.head.append(s);
 }
 let KOK = null;
 const $ = id => document.getElementById(id);
 
 // ── Liste görünümü
+// Listede ana raporun durumu; program öğretmeni ana raporu okuyamaz, kendi program raporunun durumunu görür.
+function listeId(ogrenciId) {
+  const st = P().state, donem = st.aktifDonem || '', pr = programRolu(st);
+  return pr && !anaRaporGorur(st) ? programRaporId(ogrenciId, donem, D.yariyil, pr) : raporId(ogrenciId, donem, D.yariyil);
+}
 async function listeYukle(yenile = false) {
   const ogr = D.kaynak.ogrenciler();
   if (!ogr) { KOK.innerHTML = '<div class="dr-bos2">Öğrenci listesi yükleniyor…</div>'; setTimeout(() => listeYukle(yenile), 700); return; }
   D.ogrenciler = ogr;
   const donem = P()?.state?.aktifDonem || '';
   if (!D.ayar) D.ayar = ayarBirlestir(await D.kaynak.ayar());
-  const eksik = ogr.filter(o => yenile || !(raporId(o.id, donem, D.yariyil) in D.raporlar));
+  const eksik = ogr.filter(o => yenile || !(listeId(o.id) in D.raporlar));
   let i = 0;
   await Promise.all(Array.from({ length: Math.min(6, eksik.length) }, async () => {
     while (i < eksik.length) {
-      const o = eksik[i++]; const id = raporId(o.id, donem, D.yariyil);
+      const o = eksik[i++]; const id = listeId(o.id);
       try { D.raporlar[id] = await D.kaynak.rapor(id); } catch (e) { D.raporlar[id] = { _hata: e?.code || 'okunamadı' }; }
     }
   }));
@@ -240,12 +276,12 @@ function listeCiz() {
   const st = P().state, donem = st.aktifDonem || '';
   const siniflar = [...new Set(D.ogrenciler.map(o => o.sinif).filter(Boolean))];
   const liste = D.ogrenciler.filter(o => (D.sinif === 'tum' || o.sinif === D.sinif) && (!D.ara || o.ad.toLocaleLowerCase('tr').includes(D.ara.toLocaleLowerCase('tr'))));
-  const durumu = o => { const r = D.raporlar[raporId(o.id, donem, D.yariyil)]; return r?._hata ? 'hata' : (r?.durum || 'yok'); };
+  const durumu = o => { const r = D.raporlar[listeId(o.id)]; return r?._hata ? 'hata' : (r?.durum || 'yok'); };
   const say = k => D.ogrenciler.filter(o => durumu(o) === k).length;
-  const ogretmen = OGRETMEN_ROLLERI.includes(String(st.rol || '')) && !st.isAdmin;
+  const ogretmen = (OGRETMEN_ROLLERI.includes(String(st.rol || '')) || !!programRolu(st)) && !st.isAdmin;
   KOK.innerHTML = `
   <div class="dr-hero"><div><div class="dr-etk">EĞİTİM · DÖNEM SONU</div><h2>Dönem Sonu Gelişim Raporları</h2>
-  <p>${ogretmen ? 'Sınıfınızdaki her çocuk için raporu hazırlayın: eğitim kayıtlarından tek tıkla doldurun, fotoğrafları ve cümleleri düzenleyin, koordinatöre gönderin.' : 'Öğretmenlerin hazırladığı raporları inceleyin, düzenleyin, onaylayın ve görüşmede verildi olarak işaretleyin.'} Veliler bu aşamada raporu göremez.</p></div>
+  <p>${programRolu(st) && !anaRaporGorur(st) ? `Sınıflarınızdaki her çocuk için ${esc(PROGRAM_RAPORLARI[programRolu(st)].baslik)} hazırlayın; özeti ana rapora da gider.` : ogretmen ? 'Sınıfınızdaki her çocuk için raporu hazırlayın: eğitim kayıtlarından tek tıkla doldurun, fotoğrafları ve cümleleri düzenleyin, koordinatöre gönderin.' : 'Öğretmenlerin hazırladığı raporları inceleyin, düzenleyin, onaylayın ve görüşmede verildi olarak işaretleyin.'} Veliler bu aşamada raporu göremez.</p></div>
   <div class="dr-sayilar"><div class="dr-sayi"><b>${D.ogrenciler.length}</b><span>çocuk</span></div><div class="dr-sayi"><b>${say('taslak')}</b><span>taslak</span></div><div class="dr-sayi"><b>${say('onayda')}</b><span>onayda</span></div><div class="dr-sayi"><b>${say('onaylandi') + say('verildi')}</b><span>hazır</span></div></div></div>
   <div class="dr-arac">
     <select id="drYariyil" aria-label="Dönem"><option value="1"${D.yariyil === '1' ? ' selected' : ''}>${esc(donem)} · 1. Dönem</option><option value="2"${D.yariyil === '2' ? ' selected' : ''}>${esc(donem)} · 2. Dönem</option></select>
@@ -253,9 +289,9 @@ function listeCiz() {
     <input type="search" id="drAra" placeholder="Öğrenci ara" value="${esc(D.ara)}">
     <button class="dr-cip" id="drYenile">Yenile</button>
   </div>
-  ${liste.length ? `<div class="dr-liste">${liste.map(o => { const d = durumu(o); const r = D.raporlar[raporId(o.id, donem, D.yariyil)];
+  ${liste.length ? `<div class="dr-liste">${liste.map(o => { const d = durumu(o); const r = D.raporlar[listeId(o.id)];
     return `<button class="dr-ogr" data-ogr="${esc(o.id)}"><b>${esc(o.ad)}</b><small>${esc(o.sinif)}${r?.guncellendi?.toDate ? ' · son değişiklik ' + esc(r.guncellendi.toDate().toLocaleDateString('tr-TR')) : ''}</small>
-      <span class="dr-pill" style="background:${d === 'yok' ? '#C9D1CB' : d === 'hata' ? '#B42318' : DURUM_RENK[d]}">${d === 'yok' ? 'Başlanmadı' : d === 'hata' ? 'Okunamadı' : esc(durumAd(d))}</span></button>`; }).join('')}</div>`
+      <span class="dr-pill" style="background:${d === 'yok' ? '#C9D1CB' : d === 'hata' ? '#B42318' : DURUM_RENK[d] || '#9AA6A0'}">${d === 'yok' ? 'Başlanmadı' : d === 'hata' ? 'Okunamadı' : d === 'tamam' ? 'Tamamlandı' : esc(durumAd(d))}</span></button>`; }).join('')}</div>`
     : `<div class="dr-bos2">${ogretmen ? 'Size atanmış sınıfta aktif öğrenci bulunamadı.' : 'Bu filtrede öğrenci yok.'}</div>`}`;
   KOK.querySelectorAll('[data-sinif]').forEach(b => b.onclick = () => { D.sinif = b.dataset.sinif; listeCiz(); });
   KOK.querySelectorAll('[data-ogr]').forEach(b => b.onclick = () => raporAc(b.dataset.ogr));
@@ -275,7 +311,8 @@ async function veriYukle(ogrenciId) {
   const b = bolumler(veri);
   fotolariBagla(b, fotoKapali ? [] : galeriFotolari(galeri, { ogrenciId, sinir }));
   if (fotoKapali) b.forEach(x => { x.ekFotolar = []; x.kayitlar.forEach(k => { k.fotoUrl = ''; k.fotolar = []; }); });
-  D.bolumler = b;
+  D.bolumler = b; D.gelisim = gelisim || {};
+  await programVerisiHazirla(ogrenciId);
   return fotoKapali;
 }
 // ── Rapor aç
@@ -285,16 +322,28 @@ async function raporAc(ogrenciId) {
   KOK.innerHTML = '<div class="dr-bos2">Eğitim kayıtları okunuyor…</div>';
   try {
     for (const p of PROGRAMLAR) if (!D.mufredat[p]) D.mufredat[p] = await D.kaynak.mufredat(p);
+    D.secili = o;
     const fotoKapali = await veriYukle(ogrenciId);
-    const id = raporId(ogrenciId, donem, D.yariyil);
-    const mevcut = await D.kaynak.rapor(id);
-    D.raporlar[id] = mevcut;
-    D.yeni = !mevcut;
     const ad = o.ad;
     const ogretmenAd = String(st.personel?.adSoyad || [st.personel?.ad, st.personel?.soyad].filter(Boolean).join(' ') || '').trim();
-    D.rapor = mevcut ? temizle(mevcut) : varsayilanRapor({ ogrenciId, ogrenciAd: ad, sinif: o.sinif, donem, yariyil: D.yariyil, ogretmenler: OGRETMEN_ROLLERI.includes(st.rol) ? ogretmenAd : '' }, D.bolumler);
-    D.secili = o; D.fotoKapali = fotoKapali; D.kirli = false; D.kayitHata = ''; D.kayitZamani = null; D.gorunum = 'duzen'; D.onz = false;
-    _duzenCiz();
+    if (anaRaporGorur(st)) {
+      const id = raporId(ogrenciId, donem, D.yariyil);
+      const mevcut = await D.kaynak.rapor(id);
+      D.raporlar[id] = mevcut;
+      D.yeni = !mevcut;
+      D.rapor = mevcut ? temizle(mevcut) : varsayilanRapor({ ogrenciId, ogrenciAd: ad, sinif: o.sinif, donem, yariyil: D.yariyil, ogretmenler: OGRETMEN_ROLLERI.includes(st.rol) ? ogretmenAd : '' }, D.bolumler);
+      D.sekme = PROGRAM_IDLERI.includes(D.sekme) ? D.sekme : 'ana';
+    } else { D.rapor = null; D.sekme = programRolu(st); }
+    D.prog = {}; D.progYeni = {};
+    await Promise.all(gorunurProgramlar(st).map(async p => {
+      const pid = programRaporId(ogrenciId, donem, D.yariyil, p);
+      let m = null; try { m = await D.kaynak.rapor(pid); } catch (e) { console.warn('program raporu', p, e?.code || e); }
+      D.progYeni[p] = !m;
+      D.prog[p] = m ? progTemizle(m) : varsayilanProgramRaporu({ ogrenciId, ogrenciAd: ad, sinif: o.sinif, donem, yariyil: D.yariyil, program: p,
+        hazirlayan: programRolu(st) === p ? ogretmenAd : '' });
+    }));
+    D.fotoKapali = fotoKapali; D.kirli = false; D.kayitHata = ''; D.progKayitHata = ''; D.kayitZamani = null; D.gorunum = 'duzen'; D.onz = false;
+    duzenCiz(true);
     KOK.scrollIntoView({ block: 'start' });
   } catch (e) {
     console.error('dönem raporu açılamadı', e);
@@ -307,10 +356,10 @@ function temizle(r) { const o = {}; ALANLAR.forEach(k => { if (k in r) o[k] = r[
 
 // ── Düzenleme görünümü
 // Yeniden çizimde kaydırma yerini ve odaktaki alanı koru (öğretmen aşağıda bir düğmeye basınca sayfa zıplamasın)
-function duzenCiz() {
-  const pnl = $('drPanel'), panelY = pnl ? pnl.scrollTop : 0, sayfaY = window.scrollY;
+function duzenCiz(ilk = false) {
+  const pnl = $('drPanel'), panelY = pnl && !ilk ? pnl.scrollTop : 0, sayfaY = window.scrollY;
   const odak = document.activeElement?.id || '';
-  _duzenCiz();
+  if (D.sekme === 'ana') _duzenCiz(); else _programCiz(D.sekme);
   const yeni = $('drPanel'); if (yeni) yeni.scrollTop = panelY;
   window.scrollTo(0, sayfaY);
   if (odak && $(odak) && typeof $(odak).focus === 'function') $(odak).focus({ preventScroll: true });
@@ -347,10 +396,7 @@ function _duzenCiz() {
   } else if (R.durum === 'onayda' && duz) eylem.push(`<button class="dr-btn ikincil" data-eylem="taslak">Geri çek</button>`);
 
   KOK.innerHTML = `
-  <div class="dr-ustbar"><button class="dr-btn ikincil" id="drListe">← Liste</button><h3>${esc(D.secili.ad)} · ${esc(D.secili.sinif)}</h3>
-    <span class="dr-pill" style="background:${DURUM_RENK[R.durum]}">${esc(durumAd(R.durum))}</span>
-    <button class="dr-btn ikincil" id="drYazdir">PDF / Yazdır</button></div>
-  <div class="dr-sekme" role="tablist"><button type="button" id="drSekD" aria-selected="${!D.onz}">Düzenle</button><button type="button" id="drSekO" aria-selected="${!!D.onz}">Önizle</button></div>
+  ${ustBar(R.durum, durumAd(R.durum))}
   <div class="dr-duzen${D.onz ? ' onz' : ''}">
   <aside class="dr-panel" id="drPanel">
     ${duz ? '' : `<div class="dr-kutu"><p class="dr-ip" style="margin:0">Bu rapor "${esc(durumAd(R.durum))}" aşamasında; ${ogretmen ? 'düzenlemek için koordinatörün taslağa geri alması gerekir.' : 'yalnızca okuyabilirsiniz.'}</p></div>`}
@@ -395,7 +441,7 @@ function ogrenciBilgi() { return { ad: D.secili.ad, sinif: D.secili.sinif, yas: 
 function onizleCiz() {
   const el = $('drOnizle'); if (!el) return;
   const duz = duzenleyebilirMi(P().state, D.rapor.durum);
-  el.innerHTML = raporSayfalariHtml({ rapor: D.rapor, bolumListesi: D.bolumler, ayar: D.ayar, ogrenci: ogrenciBilgi(), duzenle: duz });
+  el.innerHTML = raporSayfalariHtml({ rapor: D.rapor, bolumListesi: D.bolumler, ayar: D.ayar, ogrenci: ogrenciBilgi(), duzenle: duz, programOzetleri: programOzetleri() });
   const k = $('drKayitDurum'); if (k) { k.innerHTML = kayitMetni(); k.classList.toggle('hata', !!D.kayitHata); }
 }
 function degisti(yeniden = false) {
@@ -406,6 +452,7 @@ function degisti(yeniden = false) {
 }
 let _kayitZinciri = Promise.resolve();
 function kaydet(yeniDurum) {
+  if (D.sekme !== 'ana' && !yeniDurum) return progKaydet(D.sekme);
   clearTimeout(D.otoZaman);
   _kayitZinciri = _kayitZinciri.then(() => _kaydet(yeniDurum));
   return _kayitZinciri;
@@ -429,16 +476,22 @@ async function _kaydet(yeniDurum) {
     onizleCiz();
   }
 }
-function yazdir() {
-  const govde = raporSayfalariHtml({ rapor: D.rapor, bolumListesi: D.bolumler, ayar: D.ayar, ogrenci: ogrenciBilgi() });
-  htmlYazdir(raporBelgesiHtml(`${D.secili.ad} · Dönem Sonu Gelişim Raporu`, govde));
+// Yazdır: bu sekmedeki rapor ya da tümü (ana rapor + içinde bilgi olan program raporları)
+function anaGovde() { return raporSayfalariHtml({ rapor: D.rapor, bolumListesi: D.bolumler, ayar: D.ayar, ogrenci: ogrenciBilgi(), programOzetleri: programOzetleri() }); }
+function progGovde(p) { return programRaporuHtml({ program: p, veri: D.progVeri[p], P: D.prog[p], bolum: progBolum(p), ogrenci: ogrenciBilgi(), rapor: D.rapor || D.prog[p], ayar: D.ayar }); }
+function yazdir(tumu = false) {
+  if (D.kirli) kaydet();
+  const parcalar = [];
+  if (tumu) {
+    if (D.rapor) parcalar.push(anaGovde());
+    gorunurProgramlar(P().state).filter(programDolu).forEach(p => parcalar.push(progGovde(p)));
+  } else parcalar.push(D.sekme === 'ana' ? anaGovde() : progGovde(D.sekme));
+  const baslik = tumu ? 'Dönem Sonu Raporları' : D.sekme === 'ana' ? 'Dönem Sonu Gelişim Raporu' : PROGRAM_RAPORLARI[D.sekme].baslik;
+  htmlYazdir(raporBelgesiHtml(`${D.secili.ad} · ${baslik}`, parcalar.join(''), PROGRAM_CSS));
 }
 function baglaDuzen() {
   const R = D.rapor, ad = D.secili.ad.split(' ')[0];
-  $('drListe').onclick = async () => { if (D.kirli) await kaydet(); D.gorunum = 'liste'; listeCiz(); };
-  $('drYazdir').onclick = () => yazdir();
-  $('drSekD').onclick = () => { D.onz = false; duzenCiz(); };
-  $('drSekO').onclick = () => { D.onz = true; duzenCiz(); window.scrollTo(0, 0); };
+  ortakBagla();
   const mk = $('drMudurKaydet');
   if (mk) mk.onclick = async () => { const v = $('drMudurAd').value.trim().slice(0, 80); try { await D.kaynak.ayarYaz({ kurucuMudurAd: v }); D.ayar.kurucuMudurAd = v; onizleCiz(); P()?.toast?.('Kurucu müdür adı kaydedildi.', 'success'); } catch (e) { P()?.toast?.('Kaydedilemedi: ' + (e?.code || e?.message), 'error'); } };
   const doldur = $('drDoldur');
@@ -472,6 +525,228 @@ function baglaDuzen() {
     else return;
     degisti(false);
   });
+}
+
+// ═══ ORTAK ÜST ÇUBUK VE SEKMELER ═══
+function ustBar(durum, durumMetni) {
+  const st = P().state;
+  const sekmeler = [...(anaRaporGorur(st) ? [['ana', 'Ana rapor', DURUM_RENK[D.rapor?.durum] || '#9AA6A0']] : []),
+    ...gorunurProgramlar(st).map(p => [p, PROGRAM_RAPORLARI[p].ad, D.prog[p]?.durum === 'tamam' ? DURUM_RENK.tamam : '#C9D1CB'])];
+  return `<div class="dr-ustbar"><button class="dr-btn ikincil" id="drListe">← Liste</button><h3>${esc(D.secili.ad)} · ${esc(D.secili.sinif)}</h3>
+    <span class="dr-pill" style="background:${DURUM_RENK[durum] || '#9AA6A0'}">${esc(durumMetni)}</span>
+    <button class="dr-btn ikincil" id="drYazdir">Bu raporu yazdır</button>${sekmeler.length > 1 ? '<button class="dr-btn ikincil" id="drYazdirTum">Tümünü yazdır</button>' : ''}</div>
+  ${sekmeler.length > 1 ? `<div class="dr-rsekme" role="tablist">${sekmeler.map(([id, ad, renk]) => `<button type="button" role="tab" data-rsekme="${id}" aria-selected="${D.sekme === id}"><i style="background:${renk}"></i>${esc(ad)}</button>`).join('')}</div>` : ''}
+  <div class="dr-sekme" role="tablist"><button type="button" id="drSekD" aria-selected="${!D.onz}">Düzenle</button><button type="button" id="drSekO" aria-selected="${!!D.onz}">Önizle</button></div>`;
+}
+function ortakBagla() {
+  $('drListe').onclick = async () => { if (D.kirli) await kaydet(); D.gorunum = 'liste'; listeCiz(); };
+  $('drYazdir').onclick = () => yazdir(false);
+  const t = $('drYazdirTum'); if (t) t.onclick = () => yazdir(true);
+  $('drSekD').onclick = () => { D.onz = false; duzenCiz(); };
+  $('drSekO').onclick = () => { D.onz = true; duzenCiz(); window.scrollTo(0, 0); };
+  KOK.querySelectorAll('[data-rsekme]').forEach(b => b.onclick = async () => { if (D.kirli) await kaydet(); D.sekme = b.dataset.rsekme; duzenCiz(true); });
+}
+
+// ═══ PROGRAM RAPORLARI (Orman · Değerler · İngilizce) ═══
+const PROG_ALANLAR = ['ogrenciId', 'ogrenciAd', 'sinif', 'donem', 'yariyil', 'tur', 'durum', 'hazirlayan', 'not', 'ozet', 'kareler', 'notSec', 'davranislar', 'kelimeler', 'kaliplar', 'beceriler', 'surum'];
+function progTemizle(r) {
+  const o = {}; PROG_ALANLAR.forEach(k => { if (k in r) o[k] = r[k]; });
+  o.kareler ||= []; o.notSec ||= []; o.davranislar ||= {}; o.kelimeler ||= {}; o.kaliplar ||= []; o.beceriler ||= {}; o.not ||= ''; o.ozet ||= ''; o.hazirlayan ||= '';
+  return o;
+}
+const progBolum = p => D.bolumler.find(b => b.id === 'p_' + p);
+// Bir program raporunda gösterilecek bilgi var mı (yazdır "tümü" ve ana rapor özeti için)
+function programDolu(p) {
+  const v = D.progVeri[p], P0 = D.prog[p]; if (!v || !P0) return false;
+  if (!D.progYeni[p]) return true;
+  if (v.s.n) return true;
+  if (p === 'orman') return v.beceriler.some(b => b.kademe) || v.notlar.length > 0;
+  if (p === 'degerler') return v.aylar.some(a => a.durum);
+  return false;
+}
+function programOzetleri() {
+  const o = {}, ad = D.secili.ad.split(' ')[0];
+  PROGRAM_IDLERI.forEach(p => { if (D.prog[p] && !D.progYeni[p]) o[p] = programOzeti(p, ad, D.progVeri[p], D.prog[p]); });
+  return o;
+}
+// Program ayarları bir kez; ay içerikleri ve değer gözlemleri dönem ayları için
+async function programVerisiHazirla(ogrenciId) {
+  const donem = P().state.aktifDonem || '', aylar = donemAylari(donem, D.yariyil);
+  const anahtar = donem + '|' + D.yariyil;
+  if (!D.progAyar || D.progAyar.anahtar !== anahtar) {
+    const oku = ad => D.kaynak.ayarOku ? D.kaynak.ayarOku(ad) : Promise.resolve(null);
+    const [beceri, deger, ing, ayIc] = await Promise.all([oku('ormanBecerileri'), oku('degerlerProgram'), oku('ingilizceProgram'),
+      Promise.all(aylar.map(a => D.kaynak.ormanAy ? D.kaynak.ormanAy(a.ayKod) : null))]);
+    const ayIcerik = {}; aylar.forEach((a, i) => { if (ayIc[i]) ayIcerik[a.ayKod] = ayIc[i]; });
+    D.progAyar = { anahtar, beceri: beceri?.beceriler || null, deger: deger || {}, ing: ing || {}, ayIcerik };
+  }
+  const gozlemListe = await Promise.all(aylar.map(a => D.kaynak.degerGozlem ? D.kaynak.degerGozlem(a.ayKod) : {}));
+  const gozlemler = {}; aylar.forEach((a, i) => { gozlemler[a.ayKod] = gozlemListe[i] || {}; });
+  const A = D.progAyar, g = D.gelisim || {};
+  D.progVeri = {
+    orman: ormanVerisi({ gelisim: g, beceriTanim: A.beceri, ayIcerik: A.ayIcerik, bolum: progBolum('orman'), aylar }),
+    degerler: degerlerVerisi({ gelisim: g, program: A.deger, gozlemler, ogrenciId, bolum: progBolum('degerler'), alanlar: D.mufredat.degerler?.alanlar, aylar }),
+    ingilizce: ingilizceVerisi({ program: A.ing, bolum: progBolum('ingilizce'), alanlar: D.mufredat.ingilizce?.alanlar, aylar })
+  };
+}
+
+function _programCiz(p) {
+  const st = P().state, pr = PROGRAM_RAPORLARI[p], Pr = D.prog[p], v = D.progVeri[p], b = progBolum(p);
+  const ad = D.secili.ad.split(' ')[0];
+  const duz = programDuzenler(st, p), dis = duz ? '' : ' disabled';
+  let no = 0; const N = () => ++no;
+  const kareler = (Pr.kareler || []).map(sec => { const k = b?.kayitlar.find(x => x.anahtar === sec.anahtar); const url = k ? kartFotosu(b, k, sec) : ''; return k && url ? { k, url } : null; }).filter(Boolean);
+  let ozel = '';
+  if (p === 'orman') {
+    ozel = `<div class="dr-kutu"><h4><i class="no">${N()}</i>Beceri rozetleri</h4><p class="dr-ip">ZEKY'deki orman beceri kayıtlarından gelir; değiştirmek için ZEKY › Orman becerileri.</p>
+      ${v.beceriler.map(x => `<div class="dr-sat" style="grid-template-columns:1fr auto;display:grid;align-items:center"><span>${esc(x.ad)} <small style="font-weight:400;color:var(--gray-500)">${esc(x.aciklama)}</small></span><span class="dr-pill" style="background:${x.kademe === 3 ? '#2D5E3E' : x.kademe ? '#5C8B5A' : '#C9D1CB'}">${esc(KADEME_AD[x.kademe])}</span></div>`).join('')}</div>
+      <div class="dr-kutu"><h4><i class="no">${N()}</i>Oturum notlarından seçin</h4><p class="dr-ip">Haftalık orman oturumlarında yazılan notlardan en fazla 3 tanesini rapora alın.</p>
+      ${v.notlar.length ? `<div class="dr-ciplr">${v.notlar.map(n => `<button type="button" data-pnot="${esc(n.id)}" aria-pressed="${Pr.notSec.includes(n.id)}"${dis}><b>${esc(n.etiket)}:</b> ${esc(n.kanit || n.soz)}</button>`).join('')}</div>` : '<p class="dr-ip" style="margin:0">Bu dönem oturum notu yazılmamış.</p>'}</div>`;
+  } else if (p === 'degerler') {
+    const renk = { S: '#8A9691', T: '#B8860B', U: '#2D7A2D' };
+    ozel = `<div class="dr-kutu"><h4><i class="no">${N()}</i>Ayın değerleri</h4><p class="dr-ip">Aylık değer gözlemleri portal ve ZEKY kayıtlarından gelir. Bu ay gözlediğiniz davranışları işaretleyin.</p>
+      ${v.aylar.length ? v.aylar.map(a => `<div class="dr-sat"><span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(a.deger.renk)};margin-right:6px"></i>${esc(a.ad)} · ${esc(a.deger.ad)}
+        <span class="dr-pill" style="background:${a.durum ? renk[a.durum] : '#C9D1CB'};margin-left:6px">${a.durum ? DEGER_AD[a.durum] : 'Gözlem yok'}</span></span>
+        ${a.deger.davranislar.length ? `<div class="dr-ciplr">${a.deger.davranislar.map((t, i) => `<button type="button" data-pdav="${a.ay}" data-i="${i}" aria-pressed="${(Pr.davranislar[String(a.ay)] || []).includes(i)}"${dis}>${esc(t)}</button>`).join('')}</div>` : ''}</div>`).join('')
+        : '<p class="dr-ip" style="margin:0">Bu dönem için değerler programında ay tanımlı değil.</p>'}</div>`;
+  } else {
+    ozel = `<div class="dr-kutu"><h4><i class="no">${N()}</i>Sözcük çantası</h4><p class="dr-ip">Her sözcüğe dokunarak değiştirin: henüz değil → anlıyor → söylüyor. Sözcükler İngilizce programındaki bu dönemin ünitelerinden gelir.</p>
+      ${v.uniteler.length ? v.uniteler.map(u => `<div class="dr-sat"><span>${esc(u.ad)} <small style="font-weight:400;color:var(--gray-500)">${esc(u.aylar.map(x => AY_AD[x]).join(', '))}</small></span>
+        <div class="dr-ciplr">${u.kelimeler.map(k => { const d = Number(Pr.kelimeler[k.en]) || 0; return `<button type="button" class="dr-kel k${d}" data-pkel="${esc(k.en)}" title="${esc(k.tr)}"${dis}>${esc(k.en)} · ${KELIME_AD[d]}</button>`; }).join('')}</div></div>`).join('')
+        : '<p class="dr-ip" style="margin:0">Bu dönem için İngilizce programında ünite tanımlı değil (ZEKY › İngilizce programı).</p>'}</div>
+      <div class="dr-kutu"><h4><i class="no">${N()}</i>Kullandığı kalıplar</h4>${v.uniteler.flatMap(u => u.yapilar).length ? `<div class="dr-ciplr">${[...new Set(v.uniteler.flatMap(u => u.yapilar))].map(y => `<button type="button" data-pkal="${esc(y)}" aria-pressed="${Pr.kaliplar.includes(y)}"${dis}>${esc(y)}</button>`).join('')}</div>` : '<p class="dr-ip" style="margin:0">Ünitelerde kalıp tanımlı değil.</p>'}</div>
+      <div class="dr-kutu"><h4><i class="no">${N()}</i>Dil becerileri</h4>${ING_BECERILER.map(([k, t]) => `<div class="dr-sat"><span>${t}</span><div class="dr-seg">${DUZEY.map((dz, i) => `<button type="button" data-pbec="${k}" data-v="${i + 1}" aria-pressed="${Number(Pr.beceriler[k]) === i + 1}"${dis}>${dz}</button>`).join('')}</div></div>`).join('')}</div>`;
+  }
+  const oto = programOtomatikOzet(p, ad, v, Pr);
+  KOK.innerHTML = `${ustBar(Pr.durum === 'tamam' ? 'tamam' : 'taslak', Pr.durum === 'tamam' ? 'Tamamlandı' : 'Hazırlanıyor')}
+  <div class="dr-duzen${D.onz ? ' onz' : ''}">
+  <aside class="dr-panel" id="drPanel">
+    ${duz ? '' : '<div class="dr-kutu"><p class="dr-ip" style="margin:0">Bu raporu yalnızca okuyabilirsiniz.</p></div>'}
+    <div class="dr-kutu"><h4><i class="no">${N()}</i>${esc(pr.baslik)}</h4>
+      <p class="dr-ip">${esc(pr.unvan)}, sınıf öğretmenleri ya da koordinatör hazırlar. Özeti ana raporun "Doğada, değerlerde ve yeni bir dilde" sayfasına da gider.</p>
+      <label class="e" for="drPHaz">Hazırlayan (raporda ve imzada görünür)</label><input type="text" id="drPHaz" maxlength="120" value="${esc(Pr.hazirlayan)}"${dis}></div>
+    <div class="dr-kutu"><h4><i class="no">${N()}</i>Fotoğraflar</h4><p class="dr-ip">En fazla 3 fotoğraf. İlki kapakta görünür.</p>
+      ${duz ? '<button class="dr-btn tam" id="drPDoldur" style="margin-bottom:8px">Eğitim kayıtlarından tek tıkla doldur</button>' : ''}
+      ${kareler.length ? `<div class="dr-pkr">${kareler.map(({ k, url }, i) => `<span><img src="${esc(url)}" alt=""><em>${i + 1}. ${esc(k.ders)}</em></span>`).join('')}</div>` : '<p class="dr-ip" style="margin:0">Fotoğraf seçilmedi.</p>'}
+      ${duz ? `<button type="button" class="dr-btn ikincil tam" data-pkare="${p}" style="margin-top:8px">Fotoğrafları seç / değiştir</button>` : ''}</div>
+    ${ozel}
+    <div class="dr-kutu"><h4><i class="no">${N()}</i>Kazanımlar</h4><p class="dr-ip" style="margin:0">Gözlem kayıtlarından otomatik gelir: ${v.s.n} kazanım · ${v.s.U} bağımsız · ${v.s.T} pekiştiriyor · ${v.s.S} tanıştı.</p></div>
+    <div class="dr-kutu"><h4><i class="no">${N()}</i>Yazılar</h4>
+      <label class="e" for="drPNot">${esc(pr.unvan)}nin notu</label><textarea id="drPNot" rows="5" maxlength="4000"${dis}>${esc(Pr.not)}</textarea>
+      <label class="e" for="drPOzet">Ana rapora giden özet</label><textarea id="drPOzet" rows="3" maxlength="600" placeholder="${esc(oto)}"${dis}>${esc(Pr.ozet)}</textarea>
+      <p class="dr-ip" style="margin:4px 0 0">Boş bırakırsanız gri yazan otomatik özet kullanılır.</p></div>
+    <div class="dr-kutu"><h4><i class="no">${N()}</i>Durum</h4>
+      <p class="dr-ip">${Pr.durum === 'tamam' ? 'Tamamlandı. Özeti ana raporda görünüyor.' : 'Hazırlanıyor. Kaydedilen her değişiklikle özeti ana raporda güncellenir.'}</p>
+      ${duz ? `<div class="dr-ciplr"><button class="dr-btn ikincil" data-pkaydet="1">Şimdi kaydet</button><button class="dr-btn" data-pdurum="${Pr.durum === 'tamam' ? 'taslak' : 'tamam'}">${Pr.durum === 'tamam' ? 'Düzenlemeye geri aç' : 'Raporu tamamla'}</button></div>` : ''}
+      <div class="dr-kayit${D.progKayitHata ? ' hata' : ''}" id="drKayitDurum">${progKayitMetni(p)}</div></div>
+  </aside>
+  <section class="dr-onizle" id="drOnizle" aria-label="Rapor önizlemesi"></section></div>`;
+  progOnizle(p);
+  ortakBagla();
+  const panel = $('drPanel');
+  const doldur = $('drPDoldur');
+  if (doldur) doldur.onclick = () => { D.prog[p] = programTekTikla(Pr, b, v, p); P()?.toast?.('Fotoğraflar ve notlar eğitim kayıtlarından dolduruldu.', 'success'); progDegisti(p, true); };
+  $('drOnizle').addEventListener('click', e => { const t = e.target.closest('[data-pkare]'); if (t) kareSecimPenceresi(t.dataset.pkare); });
+  panel.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t || t.disabled) return; const d = t.dataset, X = D.prog[p];
+    const tog = (arr, val) => arr.includes(val) ? arr.filter(x => x !== val) : [...arr, val];
+    if (d.pkare) { kareSecimPenceresi(p); return; }
+    if (d.pnot) { if (!X.notSec.includes(d.pnot) && X.notSec.length >= 3) { P()?.toast?.('En fazla 3 not seçebilirsiniz.', 'warning'); return; } X.notSec = tog(X.notSec, d.pnot); }
+    else if (d.pdav) { const k = String(d.pdav); X.davranislar = { ...X.davranislar, [k]: tog(X.davranislar[k] || [], Number(d.i)) }; }
+    else if (d.pkel) { X.kelimeler = { ...X.kelimeler, [d.pkel]: ((Number(X.kelimeler[d.pkel]) || 0) + 1) % 3 }; }
+    else if (d.pkal) { X.kaliplar = tog(X.kaliplar, d.pkal); }
+    else if (d.pbec) { X.beceriler = { ...X.beceriler, [d.pbec]: Number(X.beceriler[d.pbec]) === +d.v ? 0 : +d.v }; }
+    else if (d.pkaydet) { progKaydet(p); return; }
+    else if (d.pdurum) { X.durum = d.pdurum; progKaydet(p, true); return; }
+    else return;
+    progDegisti(p, true);
+  });
+  panel.addEventListener('input', e => {
+    const t = e.target, X = D.prog[p];
+    if (t.id === 'drPHaz') X.hazirlayan = t.value; else if (t.id === 'drPNot') X.not = t.value; else if (t.id === 'drPOzet') X.ozet = t.value; else return;
+    progDegisti(p, false);
+  });
+}
+function progKayitMetni(p) {
+  if (D.progKayitHata) return 'Kaydedilemedi: ' + esc(D.progKayitHata);
+  if (D.kirli) return 'Kaydedilmemiş değişiklik var…';
+  if (D.kayitZamani) return 'Kaydedildi · ' + D.kayitZamani.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  return D.progYeni[p] ? 'Henüz kaydedilmedi.' : '';
+}
+function progOnizle(p) {
+  const el = $('drOnizle'); if (!el) return;
+  el.innerHTML = programRaporuHtml({ program: p, veri: D.progVeri[p], P: D.prog[p], bolum: progBolum(p), ogrenci: ogrenciBilgi(), rapor: D.rapor || D.prog[p], ayar: D.ayar, duzenle: programDuzenler(P().state, p) });
+  const k = $('drKayitDurum'); if (k) { k.innerHTML = progKayitMetni(p); k.classList.toggle('hata', !!D.progKayitHata); }
+}
+function progDegisti(p, yeniden) {
+  D.kirli = true; D.progKayitHata = '';
+  if (yeniden) duzenCiz(); else progOnizle(p);
+  clearTimeout(D.otoZaman);
+  D.otoZaman = setTimeout(() => kaydet(), 1500);
+}
+function progKaydet(p, durumDegisti = false) {
+  clearTimeout(D.otoZaman);
+  _kayitZinciri = _kayitZinciri.then(() => _progKaydet(p, durumDegisti));
+  return _kayitZinciri;
+}
+async function _progKaydet(p, durumDegisti) {
+  if (!programDuzenler(P().state, p)) return;
+  const X = D.prog[p], id = programRaporId(X.ogrenciId, X.donem, X.yariyil, p);
+  const veri = progTemizle({ ...X, tur: p, durum: X.durum === 'tamam' ? 'tamam' : 'taslak' });
+  try {
+    await D.kaynak.raporYaz(id, veri, D.progYeni[p]);
+    D.progYeni[p] = false; D.kirli = false; D.kayitZamani = new Date();
+    D.raporlar[id] = { ...veri, guncellendi: { toDate: () => new Date() } };
+    if (durumDegisti) { P()?.toast?.(veri.durum === 'tamam' ? `${PROGRAM_RAPORLARI[p].baslik} tamamlandı.` : 'Rapor yeniden düzenlemeye açıldı.', 'success'); duzenCiz(); }
+    else if (D.sekme === p) progOnizle(p);
+  } catch (e) {
+    console.error('program raporu kaydedilemedi', e);
+    D.progKayitHata = e?.code === 'permission-denied' ? 'yetki yok (güvenlik kuralı henüz yayınlanmamış olabilir)' : (e?.code || e?.message || 'hata');
+    if (D.sekme === p) progOnizle(p);
+  }
+}
+// Program raporu fotoğrafları: en fazla 3, sırayla numaralanır
+function kareSecimPenceresi(p) {
+  const b = progBolum(p), X = D.prog[p]; if (!b || !programDuzenler(P().state, p)) return;
+  $('drSecim')?.remove();
+  const dlg = document.createElement('dialog'); dlg.id = 'drSecim'; dlg.className = 'dr-dlg';
+  const tarih = t => t ? t.split('-').reverse().join('.') : '';
+  const ciz = () => {
+    const fotolu = b.kayitlar.filter(k => (k.fotolar || []).length);
+    const sira = f => X.kareler.findIndex(s => s.foto === f.id);
+    dlg.innerHTML = `<form method="dialog" class="dr-dlg-ic">
+      <header><div><small style="color:${PROGRAM_RAPORLARI[p].renk}">${esc(PROGRAM_RAPORLARI[p].baslik)}</small><h3>Fotoğrafları seç (en fazla 3)</h3></div><button value="kapat" class="dr-x" aria-label="Kapat">✕</button></header>
+      <div class="dr-dlg-govde">
+        ${fotolu.length ? fotolu.map(k => `<div class="dr-calisma"><div class="dr-cb"><b>${esc(k.ders)}</b><small>${ASAMA[k.durum].ad} · ${k.fotolar.length} fotoğraf</small></div><div class="dr-fg">${k.fotolar.map(f => { const i = sira(f);
+          return `<button type="button" class="dr-fb" data-an="${esc(k.anahtar)}" data-foto="${esc(f.id)}" aria-pressed="${i > -1}"><img src="${esc(f.url)}" alt="" loading="lazy">${i > -1 ? `<i class="dr-no">${i + 1}</i>` : ''}<span><b>${esc(k.ders)}</b><small>${[f.asama && ASAMA[f.asama] ? ASAMA[f.asama].ad : '', tarih(f.tarih)].filter(Boolean).join(' · ')}</small></span></button>`; }).join('')}</div></div>`).join('')
+          : '<p class="dr-ip">Bu programda bu dönem onaylı fotoğraflı gözlem yok.</p>'}
+        ${b.bekleyenFoto ? `<p class="dr-ip dr-uyari">${b.bekleyenFoto} fotoğraf galeri onayı bekliyor; onaylanınca burada görünür.</p>` : ''}
+        <div class="dr-yeni"><b>Yeni fotoğraf mı eklemek istiyorsunuz?</b><span>Soldaki menüden <b>Eğitim</b> ekranında ${esc(PROGRAM_RAPORLARI[p].ad)} için fotoğraflı gözlem girin; onaylanınca "Listeyi yenile"ye basın.</span>
+          <button type="button" class="dr-btn ikincil dr-kucuk" data-yenile="1">Listeyi yenile</button></div>
+      </div>
+      <footer><button type="button" class="dr-btn ikincil" data-temizle="1">Seçimi temizle</button><button value="kapat" class="dr-btn">Tamam</button></footer></form>`;
+  };
+  ciz();
+  dlg.addEventListener('click', async e => {
+    if (e.target === dlg) { dlg.close(); return; }
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.yenile) {
+      t.disabled = true; t.textContent = 'Yenileniyor…';
+      try { await veriYukle(D.secili.id); Object.assign(b, progBolum(p) || {}); ciz(); duzenCiz(); }
+      catch (er) { P()?.toast?.('Yenilenemedi: ' + (er?.code || er?.message), 'error'); t.disabled = false; t.textContent = 'Listeyi yenile'; }
+      return;
+    }
+    if (t.dataset.temizle) { X.kareler = []; ciz(); progDegisti(p, true); return; }
+    if (!t.dataset.foto) return;
+    const i = X.kareler.findIndex(s => s.foto === t.dataset.foto);
+    if (i > -1) X.kareler = X.kareler.filter((_, j) => j !== i);
+    else if (X.kareler.length >= 3) { P()?.toast?.('En fazla 3 fotoğraf seçebilirsiniz; önce birini kaldırın.', 'warning'); return; }
+    else X.kareler = [...X.kareler, { anahtar: t.dataset.an, foto: t.dataset.foto }];
+    ciz(); progDegisti(p, true);
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 // ── Resim / çalışma seçme penceresi

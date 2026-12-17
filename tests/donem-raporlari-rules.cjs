@@ -9,7 +9,7 @@ const fs = require('node:fs');
   if (!/^127\.0\.0\.1:\d+$/.test(endpoint || '') || !process.env.DONEM_RAPOR_RULES_FILE) throw Error('Yerel emülatör ve aday kural dosyası gerekli');
   const [host, port] = endpoint.split(':');
   const env = await initializeTestEnvironment({ projectId: 'demo-donem-raporu', firestore: { host, port: +port, rules: fs.readFileSync(process.env.DONEM_RAPOR_RULES_FILE, 'utf8') } });
-  const roller = { kurucu: 'kurucu_mudur', mudur: 'mudur', koord: 'egitim_koordinator', myrd: 'mudur_yardimcisi', ogrA: 'ogretmen', yrdA: 'yardimci_ogretmen', ogrB: 'ogretmen', pdr: 'pdr', ing: 'ingilizce_ogretmeni', muh: 'muhasebe' };
+  const roller = { kurucu: 'kurucu_mudur', mudur: 'mudur', koord: 'egitim_koordinator', myrd: 'mudur_yardimcisi', ogrA: 'ogretmen', yrdA: 'yardimci_ogretmen', ogrB: 'ogretmen', pdr: 'pdr', ing: 'ingilizce_ogretmeni', muh: 'muhasebe', ormA: 'orman_ogretmeni', ormB: 'orman_ogretmeni', degA: 'degerler_ogretmeni' };
   const eposta = k => k.toLowerCase() + '@example.test';
   const db = k => env.authenticatedContext(k, { email: eposta(k) }).firestore();
   const veli = env.authenticatedContext('veli1', { email: 'veli@example.test' }).firestore();
@@ -26,8 +26,10 @@ const fs = require('node:fs');
     await env.withSecurityRulesDisabled(async c => {
       const d = c.firestore();
       await fb.setDoc(fb.doc(d, 'ayarlar', 'donem'), { aktif: '2026-2027' });
-      for (const [k, rol] of Object.entries(roller)) await fb.setDoc(fb.doc(d, 'personeller', eposta(k)), { rol, durum: 'aktif', siniflar: k === 'ogrB' ? ['Yasemin'] : (k === 'ogrA' || k === 'yrdA' ? ['Lavanta'] : []) });
+      for (const [k, rol] of Object.entries(roller)) await fb.setDoc(fb.doc(d, 'personeller', eposta(k)), { rol, durum: 'aktif', siniflar: ['ogrB', 'ormB'].includes(k) ? ['Yasemin'] : (['ogrA', 'yrdA', 'ormA', 'degA', 'ing'].includes(k) ? ['Lavanta'] : []) });
       await fb.setDoc(fb.doc(d, 'ogrenciler', 'cocukA'), { sinif: 'Lavanta', veliEmail: 'veli@example.test' });
+      // Gerçek hesaplardaki gibi UID kimlik eşlemesi (kural maliyeti daha yüksek yol); KIMLIKSIZ=1 ile kapatılır.
+      if (!process.env.KIMLIKSIZ) for (const k of Object.keys(roller)) await fb.setDoc(fb.doc(d, 'kullaniciKimlikleri', k), { aktif: true, primaryProfile: 'personel', refEmail: eposta(k), profiles: { personel: { refEmail: eposta(k), aktif: true } } });
       await fb.setDoc(fb.doc(d, 'ogrenciler', 'cocukB'), { sinif: 'Yasemin' });
     });
     // Belge yokken okuma (ilk açılış)
@@ -62,6 +64,34 @@ const fs = require('node:fs');
     await ok(fb.updateDoc(ref(db('ogrA')), { mektup: 'geri alındıktan sonra', guncelleyen: eposta('ogrA') }));
     // Silme
     await no(fb.deleteDoc(ref(db('ogrA')))); await no(fb.deleteDoc(ref(db('koord')))); await ok(fb.deleteDoc(ref(db('mudur'))));
+    // ── Program raporları
+    const PID = 'cocukA__2026-2027__1__orman';
+    const prog = (k, ek = {}) => ({ ogrenciId: 'cocukA', ogrenciAd: 'Örnek A', sinif: 'Lavanta', donem: '2026-2027', yariyil: '1', tur: 'orman', durum: 'taslak',
+      hazirlayan: 'Orman Eğitmeni', not: '', ozet: '', kareler: [{ anahtar: '2026-10__H1__Yaprak', foto: 'g1' }], notSec: ['2026-10__H1'], davranislar: {}, kelimeler: {}, kaliplar: [], beceriler: {}, surum: 1,
+      guncelleyen: eposta(k), guncellendi: fb.serverTimestamp(), ...ek });
+    const pref = (d, id = PID) => fb.doc(d, 'donemRaporlari', id);
+    await ok(fb.getDoc(pref(db('ormA'))));                                         // belge yokken kendi programı
+    await no(fb.getDoc(pref(db('ormB'))));                                         // başka sınıfın orman öğretmeni
+    await no(fb.getDoc(pref(db('degA'))));                                         // başka programın öğretmeni
+    await no(fb.getDoc(fb.doc(db('ormA'), 'donemRaporlari', 'cocukA__2026-2027__1'))); // ana raporu okuyamaz
+    await no(fb.getDoc(pref(db('pdr')))); await no(fb.getDoc(pref(veli)));
+    await no(fb.setDoc(pref(db('degA')), prog('degA')));                           // değerler öğretmeni orman raporu yazamaz
+    await no(fb.setDoc(pref(db('ormA')), prog('ormA', { durum: 'onaylandi' })));
+    await no(fb.setDoc(pref(db('ormA')), prog('ormA', { kareler: [1, 2, 3, 4] })));  // en fazla 3 fotoğraf
+    await no(fb.setDoc(pref(db('ormA')), prog('ormA', { mektup: 'x' })));          // izinsiz alan
+    await no(fb.setDoc(pref(db('ormA')), prog('ormA', { tur: 'ana' })));          // ana rapor kılığında
+    await no(fb.setDoc(pref(db('ormA'), 'cocukA__2026-2027__1__degerler'), prog('ormA')));  // kimlik ile tür uyuşmaz
+    await no(fb.setDoc(pref(db('myrd')), prog('myrd')));
+    await ok(fb.setDoc(pref(db('ormA')), { ...prog('ormA'), olusturan: eposta('ormA'), olusturuldu: fb.serverTimestamp() }));
+    await ok(fb.getDoc(pref(db('ogrA')))); await ok(fb.getDoc(pref(db('myrd'))));   // sınıf öğretmeni, müdür yrd. okur
+    await ok(fb.updateDoc(pref(db('ogrA')), { not: 'Sınıf öğretmeni ekledi', guncelleyen: eposta('ogrA') }));
+    await ok(fb.updateDoc(pref(db('ormA')), { durum: 'tamam', kelimeler: {}, guncelleyen: eposta('ormA') }));
+    await no(fb.updateDoc(pref(db('ormA')), { tur: 'degerler', guncelleyen: eposta('ormA') }));
+    await no(fb.updateDoc(pref(db('ormA')), { olusturan: 'baska@example.test', guncelleyen: eposta('ormA') }));
+    await no(fb.updateDoc(pref(db('ormB')), { not: 'x', guncelleyen: eposta('ormB') }));
+    await ok(fb.updateDoc(pref(db('koord')), { durum: 'taslak', guncelleyen: eposta('koord') }));
+    await ok(fb.setDoc(fb.doc(db('degA'), 'donemRaporlari', 'cocukA__2026-2027__1__degerler'), { ...prog('degA', { tur: 'degerler', davranislar: { 9: [0, 2] } }), olusturan: eposta('degA'), olusturuldu: fb.serverTimestamp() }));
+    await no(fb.deleteDoc(pref(db('ormA')))); await ok(fb.deleteDoc(pref(db('mudur'))));
     console.log('donemRaporlari kural denemesi geçti:', n, 'kontrol');
   } finally { await env.cleanup(); }
 })().catch(e => { console.error(e); process.exit(1); });

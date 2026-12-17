@@ -355,7 +355,10 @@ export const RAPOR_CSS = `
 .dr-tx p{font-size:12.5px}
 .dr-tx small{font-size:10.5px;color:#7A8B80}
 .dr-card.genis{grid-column:1/-1;grid-template-columns:1fr 1.25fr;grid-template-rows:auto}
-.dr-card.genis .dr-im{aspect-ratio:auto;min-height:44mm}
+.dr-card.genis .dr-im{aspect-ratio:auto;min-height:32mm}
+.dr-card.genis .dr-tx{gap:3px;padding:7px 10px}
+.dr-card.genis .dr-tx p{font-size:12px;line-height:1.4}
+.dr-card.genis .dr-kz{font-size:10.5px;line-height:1.35;padding:3px 6px}
 .dr-pf{display:grid;gap:5px}
 .dr-pf .r{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:12.5px;border-bottom:1px dashed #E1E9E3;padding-bottom:4px}
 .dr-dots{display:flex;gap:4px;align-items:center}
@@ -383,7 +386,7 @@ export const RAPOR_CSS = `
 @media (max-width:640px){.dr-cover,.dr-two,.dr-cards,.dr-card.genis{grid-template-columns:1fr}.dr-nums{grid-template-columns:repeat(2,1fr)}.dr-imza{grid-template-columns:1fr}.dr-pg{padding:16px}}
 `;
 
-export function raporSayfalariHtml({ rapor, bolumListesi, ayar, ogrenci = {}, fotoGoster = true, duzenle = false }) {
+export function raporSayfalariHtml({ rapor, bolumListesi, ayar, ogrenci = {}, fotoGoster = true, duzenle = false, programOzetleri = {} }) {
   const ad = String(ogrenci.ad || rapor.ogrenciAd || '').split(' ')[0] || 'Çocuğumuz';
   const tamAd = ogrenci.ad || rapor.ogrenciAd || '';
   const donemAd = `${rapor.donem} · ${rapor.yariyil}. Dönem`;
@@ -424,7 +427,7 @@ export function raporSayfalariHtml({ rapor, bolumListesi, ayar, ogrenci = {}, fo
     ${mont.length ? `<div class="dr-cards">${mont.map((b, i) => kart(b, mont.length % 2 === 1 && i === mont.length - 1)).join('')}</div>` : '<div class="dr-bos">Henüz çalışma seçilmedi.</div>'}
     ${montBos.length ? `<div class="dr-ekle">${montBos.map(b => `<button type="button" class="dr-degis dr-ekle-b" data-degis="${esc(b.id)}" style="--r:${esc(b.renk)}">+ ${esc(b.ad)} alanından çalışma ekle</button>`).join('')}</div>` : ''}</section>`;
   const p3 = `<section class="dr-pg">${hd(3)}<h2>Doğada, değerlerde ve yeni bir dilde</h2><p style="color:#4F6255">Orman Okulu, Değerler ve İngilizce programlarından öne çıkanlar.</p>
-    <div class="dr-cards">${diger.map(b => secili(b) ? kart(b, true, `<span style="font-size:11px;font-weight:700;color:${esc(b.renk)}">${esc(b.ad)} · ${sayac(b.kayitlar).n} kazanım, ${sayac(b.kayitlar).U} bağımsız</span>`) : `<div class="dr-bos" style="grid-column:1/-1">${esc(b.ad)}: bu dönem seçilmiş çalışma yok.${duzenle && b.kayitlar.length ? ` <button type="button" class="dr-degis dr-ekle-b" data-degis="${esc(b.id)}" style="--r:${esc(b.renk)}">+ Çalışma seç</button>` : ''}</div>`).join('')}</div>
+    <div class="dr-cards">${diger.map(b => secili(b) ? kart(b, true, `<span style="font-size:11px;font-weight:700;color:${esc(b.renk)}">${esc(b.ad)} · ${sayac(b.kayitlar).n} kazanım, ${sayac(b.kayitlar).U} bağımsız</span>${programOzetleri[b.program] ? `<span class="dr-kz" style="display:block">${esc(programOzetleri[b.program])}</span>` : ''}`) : `<div class="dr-bos" style="grid-column:1/-1">${esc(b.ad)}: bu dönem seçilmiş çalışma yok.${programOzetleri[b.program] ? `<br>${esc(programOzetleri[b.program])}` : ''}${duzenle && b.kayitlar.length ? ` <button type="button" class="dr-degis dr-ekle-b" data-degis="${esc(b.id)}" style="--r:${esc(b.renk)}">+ Çalışma seç</button>` : ''}</div>`).join('')}</div>
     <div class="dr-two"><div><h3>Nasıl öğreniyor?</h3><p class="dr-s">Öğretmen gözlemlerine göre; bir sınav ya da sıralama değildir.</p><div class="dr-pf">${ayar.profil.map(([k, t]) => { const v = Number(rapor.profil?.[k] || 0); return `<div class="r"><span>${esc(t)}</span><span class="dr-dots">${[1, 2, 3, 4].map(i => `<i class="${i <= v ? 'on' : ''}"></i>`).join('')}<em>${v ? esc(duz[v - 1] || '') : '—'}</em></span></div>`; }).join('')}</div></div>
     <div class="dr-cic"><h3>İlgi çiçeği</h3><p class="dr-s">Yaprak ne kadar uzunsa, ${esc(ad)} o alana kendiliğinden o kadar çok yöneliyor.</p>${cicekSvg(bolumListesi, rapor.ilgi)}<div class="dr-il">${ilgiSira.slice(0, 4).map(b => `<div><span><i style="background:${esc(b.renk)}"></i>${esc(b.ad)}</span><span>${ilgiAd[rapor.ilgi?.[b.id] || 0]}</span></div>`).join('')}${rapor.ozelIlgi ? `<div><span>Özel ilgileri</span><span style="text-align:right">${esc(rapor.ozelIlgi)}</span></div>` : ''}</div></div></div></section>`;
   const p4 = `<section class="dr-pg">${hd(4)}<h2>Öğretmenlerinden</h2><div class="dr-mek">${esc(rapor.mektup || '')}${rapor.ogretmenler ? '\n\n' + esc(rapor.ogretmenler) : ''}</div>
@@ -435,10 +438,10 @@ export function raporSayfalariHtml({ rapor, bolumListesi, ayar, ogrenci = {}, fo
 }
 
 // Yazdırma belgesi (A4). Sayfalar ayrı kâğıda düşer.
-export function raporBelgesiHtml(baslik, govde) {
+export function raporBelgesiHtml(baslik, govde, ekCss = '') {
   return `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>${esc(baslik)}</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
-<style>@page{size:A4;margin:0}html,body{margin:0;background:#fff}${RAPOR_CSS}
+<style>@page{size:A4;margin:0}html,body{margin:0;background:#fff}${RAPOR_CSS}${ekCss}
 .dr-pg{width:210mm;min-height:297mm;page-break-after:always;break-after:page}.dr-pg:last-child{page-break-after:auto}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${govde}</body></html>`;
 }

@@ -100,7 +100,15 @@ test('modül: öğretmen yalnız kendi sınıfını görür, yetki kuralları', 
   const koord = m.raporOgrencileri({ rol: 'egitim_koordinator', ogrenciList, ayarListesi }, durum);
   assert.deepEqual(koord.map(o => o.id), ['a', 'b']);
   assert.equal(m.yetkiliMi({ rol: 'pdr' }), false);
-  assert.equal(m.yetkiliMi({ rol: 'ingilizce_ogretmeni' }), false);
+  assert.equal(m.yetkiliMi({ rol: 'ingilizce_ogretmeni' }), true, 'program öğretmeni kendi program raporu için');
+  assert.equal(m.yetkiliMi({ rol: 'muhasebe' }), false);
+  assert.equal(m.anaRaporGorur({ rol: 'ingilizce_ogretmeni' }), false);
+  assert.deepEqual(m.gorunurProgramlar({ rol: 'orman_ogretmeni' }), ['orman']);
+  assert.deepEqual(m.gorunurProgramlar({ rol: 'ogretmen' }), ['orman', 'degerler', 'ingilizce']);
+  assert.equal(m.programDuzenler({ rol: 'orman_ogretmeni' }, 'orman'), true);
+  assert.equal(m.programDuzenler({ rol: 'orman_ogretmeni' }, 'degerler'), false);
+  assert.equal(m.programDuzenler({ rol: 'mudur_yardimcisi' }, 'orman'), false);
+  assert.deepEqual(m.raporOgrencileri({ rol: 'orman_ogretmeni', siniflar: ['Yasemin'], ogrenciList, ayarListesi }, durum).map(o => o.id), ['b'], 'program öğretmeni yalnız kendi sınıfları');
   assert.equal(m.yetkiliMi({ rol: 'yardimci_ogretmen' }), true);
   assert.equal(m.duzenleyebilirMi({ rol: 'ogretmen' }, 'onayda'), true);
   assert.equal(m.duzenleyebilirMi({ rol: 'ogretmen' }, 'onaylandi'), false);
