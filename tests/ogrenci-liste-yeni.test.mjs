@@ -115,9 +115,16 @@ test('index.html: yeni liste bayrak arkasında, menü ortak fonksiyonda, sürüm
   assert.match(html, /yeniOgrenciListesi: false/);
   assert.match(html, /function ogrenciDurumMenuHtml\(o, ayar\)/);
   assert.match(html, /const durumMenu = ogrenciDurumMenuHtml\(o, ayar\);/);
-  assert.match(html, /import\("\.\/js\/ogrenci-liste-yeni\.js\?v=1"\)/);
+  assert.match(html, /import\("\.\/js\/ogrenci-liste-yeni\.js\?v=\d+"\)/);
   const surum = html.match(/window\.PORTAL_SURUM = "([^"]+)"/)?.[1];
   const sw = readFileSync(new URL('../serviceworker.js', import.meta.url), 'utf8');
   assert.ok(surum && sw.includes(`CACHE_VERSION = "${surum}"`), 'portal ve service worker sürümü aynı');
-  for (const f of ['ogrenci-liste-yeni.js?v=1', 'ogrenci-liste-yeni-core.js?v=1', 'ogrenci-liste-kitap.js?v=1']) assert.ok(sw.includes(f), f);
+  for (const f of [/ogrenci-liste-yeni\.js\?v=\d+/, /ogrenci-liste-yeni-core\.js\?v=\d+/, /ogrenci-liste-kitap\.js\?v=\d+/]) assert.match(sw, f);
+});
+
+test('satır: T.C. kimlik no dönem kaydından, yoksa ana kayıttan', async () => {
+  const { satirModeli } = await import('../js/ogrenci-liste-yeni-core.js');
+  assert.equal(satirModeli({ id: 'a', tcKimlik: '11111111110' }, { ogrenci: { tcKimlik: '22222222220' } }).tc, '22222222220');
+  assert.equal(satirModeli({ id: 'a', tcKimlik: '11111111110' }, {}).tc, '11111111110');
+  assert.equal(satirModeli({ id: 'a' }, {}).tc, '');
 });

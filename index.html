@@ -14621,7 +14621,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v316-belgelerim";
+window.PORTAL_SURUM = "v317-liste-tc";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -31808,7 +31808,7 @@ window.ogrYeniDene = function() {
 function ogrYeniHazirla() {
   if (ogrYeniModul || ogrYeniYukleniyor) return;
   ogrYeniYukleniyor = true;
-  import("./js/ogrenci-liste-yeni.js?v=1")
+  import("./js/ogrenci-liste-yeni.js?v=2")
     .then(m => { ogrYeniModul = m; })
     .catch(e => { ogrYeniHata = true; console.warn("Yeni öğrenci listesi yüklenemedi, eski liste gösteriliyor:", e?.message); })
     .finally(() => { ogrYeniYukleniyor = false; renderTable(); });
