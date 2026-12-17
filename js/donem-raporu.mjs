@@ -103,15 +103,103 @@ export function programKayitlari(gelisimProgram, alanlar, aciklamalar = {}, { si
       const d = detay[anahtar] || {};
       const t = String(tarih[anahtar] || d.tarih || '').slice(0, 10);
       if (sinir && t && t >= sinir) return;
+      const { fotolar, bekleyen } = kayitFotolari(d, anahtar);
       liste.push({
         anahtar, ders: dersAd, grup: grup.ad || '', durum, tarih: t,
         not: String(d.not || (d.asamalar?.[durum]?.not) || ''),
         fotoUrl: enIyiFoto(d, durum),
+        fotolar, bekleyenFoto: bekleyen,
         aciklama: String(kazAc[anahtar] || alanAc[alan.id] || '')
       });
     }));
     return { alan: { id: alan.id, ad: alan.ad || alan.id, renk: alan.renk || YEDEK_RENK[ai % YEDEK_RENK.length] }, kayitlar: liste };
   });
+}
+// Bir kaydın gelişim belgesindeki tüm onaylı fotoğrafları (her aşamanın ayrı fotoğrafı olabilir).
+// Fotoğraf: {id, url, anahtar, asama, tarih}. id = galeri belge kimliği, yoksa adres.
+function fotoEkle(liste, f) {
+  if (!f || !f.url) return false;
+  if (liste.some(x => (f.id && x.id === f.id) || x.url === f.url)) return false;
+  liste.push(f); return true;
+}
+const ASAMA_SIRA = { S: 1, T: 2, U: 3 };
+function fotoSirala(l) {
+  return l.sort((a, b) => (ASAMA_SIRA[b.asama] || 0) - (ASAMA_SIRA[a.asama] || 0) || String(b.tarih).localeCompare(String(a.tarih)));
+}
+export function kayitFotolari(detay, anahtar) {
+  const fotolar = []; let bekleyen = 0;
+  Object.entries(detay?.asamalar || {}).forEach(([asama, a]) => {
+    if (!a) return;
+    if (a.fotoUrl && galeriDurumuOnayli(a.fotoDurum)) fotoEkle(fotolar, { id: String(a.galeriId || a.fotoUrl), url: String(a.fotoUrl), anahtar, asama, tarih: String(a.tarih || '').slice(0, 10) });
+    else if (a.galeriId && a.fotoDurum && !galeriDurumuOnayli(a.fotoDurum) && a.fotoDurum !== 'reddedildi') bekleyen++;
+  });
+  if (detay?.fotoUrl && galeriDurumuOnayli(detay.fotoDurum)) fotoEkle(fotolar, { id: String(detay.galeriId || detay.fotoUrl), url: String(detay.fotoUrl), anahtar, asama: detay.durum || '', tarih: String(detay.tarih || '').slice(0, 10) });
+  return { fotolar: fotoSirala(fotolar), bekleyen };
+}
+// Galerideki onaylı eğitim fotoğrafları (yalnız bu çocuğa özel olanlar; sınıf fotoğrafları başka çocukları da gösterir).
+export function galeriFotolari(belgeler, { ogrenciId, sinir = null } = {}) {
+  const sonuc = [];
+  (belgeler || []).forEach(v => {
+    if (!v) return;
+    const hedef = v.ogrenciId || v.hedefOgrenciId || (v.hedefTur === 'ogrenci' ? v.hedefDeger : '');
+    if (ogrenciId && hedef !== ogrenciId) return;
+    if (v.durum !== 'onaylandi') return;
+    const video = v.dosyaTipi === 'video' || v.tip === 'video' || /^video\//.test(String(v.mimeType || ''));
+    const url = String(v.bunnyUrl || v.url || '');
+    if (video || !url) return;
+    const program = String(v.program || '');
+    if (!program || !(v.egitimKaydi === true || v.albumTuru === 'egitim' || v.kazanimAnahtari)) return;
+    const tarih = String(v.etkinlikTarih || v.tarih || v.yuklemeZamani || '').slice(0, 10);
+    if (sinir && tarih && tarih >= sinir) return;
+    sonuc.push({ id: String(v.id || url), url, program, anahtar: String(v.kazanimAnahtari || ''), alanId: String(v.alanId || ''),
+      asama: ASAMA[v.gozlemDurum] ? v.gozlemDurum : '', tarih, ders: String(v.kazanimAdi || v.baslik || v.etkinlikBaslik || '') });
+  });
+  return sonuc;
+}
+// Galeri fotoğraflarını bölümlere bağlar: kazanımı olan fotoğraf o çalışmaya, kazanımsız eğitim
+// fotoğrafı aynı programın (Montessori'de aynı alanın, alan yoksa tüm alanların) "diğer fotoğraflar"ına.
+export function fotolariBagla(bolumListesi, fotolar) {
+  bolumListesi.forEach(b => { b.ekFotolar = b.ekFotolar || []; b.bekleyenFoto = b.kayitlar.reduce((t, k) => t + (k.bekleyenFoto || 0), 0); });
+  (fotolar || []).forEach(f => {
+    const adaylar = bolumListesi.filter(b => b.program === f.program);
+    if (f.anahtar) {
+      for (const b of adaylar) {
+        const k = b.kayitlar.find(x => x.anahtar === f.anahtar);
+        if (k) { k.fotolar = k.fotolar || []; fotoEkle(k.fotolar, { id: f.id, url: f.url, anahtar: f.anahtar, asama: f.asama, tarih: f.tarih }); return; }
+      }
+      return; // bu dönemde kaydı olmayan çalışmanın fotoğrafı rapora girmez
+    }
+    const alanda = f.program === 'montessori' && f.alanId ? adaylar.filter(b => b.id === 'm_' + f.alanId) : adaylar;
+    alanda.forEach(b => fotoEkle(b.ekFotolar, { id: f.id, url: f.url, anahtar: '', asama: f.asama, tarih: f.tarih, ders: f.ders }));
+  });
+  bolumListesi.forEach(b => b.kayitlar.forEach(k => {
+    k.fotolar = fotoSirala(k.fotolar || []);
+    if (!k.fotoUrl && k.fotolar[0]) k.fotoUrl = k.fotolar[0].url;
+  }));
+  return bolumListesi;
+}
+// Seçim eski kayıtlarda yalnız çalışma anahtarı (metin), yeni kayıtlarda {anahtar, foto}.
+export function secimOku(rapor, bolumId) {
+  const v = rapor?.secimler?.[bolumId];
+  if (typeof v === 'string') return { anahtar: v, foto: '' };
+  if (v && typeof v === 'object') return { anahtar: String(v.anahtar || ''), foto: String(v.foto || '') };
+  return { anahtar: '', foto: '' };
+}
+export function secimYaz(rapor, bolumId, anahtar, foto = '') {
+  const secimler = { ...(rapor.secimler || {}) };
+  if (!anahtar) delete secimler[bolumId];
+  else secimler[bolumId] = foto ? { anahtar, foto } : anahtar;
+  return secimler;
+}
+// Kartta görünecek fotoğraf: öğretmenin seçtiği (hâlâ onaylıysa), yoksa çalışmanın en iyi fotoğrafı.
+export function kartFotosu(b, k, secim) {
+  if (!k) return '';
+  if (secim?.foto) {
+    const f = (k.fotolar || []).find(x => x.id === secim.foto || x.url === secim.foto)
+      || (b?.ekFotolar || []).find(x => x.id === secim.foto || x.url === secim.foto);
+    if (f) return f.url;
+  }
+  return k.fotoUrl || '';
 }
 // Önce çocuğun şu anki aşamasının fotoğrafı, yoksa ileriden geriye diğer aşamalar. Yalnız onaylı fotoğraf.
 export function enIyiFoto(detay, durum) {
@@ -287,18 +375,25 @@ export const RAPOR_CSS = `
 .dr-imza div{border-top:1.2px solid #9DB0A2;padding-top:5px}
 .dr-bos{border:1.5px dashed #C9D8CD;border-radius:10px;padding:14px;text-align:center;color:#5E6F63}
 .dr-ft{font-size:10.5px;color:#8A9A8E;text-align:right}
+.dr-degis{position:absolute;right:7px;bottom:7px;border:0;border-radius:999px;background:rgba(255,255,255,.94);color:#24452F;font:inherit;font-size:11.5px;font-weight:700;padding:6px 11px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.dr-degis:hover{background:#fff;color:#2D5E3E}
+.dr-ekle{display:flex;flex-wrap:wrap;gap:6px;margin-top:4mm}
+.dr-degis.dr-ekle-b{position:static;box-shadow:none;border:1.5px dashed var(--r,#9DB0A2);color:var(--r,#2D5E3E);background:#fff}
+@media print{.dr-degis{display:none!important}}
 @media (max-width:640px){.dr-cover,.dr-two,.dr-cards,.dr-card.genis{grid-template-columns:1fr}.dr-nums{grid-template-columns:repeat(2,1fr)}.dr-imza{grid-template-columns:1fr}.dr-pg{padding:16px}}
 `;
 
-export function raporSayfalariHtml({ rapor, bolumListesi, ayar, ogrenci = {}, fotoGoster = true }) {
+export function raporSayfalariHtml({ rapor, bolumListesi, ayar, ogrenci = {}, fotoGoster = true, duzenle = false }) {
   const ad = String(ogrenci.ad || rapor.ogrenciAd || '').split(' ')[0] || 'Çocuğumuz';
   const tamAd = ogrenci.ad || rapor.ogrenciAd || '';
   const donemAd = `${rapor.donem} · ${rapor.yariyil}. Dönem`;
   const tum = bolumListesi.map(b => ({ b, s: sayac(b.kayitlar) }));
   const top = tum.reduce((a, x) => ({ S: a.S + x.s.S, T: a.T + x.s.T, U: a.U + x.s.U, n: a.n + x.s.n }), { S: 0, T: 0, U: 0, n: 0 });
   const fotoSay = bolumListesi.reduce((t, b) => t + b.kayitlar.filter(k => k.fotoUrl).length, 0);
-  const secili = b => b.kayitlar.find(k => k.anahtar === rapor.secimler?.[b.id]);
-  const resim = (k, b) => fotoGoster && k?.fotoUrl ? `<img src="${esc(k.fotoUrl)}" alt="${esc(k.ders)}" loading="eager">` : `<span>${esc(b.ad)}</span>`;
+  const secili = b => { const a = secimOku(rapor, b.id).anahtar; return a ? b.kayitlar.find(k => k.anahtar === a) : undefined; };
+  const fotoAdr = (b, k) => kartFotosu(b, k, secimOku(rapor, b.id));
+  const degis = b => duzenle ? `<button type="button" class="dr-degis" data-degis="${esc(b.id)}">Resmi / çalışmayı değiştir</button>` : '';
+  const resim = (k, b) => { const u = fotoGoster ? fotoAdr(b, k) : ''; return (u ? `<img src="${esc(u)}" alt="${esc(k.ders)}" loading="eager">` : `<span>${esc(b.ad)}</span>`) + degis(b); };
   const hd = n => `<div class="dr-hd"><b>${esc(ayar.okulAd || 'Bir Çiçek Koleji Anaokulu')}</b><span>${esc(tamAd)} · ${esc(donemAd)} · ${n}/4</span></div>`;
   const kart = (b, genis, ust = '') => {
     const k = secili(b); if (!k) return '';
@@ -307,8 +402,10 @@ export function raporSayfalariHtml({ rapor, bolumListesi, ayar, ogrenci = {}, fo
       + `<div class="dr-tx">${ust}<b>${esc(basHarfler(k.ders))}</b>${k.aciklama ? `<p class="dr-kz"><b style="font-size:11.5px">Kazanım:</b> ${esc(k.aciklama)}</p>` : ''}<p>${esc(cumle(rapor, b.id, ad, k))}</p><small>${esc([k.tarih ? 'Gözlem: ' + k.tarih.split('-').reverse().join('.') : '', k.grup].filter(Boolean).join(' · '))}</small></div></article>`;
   };
   const mont = bolumListesi.filter(b => b.program === 'montessori' && secili(b));
+  const montBos = duzenle ? bolumListesi.filter(b => b.program === 'montessori' && !secili(b) && b.kayitlar.length) : [];
   const diger = bolumListesi.filter(b => b.program !== 'montessori');
-  const kapak = mont.map(secili).find(k => k?.fotoUrl);
+  const kapakB = mont.find(b => fotoAdr(b, secili(b)));
+  const kapakUrl = kapakB ? fotoAdr(kapakB, secili(kapakB)) : '';
   const ilgiSira = [...bolumListesi].sort((a, b) => (rapor.ilgi?.[b.id] || 0) - (rapor.ilgi?.[a.id] || 0));
   const ilgiAd = ['—', 'Az', 'Orta', 'Yüksek', 'Çok yüksek'];
   const duz = ayar.duzeyler;
@@ -316,7 +413,7 @@ export function raporSayfalariHtml({ rapor, bolumListesi, ayar, ogrenci = {}, fo
   const p1 = `<section class="dr-pg">
     <div class="dr-cover"><div><h2>${esc(iyelik(ad))} gelişim yolculuğu</h2><div class="k">Dönem sonu gelişim raporu · ${esc(donemAd)}</div>
     <div class="dr-meta"><span>Sınıf</span>${esc(rapor.sinif || ogrenci.sinif || '')}${ogrenci.yas ? `<span>Yaş</span>${esc(ogrenci.yas)}` : ''}<span>Öğretmenler</span>${esc(rapor.ogretmenler || '')}</div></div>
-    <div class="dr-fo">${kapak && fotoGoster ? `<img src="${esc(kapak.fotoUrl)}" alt="">` : ''}</div></div>
+    <div class="dr-fo">${kapakUrl && fotoGoster ? `<img src="${esc(kapakUrl)}" alt="">` : ''}</div></div>
     <div class="dr-nums"><div><b>${top.n}</b><span>çalışmayla deneyim</span></div><div><b>${top.T}</b><span>pekiştirdiği çalışma</span></div><div><b>${top.U}</b><span>bağımsız yaptığı çalışma</span></div><div><b>${fotoSay}</b><span>fotoğraflı gözlem</span></div></div>
     <p class="dr-ozet">${esc(otomatikOzet(ad, bolumListesi))}</p>
     <div class="dr-two"><div class="dr-rad"><h3>Bu dönem en çok nerede çalıştı?</h3><p class="dr-s">Her eksen, ${esc(iyelik(ad))} o alanda çalıştığı kazanım sayısını kendi en yoğun alanına göre gösterir; başka çocuklarla karşılaştırma değildir.</p>${radarSvg(bolumListesi)}</div>
@@ -324,9 +421,10 @@ export function raporSayfalariHtml({ rapor, bolumListesi, ayar, ogrenci = {}, fo
     <div class="dr-lg">${['S', 'T', 'U'].map(t => `<span><i style="background:${ASAMA[t].renk}"></i>${ASAMA[t].ad}</span>`).join('')}</div></div></div>
     <div class="dr-ft">Çalışma sayıları portal ve ZEKY gözlem kayıtlarından otomatik gelir.</div></section>`;
   const p2 = `<section class="dr-pg">${hd(2)}<h2>Montessori sınıfında neler yaptı?</h2><p style="color:#4F6255">Her alandan öğretmenlerinin seçtiği, ${esc(iyelik(ad))} bu dönemki yolculuğunu en iyi anlatan çalışma.</p>
-    ${mont.length ? `<div class="dr-cards">${mont.map((b, i) => kart(b, mont.length % 2 === 1 && i === mont.length - 1)).join('')}</div>` : '<div class="dr-bos">Henüz çalışma seçilmedi.</div>'}</section>`;
+    ${mont.length ? `<div class="dr-cards">${mont.map((b, i) => kart(b, mont.length % 2 === 1 && i === mont.length - 1)).join('')}</div>` : '<div class="dr-bos">Henüz çalışma seçilmedi.</div>'}
+    ${montBos.length ? `<div class="dr-ekle">${montBos.map(b => `<button type="button" class="dr-degis dr-ekle-b" data-degis="${esc(b.id)}" style="--r:${esc(b.renk)}">+ ${esc(b.ad)} alanından çalışma ekle</button>`).join('')}</div>` : ''}</section>`;
   const p3 = `<section class="dr-pg">${hd(3)}<h2>Doğada, değerlerde ve yeni bir dilde</h2><p style="color:#4F6255">Orman Okulu, Değerler ve İngilizce programlarından öne çıkanlar.</p>
-    <div class="dr-cards">${diger.map(b => secili(b) ? kart(b, true, `<span style="font-size:11px;font-weight:700;color:${esc(b.renk)}">${esc(b.ad)} · ${sayac(b.kayitlar).n} kazanım, ${sayac(b.kayitlar).U} bağımsız</span>`) : `<div class="dr-bos" style="grid-column:1/-1">${esc(b.ad)}: bu dönem seçilmiş çalışma yok.</div>`).join('')}</div>
+    <div class="dr-cards">${diger.map(b => secili(b) ? kart(b, true, `<span style="font-size:11px;font-weight:700;color:${esc(b.renk)}">${esc(b.ad)} · ${sayac(b.kayitlar).n} kazanım, ${sayac(b.kayitlar).U} bağımsız</span>`) : `<div class="dr-bos" style="grid-column:1/-1">${esc(b.ad)}: bu dönem seçilmiş çalışma yok.${duzenle && b.kayitlar.length ? ` <button type="button" class="dr-degis dr-ekle-b" data-degis="${esc(b.id)}" style="--r:${esc(b.renk)}">+ Çalışma seç</button>` : ''}</div>`).join('')}</div>
     <div class="dr-two"><div><h3>Nasıl öğreniyor?</h3><p class="dr-s">Öğretmen gözlemlerine göre; bir sınav ya da sıralama değildir.</p><div class="dr-pf">${ayar.profil.map(([k, t]) => { const v = Number(rapor.profil?.[k] || 0); return `<div class="r"><span>${esc(t)}</span><span class="dr-dots">${[1, 2, 3, 4].map(i => `<i class="${i <= v ? 'on' : ''}"></i>`).join('')}<em>${v ? esc(duz[v - 1] || '') : '—'}</em></span></div>`; }).join('')}</div></div>
     <div class="dr-cic"><h3>İlgi çiçeği</h3><p class="dr-s">Yaprak ne kadar uzunsa, ${esc(ad)} o alana kendiliğinden o kadar çok yöneliyor.</p>${cicekSvg(bolumListesi, rapor.ilgi)}<div class="dr-il">${ilgiSira.slice(0, 4).map(b => `<div><span><i style="background:${esc(b.renk)}"></i>${esc(b.ad)}</span><span>${ilgiAd[rapor.ilgi?.[b.id] || 0]}</span></div>`).join('')}${rapor.ozelIlgi ? `<div><span>Özel ilgileri</span><span style="text-align:right">${esc(rapor.ozelIlgi)}</span></div>` : ''}</div></div></div></section>`;
   const p4 = `<section class="dr-pg">${hd(4)}<h2>Öğretmenlerinden</h2><div class="dr-mek">${esc(rapor.mektup || '')}${rapor.ogretmenler ? '\n\n' + esc(rapor.ogretmenler) : ''}</div>

@@ -16,8 +16,9 @@
 import {
   RAPOR_ROLLERI, ONAY_ROLLERI, OGRETMEN_ROLLERI, DURUMLAR, ASAMA, DIGER_PROGRAMLAR, RAPOR_CSS,
   esc, iyelik, basHarfler, ayarBirlestir, yariyilSiniri, programKayitlari, bolumler, varsayilanRapor,
-  tekTiklaDoldur, raporId, hazirCumle, cumle, sayac, raporSayfalariHtml, raporBelgesiHtml
-} from '../js/donem-raporu.mjs?v=1';
+  tekTiklaDoldur, raporId, hazirCumle, cumle, sayac, raporSayfalariHtml, raporBelgesiHtml,
+  galeriFotolari, fotolariBagla, secimOku, secimYaz, kartFotosu
+} from '../js/donem-raporu.mjs?v=2';
 import { htmlYazdir } from '../js/cikti/sozlesme-yazdir.js';
 
 const P = () => window.PortalAPI;
@@ -72,6 +73,17 @@ export function varsayilanKaynak(api = P()) {
       return { alanlar: Array.isArray(v.alanlar) ? v.alanlar : [], aciklamalar: { alan: v.alanAciklamalari || {}, kazanim: v.kazanimAciklamalari || {} } };
     },
     gelisim: id => oku('ogrenciGelisim', id).then(v => v || {}),
+    // Çocuğa özel onaylı galeri kayıtları. İki alan adı da kullanılıyor; iki eşitlik süzgeci birleşik indeks istemez.
+    async galeri(id) {
+      const al = async alan => {
+        try {
+          const q = fb.query(fb.collection(db, 'galeri'), fb.where(alan, '==', id), fb.where('durum', '==', 'onaylandi'));
+          const snap = await fb.getDocs(q); const l = []; snap.forEach(d => l.push({ id: d.id, ...d.data() })); return l;
+        } catch (e) { console.warn('dönem raporu galeri', alan, e?.code || e); return []; }
+      };
+      const [a, b] = await Promise.all([al('ogrenciId'), al('hedefOgrenciId')]);
+      const gor = new Set(); return [...a, ...b].filter(x => !gor.has(x.id) && gor.add(x.id));
+    },
     async fotoIzniKapali(id) { try { const v = await oku('fotoIzinleri', String(id)); return !!v && v.izin === false; } catch { return false; } },
     ayar: () => oku('ayarlar', 'donemRaporu').catch(() => null),
     rapor: id => oku('donemRaporlari', id),
@@ -142,6 +154,32 @@ const STIL = `
 .dr-foto button[aria-pressed=true]{border-color:var(--green-primary);box-shadow:0 0 0 2px var(--green-primary)}
 .dr-foto img{width:100%;height:58px;object-fit:cover;display:block;background:#F2F5F3}
 .dr-foto em{display:block;font-style:normal;font-size:10.5px;line-height:1.25;padding:3px 5px 5px;color:var(--ink-soft)}
+.dr-secili{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center}
+.dr-th{width:96px;height:68px;border-radius:9px;overflow:hidden;background:#F2F5F3;display:grid;place-items:center}
+.dr-th img{width:100%;height:100%;object-fit:cover;display:block}
+.dr-th i{font-style:normal;font-size:11px;color:var(--gray-500)}
+.dr-sb{display:grid;gap:3px;justify-items:start}
+.dr-sb b{font-size:13.5px}.dr-sb small{font-size:12px;color:var(--gray-500)}
+.dr-btn.dr-kucuk{min-height:32px;padding:6px 10px;font-size:12.5px}
+.dr-dlg{border:0;border-radius:18px;padding:0;width:min(760px,96vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.dr-dlg::backdrop{background:rgba(20,35,25,.45)}
+.dr-dlg-ic{display:grid;grid-template-rows:auto 1fr auto;max-height:90vh;margin:0}
+.dr-dlg header,.dr-dlg footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #EDEEF3}
+.dr-dlg footer{border-bottom:0;border-top:1px solid #EDEEF3}
+.dr-dlg h3{margin:2px 0 0;font-family:var(--font-display);font-size:18px}
+.dr-dlg header small{font-weight:700;font-size:12px}
+.dr-x{border:0;background:#F2F5F3;border-radius:50%;width:36px;height:36px;font-size:15px;cursor:pointer}
+.dr-dlg-govde{overflow:auto;padding:6px 18px 16px}
+.dr-dlg h4{margin:14px 0 2px;font-size:14px}
+.dr-calisma{border-top:1px solid #F0F2F6;padding:8px 0;display:grid;gap:6px}
+.dr-cb small{display:block;color:var(--gray-500);font-size:12px}
+.dr-fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.dr-fb{border:2px solid #E3E7EF;border-radius:11px;background:#fff;padding:0;overflow:hidden;cursor:pointer;text-align:left;font:inherit;display:grid}
+.dr-fb img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#F2F5F3}
+.dr-fb span{padding:5px 7px 7px;display:grid;gap:1px}.dr-fb b{font-size:12px;line-height:1.25}.dr-fb small{font-size:11px;color:var(--gray-500)}
+.dr-fb[aria-pressed=true]{border-color:var(--green-primary);box-shadow:0 0 0 2px var(--green-primary)}
+.dr-uyari{background:#FFF6E0;border-radius:8px;padding:7px 9px;margin-top:10px}
+.dr-yeni{margin-top:14px;background:#F2F7F3;border-radius:11px;padding:10px 12px;display:grid;gap:5px;justify-items:start;font-size:13px}
 .dr-kzb{font-size:12px;background:#F2F7F3;border-radius:8px;padding:6px 8px;line-height:1.45}
 .dr-seg{display:flex;gap:4px;flex-wrap:wrap}
 .dr-seg button{border:1px solid #DDE1EC;background:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer;min-height:32px}
@@ -226,6 +264,20 @@ function listeCiz() {
   $('drYenile').onclick = () => listeYukle(true);
 }
 
+// Gelişim kayıtları + galerideki onaylı eğitim fotoğrafları → bölümler. Fotoğraf izni kapalıysa hiç fotoğraf yok.
+async function veriYukle(ogrenciId) {
+  const donem = P().state.aktifDonem || '';
+  const [gelisim, fotoKapali, galeri] = await Promise.all([D.kaynak.gelisim(ogrenciId), D.kaynak.fotoIzniKapali(ogrenciId),
+    D.kaynak.galeri ? D.kaynak.galeri(ogrenciId).catch(() => []) : Promise.resolve([])]);
+  const sinir = yariyilSiniri(donem, D.yariyil);
+  const veri = {};
+  PROGRAMLAR.forEach(p => { veri[p] = programKayitlari(gelisim[p], D.mufredat[p].alanlar, D.mufredat[p].aciklamalar, { sinir }); });
+  const b = bolumler(veri);
+  fotolariBagla(b, fotoKapali ? [] : galeriFotolari(galeri, { ogrenciId, sinir }));
+  if (fotoKapali) b.forEach(x => { x.ekFotolar = []; x.kayitlar.forEach(k => { k.fotoUrl = ''; k.fotolar = []; }); });
+  D.bolumler = b;
+  return fotoKapali;
+}
 // ── Rapor aç
 async function raporAc(ogrenciId) {
   const o = D.ogrenciler.find(x => x.id === ogrenciId); if (!o) return;
@@ -233,12 +285,7 @@ async function raporAc(ogrenciId) {
   KOK.innerHTML = '<div class="dr-bos2">Eğitim kayıtları okunuyor…</div>';
   try {
     for (const p of PROGRAMLAR) if (!D.mufredat[p]) D.mufredat[p] = await D.kaynak.mufredat(p);
-    const [gelisim, fotoKapali] = await Promise.all([D.kaynak.gelisim(ogrenciId), D.kaynak.fotoIzniKapali(ogrenciId)]);
-    const sinir = yariyilSiniri(donem, D.yariyil);
-    const veri = {};
-    PROGRAMLAR.forEach(p => { veri[p] = programKayitlari(gelisim[p], D.mufredat[p].alanlar, D.mufredat[p].aciklamalar, { sinir }); });
-    if (fotoKapali) Object.values(veri).forEach(l => l.forEach(x => x.kayitlar.forEach(k => { k.fotoUrl = ''; })));
-    D.bolumler = bolumler(veri);
+    const fotoKapali = await veriYukle(ogrenciId);
     const id = raporId(ogrenciId, donem, D.yariyil);
     const mevcut = await D.kaynak.rapor(id);
     D.raporlar[id] = mevcut;
@@ -273,12 +320,16 @@ function _duzenCiz() {
   const duz = duzenleyebilirMi(st, R.durum);
   const dis = duz ? '' : ' disabled';
   const bolHtml = b => {
-    const fotolu = b.kayitlar.filter(k => k.fotoUrl), fotosuz = b.kayitlar.filter(k => !k.fotoUrl);
-    const k = b.kayitlar.find(x => x.anahtar === R.secimler[b.id]);
-    return `<div class="dr-bol"><div class="bas"><i style="background:${esc(b.renk)}"></i>${esc(b.ad)}<small>${b.kayitlar.length} kayıt · ${fotolu.length} fotoğraflı</small></div>
-      ${fotolu.length ? `<div class="dr-foto">${fotolu.map(x => `<button type="button" data-sec="${esc(b.id)}" data-an="${esc(x.anahtar)}" aria-pressed="${x.anahtar === R.secimler[b.id]}"${dis}><img src="${esc(x.fotoUrl)}" alt="" loading="lazy"><em>${esc(x.ders)}<br>${ASAMA[x.durum].ad}</em></button>`).join('')}</div>` : ''}
-      ${fotosuz.length ? `<select data-secf="${esc(b.id)}" aria-label="${esc(b.ad)} fotoğrafsız çalışma"${dis}><option value="">${fotolu.length ? 'ya da fotoğrafsız bir çalışma seçin…' : 'Fotoğrafsız bir çalışma seçin…'}</option>${fotosuz.map(x => `<option value="${esc(x.anahtar)}"${x.anahtar === R.secimler[b.id] ? ' selected' : ''}>${esc(x.ders)} · ${ASAMA[x.durum].ad}</option>`).join('')}</select>` : ''}
-      ${!b.kayitlar.length ? '<div class="dr-ip" style="margin:0">Bu alanda bu dönem gözlem kaydı yok.</div>' : ''}
+    const fotoSay = b.kayitlar.reduce((t, x) => t + (x.fotolar || []).length, 0) + (b.ekFotolar || []).length;
+    const sec = secimOku(R, b.id);
+    const k = sec.anahtar ? b.kayitlar.find(x => x.anahtar === sec.anahtar) : null;
+    const url = k ? kartFotosu(b, k, sec) : '';
+    return `<div class="dr-bol"><div class="bas"><i style="background:${esc(b.renk)}"></i>${esc(b.ad)}<small>${b.kayitlar.length} çalışma · ${fotoSay} fotoğraf</small></div>
+      ${k ? `<div class="dr-secili"><span class="dr-th">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : '<i>Fotoğraf yok</i>'}</span>
+        <span class="dr-sb"><b>${esc(k.ders)}</b><small>${ASAMA[k.durum].ad}${k.tarih ? ' · ' + esc(k.tarih.split('-').reverse().join('.')) : ''}</small>
+        ${duz ? `<button type="button" class="dr-btn ikincil dr-kucuk" data-degis="${esc(b.id)}">Resmi / çalışmayı değiştir</button>` : ''}</span></div>`
+        : b.kayitlar.length ? (duz ? `<button type="button" class="dr-btn ikincil tam" data-degis="${esc(b.id)}">+ Bu alandan çalışma seç</button>` : '<div class="dr-ip" style="margin:0">Seçilmedi.</div>')
+        : '<div class="dr-ip" style="margin:0">Bu alanda bu dönem gözlem kaydı yok.</div>'}
       ${k ? `<div class="dr-kzb"><b>Kazanım</b> ${esc(k.grup)}${k.aciklama ? ': ' + esc(k.aciklama) : ''}</div>
         <textarea data-cum="${esc(b.id)}" aria-label="${esc(b.ad)} cümlesi"${dis}>${esc(cumle(R, b.id, ad, k))}</textarea>
         ${duz ? `<div class="dr-ciplr"><button type="button" class="dr-mini" data-notdon="${esc(b.id)}">Gözlem notuna dön</button><button type="button" class="dr-mini" data-hazir="${esc(b.id)}">Hazır cümle</button><button type="button" class="dr-mini" data-kaldir="${esc(b.id)}">Bu alanı koyma</button></div>` : ''}` : ''}
@@ -312,7 +363,7 @@ function _duzenCiz() {
       <p class="dr-ip">Her alandan bir çalışma seçin. Tek tıkla doldurmada en ileri aşamadaki en yeni onaylı fotoğraflı kayıt, kazanımı ve gözlem notuyla gelir.</p>
       ${duz ? '<button class="dr-btn tam" id="drDoldur" style="margin-bottom:6px">Eğitim kayıtlarından tek tıkla doldur</button>' : ''}
       ${D.bolumler.map(bolHtml).join('')}
-      <p class="dr-ip" style="margin:6px 0 0">Yalnızca galeride onaylanmış fotoğraflar listelenir. Yeni fotoğraf, gözlem kaydı girilerek eklenir ve önce onaydan geçer.</p></div>
+      <p class="dr-ip" style="margin:6px 0 0">Yalnızca galeride onaylanmış eğitim fotoğrafları listelenir. Yeni çalışma ya da fotoğraf eklemek için soldaki menüden <b>Eğitim</b> ekranında çocuğa fotoğraflı gözlem girin; fotoğraf onaylanınca "Değiştir" penceresinde çıkar.</p></div>
     <div class="dr-kutu"><h4><i class="no">3</i>Nasıl öğreniyor?</h4><p class="dr-ip">Gözlemlerinize göre her başlık için bir düzey seçin.</p>
       ${A.profil.map(([k, t]) => `<div class="dr-sat"><span>${esc(t)}</span><div class="dr-seg">${A.duzeyler.map((dz, i) => `<button type="button" data-pf="${esc(k)}" data-v="${i + 1}" aria-pressed="${Number(R.profil[k]) === i + 1}"${dis}>${esc(dz)}</button>`).join('')}</div></div>`).join('')}</div>
     <div class="dr-kutu"><h4><i class="no">4</i>İlgi alanları</h4><p class="dr-ip">Çocuğun kendiliğinden en çok yöneldiği alanlar.</p>
@@ -343,7 +394,8 @@ function kayitMetni() {
 function ogrenciBilgi() { return { ad: D.secili.ad, sinif: D.secili.sinif, yas: yasMetni(D.secili.dogumTarihi) }; }
 function onizleCiz() {
   const el = $('drOnizle'); if (!el) return;
-  el.innerHTML = raporSayfalariHtml({ rapor: D.rapor, bolumListesi: D.bolumler, ayar: D.ayar, ogrenci: ogrenciBilgi() });
+  const duz = duzenleyebilirMi(P().state, D.rapor.durum);
+  el.innerHTML = raporSayfalariHtml({ rapor: D.rapor, bolumListesi: D.bolumler, ayar: D.ayar, ogrenci: ogrenciBilgi(), duzenle: duz });
   const k = $('drKayitDurum'); if (k) { k.innerHTML = kayitMetni(); k.classList.toggle('hata', !!D.kayitHata); }
 }
 function degisti(yeniden = false) {
@@ -391,13 +443,14 @@ function baglaDuzen() {
   if (mk) mk.onclick = async () => { const v = $('drMudurAd').value.trim().slice(0, 80); try { await D.kaynak.ayarYaz({ kurucuMudurAd: v }); D.ayar.kurucuMudurAd = v; onizleCiz(); P()?.toast?.('Kurucu müdür adı kaydedildi.', 'success'); } catch (e) { P()?.toast?.('Kaydedilemedi: ' + (e?.code || e?.message), 'error'); } };
   const doldur = $('drDoldur');
   if (doldur) doldur.onclick = () => { const s = tekTiklaDoldur(R, D.bolumler); D.rapor = s.rapor; P()?.toast?.(`${s.dolanAlan} alan eğitim kayıtlarından dolduruldu.`, 'success'); degisti(true); };
+  $('drOnizle').addEventListener('click', e => { const b = e.target.closest('[data-degis]'); if (b) secimPenceresi(b.dataset.degis); });
   const panel = $('drPanel');
   panel.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
     const tog = (arr, v) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
-    if (d.sec) { R.secimler[d.sec] = d.an; delete R.cumleler[d.sec]; }
+    if (d.degis) { secimPenceresi(d.degis); return; }
     else if (d.notdon) { delete R.cumleler[d.notdon]; }
-    else if (d.hazir) { const b2 = D.bolumler.find(x => x.id === d.hazir); R.cumleler[d.hazir] = hazirCumle(ad, b2?.kayitlar.find(k => k.anahtar === R.secimler[d.hazir])); }
+    else if (d.hazir) { const b2 = D.bolumler.find(x => x.id === d.hazir); R.cumleler[d.hazir] = hazirCumle(ad, b2?.kayitlar.find(k => k.anahtar === secimOku(R, d.hazir).anahtar)); }
     else if (d.kaldir) { delete R.secimler[d.kaldir]; delete R.cumleler[d.kaldir]; }
     else if (d.pf) { R.profil[d.pf] = Number(R.profil[d.pf]) === +d.v ? 0 : +d.v; }
     else if (d.il) { R.ilgi[d.il] = Number(R.ilgi[d.il]) === +d.v ? 0 : +d.v; }
@@ -408,7 +461,7 @@ function baglaDuzen() {
   });
   panel.addEventListener('change', e => {
     const t = e.target;
-    if (t.dataset.secf) { if (t.value) { R.secimler[t.dataset.secf] = t.value; delete R.cumleler[t.dataset.secf]; } degisti(true); }
+    void t;
   });
   panel.addEventListener('input', e => {
     const t = e.target;
@@ -419,6 +472,62 @@ function baglaDuzen() {
     else return;
     degisti(false);
   });
+}
+
+// ── Resim / çalışma seçme penceresi
+// Fotoğraflı çalışmalar (her fotoğraf ayrı), kazanımsız eğitim fotoğrafları (yalnız resmi değiştirir),
+// fotoğrafsız çalışmalar. Seçim: secimler[bolumId] = {anahtar, foto}.
+function secimPenceresi(bolumId) {
+  const b = D.bolumler.find(x => x.id === bolumId); if (!b) return;
+  const R = D.rapor; if (!duzenleyebilirMi(P().state, R.durum)) return;
+  $('drSecim')?.remove();
+  const dlg = document.createElement('dialog'); dlg.id = 'drSecim'; dlg.className = 'dr-dlg';
+  const ciz = () => {
+    const sec = secimOku(R, b.id);
+    const seciliUrl = sec.anahtar ? kartFotosu(b, b.kayitlar.find(k => k.anahtar === sec.anahtar), sec) : '';
+    const fotolu = b.kayitlar.filter(k => (k.fotolar || []).length);
+    const fotosuz = b.kayitlar.filter(k => !(k.fotolar || []).length);
+    const tarih = t => t ? t.split('-').reverse().join('.') : '';
+    const fotoBtn = (k, f) => `<button type="button" class="dr-fb" data-an="${esc(k ? k.anahtar : '')}" data-foto="${esc(f.id)}" aria-pressed="${sec.anahtar === (k ? k.anahtar : sec.anahtar) && f.url === seciliUrl}">
+      <img src="${esc(f.url)}" alt="" loading="lazy"><span><b>${esc(k ? k.ders : (f.ders || 'Eğitim fotoğrafı'))}</b><small>${[f.asama && ASAMA[f.asama] ? ASAMA[f.asama].ad : '', tarih(f.tarih)].filter(Boolean).join(' · ')}</small></span></button>`;
+    dlg.innerHTML = `<form method="dialog" class="dr-dlg-ic">
+      <header><div><small style="color:${esc(b.renk)}">${esc(b.ad)}</small><h3>Resim ve çalışma seç</h3></div><button value="kapat" class="dr-x" aria-label="Kapat">✕</button></header>
+      <div class="dr-dlg-govde">
+        ${fotolu.length ? `<h4>Fotoğraflı çalışmalar</h4><p class="dr-ip">Bir fotoğrafa dokunun: hem çalışma hem resim değişir.</p>
+          ${fotolu.map(k => `<div class="dr-calisma"><div class="dr-cb"><b>${esc(k.ders)}</b><small>${ASAMA[k.durum].ad} · ${k.fotolar.length} fotoğraf</small></div><div class="dr-fg">${k.fotolar.map(f => fotoBtn(k, f)).join('')}</div></div>`).join('')}` : ''}
+        ${(b.ekFotolar || []).length ? `<h4>Diğer eğitim fotoğrafları</h4><p class="dr-ip">Belirli bir çalışmaya bağlı değil; seçerseniz çalışma aynı kalır, yalnız resim değişir.</p>
+          <div class="dr-fg">${b.ekFotolar.map(f => fotoBtn(null, f)).join('')}</div>` : ''}
+        ${fotosuz.length ? `<h4>Fotoğrafsız çalışmalar</h4><div class="dr-ciplr">${fotosuz.map(k => `<button type="button" data-an="${esc(k.anahtar)}" data-foto="" aria-pressed="${sec.anahtar === k.anahtar}">${esc(k.ders)} · ${ASAMA[k.durum].ad}</button>`).join('')}</div>` : ''}
+        ${b.bekleyenFoto ? `<p class="dr-ip dr-uyari">${b.bekleyenFoto} fotoğraf galeri onayı bekliyor; onaylanınca burada görünür.</p>` : ''}
+        ${!b.kayitlar.length ? '<p class="dr-ip">Bu alanda bu dönem gözlem kaydı yok.</p>' : ''}
+        <div class="dr-yeni"><b>Yeni çalışma ya da fotoğraf mı eklemek istiyorsunuz?</b>
+          <span>Soldaki menüden <b>Eğitim</b> ekranını açın, ${esc(D.secili.ad.split(' ')[0])} için bu alanda fotoğraflı gözlem girin. Fotoğraf onaylandıktan sonra "Listeyi yenile"ye basın.</span>
+          <button type="button" class="dr-btn ikincil dr-kucuk" data-yenile="1">Listeyi yenile</button></div>
+      </div>
+      <footer>${sec.anahtar ? '<button type="button" class="dr-btn ikincil" data-koyma="1">Bu alanı rapora koyma</button>' : '<span></span>'}<button value="kapat" class="dr-btn">Tamam</button></footer></form>`;
+  };
+  ciz();
+  dlg.addEventListener('click', async e => {
+    if (e.target === dlg) { dlg.close(); return; }
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.yenile) {
+      t.disabled = true; t.textContent = 'Yenileniyor…';
+      try { await veriYukle(D.rapor.ogrenciId); const yeni = D.bolumler.find(x => x.id === bolumId); if (yeni) Object.assign(b, yeni); ciz(); onizleCiz(); duzenCiz(); }
+      catch (er) { P()?.toast?.('Yenilenemedi: ' + (er?.code || er?.message), 'error'); t.disabled = false; t.textContent = 'Listeyi yenile'; }
+      return;
+    }
+    if (t.dataset.koyma) { R.secimler = secimYaz(R, b.id, ''); delete R.cumleler[b.id]; dlg.close(); degisti(true); return; }
+    if (!('an' in t.dataset)) return;
+    const oncekiAnahtar = secimOku(R, b.id).anahtar;
+    const anahtar = t.dataset.an || oncekiAnahtar;
+    if (!anahtar) { P()?.toast?.('Önce bu alandan bir çalışma seçin; sonra resmi değiştirebilirsiniz.', 'warning'); return; }
+    R.secimler = secimYaz(R, b.id, anahtar, t.dataset.foto || '');
+    if (anahtar !== oncekiAnahtar) delete R.cumleler[b.id];
+    ciz(); degisti(true);
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
 }
 
 export function panelKur(kokId = 'donemRaporuKok', secenek = {}) {
