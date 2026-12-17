@@ -9914,6 +9914,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
       <button class="tab" data-tab="faturalar" id="tab-faturalar-btn" style="display:none;"><i data-lucide="receipt"></i> Faturalar</button>
       <button class="tab" data-tab="egitim"><i data-lucide="book-open"></i> Eğitim</button>
       <button class="tab" data-tab="eksikDers" id="tab-eksikDers-btn" style="display:none;"><i data-lucide="list-x"></i> Eksik Ders Görünümü</button>
+      <button class="tab" data-tab="donemRaporu" id="tab-donemRaporu-btn" style="display:none;"><i data-lucide="file-heart"></i> Dönem Sonu Raporları</button>
       <button class="tab" data-tab="personel" id="tab-personel-btn" style="display:none;"><i data-lucide="briefcase"></i> Personel Yönetimi</button>
       <button class="tab" data-tab="gelisim" id="tab-gelisim-btn" style="display:none;"><i data-lucide="sparkles"></i> Gelişim &amp; Kalite</button>
       <button class="tab" data-tab="denetim" id="tab-denetim-btn" style="display:none;"><i data-lucide="shield-check"></i> MEB Denetim</button>
@@ -11774,6 +11775,11 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
     <div class="tab-panel" id="tab-eksikDers">
       <!-- moduller/eksik-dersler.js çizer; hesap js/eksik-dersler.mjs (ZEKY ile ortak) -->
       <div id="eksikDersKok"></div>
+    </div>
+
+    <!-- ============ DÖNEM SONU RAPORLARI (Eğitim modülü; moduller/donem-raporu.js, çekirdek js/donem-raporu.mjs) ============ -->
+    <div class="tab-panel" id="tab-donemRaporu">
+      <div id="donemRaporuKok"></div>
     </div>
 
     <!-- ============ MEB DENETİM HAZIRLIĞI MODÜLÜ ============ -->
@@ -15256,6 +15262,9 @@ const SEKME_YETKILERI = {
   denetim:     ["kurucu_mudur", "mudur"],
   // Eksik ders görünümü: yalnız yönetim + eğitim koordinatörü; veli ve öğretmene kapalı (4 Ara 2026)
   eksikDers:   ["kurucu_mudur", "mudur", "mudur_yardimcisi", "egitim_koordinator", "egitim_koordinatoru"],
+  // Dönem sonu raporları: sınıf öğretmeni kendi sınıfını hazırlar; koordinatör/yönetim onaylar; müdür yrd. okur (18 Ara 2026)
+  // Bayrak kapalıyken yalnız kurucu müdür ve admin görür (sekmeyeErisim). Rules: donemRaporlari bloğu ile birebir.
+  donemRaporu: ["kurucu_mudur", "mudur", "mudur_yardimcisi", "egitim_koordinator", "egitim_koordinatoru", "ogretmen", "yardimci_ogretmen"],
   danismaRandevu: ["kurucu_mudur", "mudur", "egitim_koordinator", "danisma"],
   // PDR: KVKK md.6 — yalnızca PDR uzmanı ve yönetim (Rules ile birebir)
   pdr:         ["kurucu_mudur", "mudur", "pdr"],
@@ -15379,6 +15388,8 @@ window.solMenuyuRoleGoreAyarla = solMenuyuRoleGoreAyarla;
 function sekmeyeErisim(tabAdi) {
   if (tabAdi === "webSitesi") return webSitesiYetkili();
   if (isAdmin) return true; // Admin her şeyi görür (güvenlik ağı)
+  // Dönem sonu raporları denemede: bayrak açılana kadar yalnız kurucu müdür görür
+  if (tabAdi === "donemRaporu" && !ozellikAktif("donemRaporu") && aktifKullaniciRol !== "kurucu_mudur") return false;
   const izinliRoller = SEKME_YETKILERI[tabAdi];
   if (!izinliRoller) return true; // Tanımsız sekme → engelleme
   return izinliRoller.includes(aktifKullaniciRol);
@@ -15986,6 +15997,7 @@ const OZELLIK_VARSAYILAN = {
   yeniOgrenciKarti: true, // Öğrenci kartı: Öğrenci/Veli/Kayıt kartları, tamamlanma, alerji bandı; Sözleşme ve çıktı tek sekme
   yeniAidatEkrani: true,  // Öğrenci kartı › Aidat: Ücret ve Plan + Ödemeler (peşin barı, bölerek tahsilat)
   yeniOgrenciListesi: true, // Öğrenciler: yeni liste (yaş, anne-baba telefon, ödeme barı, sınıf sınıf Excel)
+  donemRaporu: false,       // Eğitim › Dönem Sonu Raporları: öğretmenlere aç (kapalıyken yalnız kurucu müdür görür)
   okulYolu: false           // Veli ana sayfası: okula tahmini yol süresi (ZEKY ile ortak; sunucu kurulunca açılır)
   // Gelecekte: okulZili, girisCikisOnay, anketModulu, vb.
 };
@@ -15995,6 +16007,7 @@ const OZELLIK_ETIKETLERI = {
   mesajResimEkleme: { ad: "Mesajda Resim Ekleme", aciklama: "Veli ve personel mesajlaşmada fotoğraf gönderebilir." },
   galeriVideo: { ad: "Galeride Video", aciklama: "Galeriye video yükleme (yakında)." },
   havaKiyafet: { ad: "Hava ve Kıyafet Önerisi", aciklama: "Veli ana sayfasında okulun havası ve ne giyileceği (portal ve ZEKY)." },
+  donemRaporu: { ad: "Dönem sonu raporları", aciklama: "Eğitim › Dönem Sonu Raporları sekmesini öğretmenlere, koordinatöre ve müdürlere açar. Kapalıyken yalnız kurucu müdür görür ve dener. Veliler bu aşamada raporu görmez." },
   okulYolu: { ad: "Okul Yolu", aciklama: "Velinin konumundan okula tahmini yol süresi: araba (trafikle), yürüyerek, otobüs (portal ve ZEKY)." },
   egp: { ad: "Ebeveyn Geliştirme Programı (EGP)", aciklama: "Veli ana sayfasındaki EGP kartı ve programı (portal ve ZEKY)." },
   egpKitapKulubu: { ad: "EGP · Kitap Kulübü", aciklama: "EGP içinde Kitap Kulübü bölümü." },
@@ -16058,6 +16071,11 @@ function ozellikleriArayuzeUygula() {
   document.querySelectorAll(".mesaj-atac-btn").forEach(btn => {
     btn.style.display = goster ? "" : "none";
   });
+  // Dönem sonu raporları sekmesi bayrağa bağlı: bayrak sonradan gelirse Eğitim modülündeki düğmeyi tazele
+  const drBtn = document.getElementById("tab-donemRaporu-btn");
+  try {
+    if (drBtn && aktifModul === "egitim") drBtn.style.display = sekmeyeErisim("donemRaporu") ? "" : "none";
+  } catch (e) { /* modül haritası henüz hazır değil */ }
 }
 
 // Özellik Yönetimi ekranını render et (Personel sekmesinde)
@@ -16068,7 +16086,7 @@ function ozellikYonetimRender() {
   if (!yonetimMi) { el.innerHTML = ""; return; }
 
   // Yönetilebilir özellikler (galeriVideo henüz hazır değil — şimdilik gizli)
-  const yonetilebilir = ["mesajResimEkleme", "isbasiFaturaKes"];
+  const yonetilebilir = ["mesajResimEkleme", "isbasiFaturaKes", "donemRaporu"];
 
   el.innerHTML = yonetilebilir.map(anahtar => {
     const bilgi = OZELLIK_ETIKETLERI[anahtar] || { ad: anahtar, aciklama: "" };
@@ -45199,7 +45217,7 @@ const MODUL_HARITASI = {
   basvuru:     { tablar: ["onay"],       varsayilan: "onay", ad: "Başvuru Havuzu" },
   ogrenci:     { tablar: ["ogrenciler"], varsayilan: "ogrenciler", ad: "Öğrenciler" },
   personel:    { tablar: ["personel"],   varsayilan: "personel", ad: "Personel" },
-  egitim:      { tablar: ["egitim", "eksikDers"], varsayilan: "egitim", ad: "Eğitim" },
+  egitim:      { tablar: ["egitim", "eksikDers", "donemRaporu"], varsayilan: "egitim", ad: "Eğitim" },
   muhasebe:    { tablar: ["finans"],     varsayilan: "finans", ad: "Muhasebe" },
   odemeler:    { tablar: ["odemeler"],   varsayilan: "odemeler", ad: "Ödemeler" },
   faturalar:   { tablar: ["faturalar"],  varsayilan: "faturalar", ad: "Faturalar" },
@@ -45519,6 +45537,10 @@ document.querySelectorAll(".tab").forEach(tab => {
     }
     if (tab.dataset.tab === "eksikDers") {
       setTimeout(() => { modulYukle("eksik-dersler").then(m => m && m.panelKur("eksikDersKok")); }, 50);
+    }
+    // Dönem sonu raporları (öğretmen kendi sınıfı; koordinatör/yönetim onay). Bayrak: donemRaporu
+    if (tab.dataset.tab === "donemRaporu") {
+      setTimeout(() => { modulYukle("donem-raporu").then(m => m && m.panelKur("donemRaporuKok")); }, 50);
     }
 
     // MEB Denetim sekmesi açıldı
