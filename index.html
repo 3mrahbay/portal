@@ -14621,7 +14621,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v314-acilis-uyari";
+window.PORTAL_SURUM = "v315-acilis-kurucu-muaf";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -45753,13 +45753,15 @@ try {
   if (q === "1" || q === "0") localStorage.setItem("bcka.acilisUyari", q);
   if (q === "onizle") acilisUyariOnizle = true;
 } catch {}
+// Kurucu müdür ve admin bu uyarılardan muaftır (deneme anahtarı da açmaz); müdür dahil diğer personel görür.
+function personelAcilisUyarisiMuaf() { return isAdmin || aktifKullaniciRol === "kurucu_mudur"; }
 function personelAcilisUyarilariAcik() {
+  if (personelAcilisUyarisiMuaf()) return false;
   let t = "";
   try { t = localStorage.getItem("bcka.acilisUyari") || ""; } catch {}
   if (t === "0") return false;
   if (t === "1") return true;
-  const yonetici = isAdmin || aktifKullaniciRol === "kurucu_mudur";
-  return !yonetici && (typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.personelAcilisUyarilari === true;
+  return (typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.personelAcilisUyarilari === true;
 }
 function personelAcilisUyarilariHazirla(oturum, kullanici) {
   if (!aktifPersonel || (!acilisUyariOnizle && !personelAcilisUyarilariAcik())) return;
