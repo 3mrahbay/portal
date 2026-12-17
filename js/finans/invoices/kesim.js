@@ -38,7 +38,7 @@ export function kesimEngeli(d) {
 }
 
 const ENGEL_ACIKLAMALARI = {
-  'Tekil tahsilat kimliği doğrulanmalı': "Bu ayın ödeme kaydında ayrı bir tahsilat hareketi yok (eski usulle ya da peşin ödemeden “ödendi” işaretlenmiş). Aynı para iki kez faturalanmasın diye kesim kapalı. Ödemenin faturası kesildiyse “İşbaşı'nda zaten kesildi” ya da gerekçesiyle “Fatura kesilmeyecek” seçin; kesilmediyse tahsilatı Ödemeler ekranında hareket olarak girin.",
+  'Tekil tahsilat kimliği doğrulanmalı': "Bu ayın ödeme kaydında ayrı bir tahsilat hareketi yok (eski usulle ya da peşin ödemeden “ödendi” işaretlenmiş). Aynı para iki kez faturalanmasın diye kesim kapalı. Ödemenin faturası kesildiyse “İşbaşı'nda zaten kesildi” ya da gerekçesiyle “Fatura kesilmeyecek” seçin; kesilmediyse aşağıdaki “Tahsilat kaydına çevir” ile tekil kayda çevirin.",
   'Aynı tahsilat birden fazla kez görünüyor': 'Aynı tahsilat kaydı birden fazla görünüyor; Ödemeler ekranında mükerrer hareketi düzeltin.',
   'İade / düzeltme mutabakatı gerekli': 'Bu tahsilatta iade ya da düzeltme hareketi var; önce Ödemeler ekranında netleştirin.',
   'Öğrenci hareket toplamları uyuşmuyor': 'Öğrencinin ödeme hareketlerinin toplamı plandaki tutarla uyuşmuyor; Ödemeler ekranında kontrol edin.',
@@ -185,7 +185,10 @@ export function stilEkle() {
 }
 
 // Bölümü kurar. kirli(): pencerede kaydedilmemiş değişiklik var mı.
-export async function kesimBolumu(el, ctx, d, {kirli = () => false, cagri = cagir} = {}) {
+// Eski usul (hareketsiz) "Ödendi" ay: kesim kartından tahsilat hareketine dönüştürülebilir.
+export const donusturulebilir = d => d?.source?.hareketId === 'legacy-summary' && engeller(d).includes('Tekil tahsilat kimliği doğrulanmalı') && !d?.mevcut && !d?.unavailable && d?.amountMinor > 0 && /^\d{4}-\d{2}-\d{2}$/.test(d?.date || '');
+
+export async function kesimBolumu(el, ctx, d, {kirli = () => false, cagri = cagir, yenile = null, donustur = null} = {}) {
   if (!el || !(await kesimAcikMi(ctx))) return;
   stilEkle();
   const engel = kesimEngeli(d);
@@ -198,6 +201,11 @@ export async function kesimBolumu(el, ctx, d, {kirli = () => false, cagri = cagi
    <div class="ft-yukleme" data-yukleme hidden><span></span></div>
    <p class="bilgi" data-yavas hidden>İşbaşı yanıt vermekte gecikiyor. Sayfayı kapatmayın ve yeniden basmayın; sonuç birazdan burada görünecek.</p>
    <div data-kesim-durum role="status" aria-live="polite"><p class="bilgi">Durum okunuyor…</p></div>
+   ${donusturulebilir(d) ? `<div data-blok="donustur" class="ft-donustur">
+    <p class="dikkat"><b>Eski kayıt.</b> Bu ay ${esc(para(d.amountMinor / 100))} · ${esc(trTarih(d.date))} olarak “Ödendi” işaretlenmiş ama ayrı bir tahsilat kaydı yok. Ödeme gerçekten alındıysa tahsilat kaydına çevirin; tutar ve tarih değişmez. Sonra taslağı kontrol edip faturayı kesebilirsiniz.</p>
+    <label class="ft-onay"><input type="checkbox" name="donusturOnay"><span>Bu ödemenin ${esc(para(d.amountMinor / 100))} olarak ${esc(trTarih(d.date))} tarihinde gerçekten alındığını kontrol ettim</span></label>
+    <button type="button" class="invoice-primary" data-donustur>Tahsilat kaydına çevir</button>
+   </div>` : ''}
    <div data-blok="kes" hidden>
     ${engel ? '' : `
     <h4>1 · İşbaşı'nda taslak oluştur</h4>
@@ -295,6 +303,24 @@ export async function kesimBolumu(el, ctx, d, {kirli = () => false, cagri = cagi
     if (g.length < 5) { hataEl.textContent = 'İptal gerekçesini yazın (en az 5 karakter).'; return; }
     if (!confirm(`Fatura ${son?.faturaNo || ''} iptal edilecek. Bu işlem geri alınamaz. Devam edilsin mi?`)) return;
     calis({islem: 'iptal', taslakId: d.id, gerekce: g}, dugme, 'İptal ediliyor…');
+  };
+  const donBtn = $('[data-donustur]');
+  if (donBtn) donBtn.onclick = async e => {
+    hataEl.textContent = '';
+    if (!$('[name=donusturOnay]').checked) { hataEl.textContent = 'Önce ödemenin gerçekten alındığını kontrol ettiğinizi işaretleyin.'; return; }
+    if (kirli()) { hataEl.textContent = 'Pencerede kaydedilmemiş değişiklik var. Önce “Vazgeç” ile kapatıp yeniden açın.'; return; }
+    if (busy) return;
+    busy = true;
+    const bitir = yukleniyor(e.currentTarget, 'Tahsilat kaydına çevriliyor…');
+    try {
+      const cevir = donustur || (async () => {
+        const {eskiKaydiHareketeCevir} = await import('../odemeler/tahsilat.js?v=3');
+        return eskiKaydiHareketeCevir({fb: ctx.fb, db: ctx.db, email: ctx.email || ctx.user?.email || ''}, {ogrenciId: d.source.ogrenciId, donem: d.source.donem, kalemId: d.source.kalemId, tutarKurus: d.amountMinor, tarih: d.date});
+      });
+      await cevir();
+      busy = false; bitir();
+      yenile?.('Ödeme tahsilat kaydına çevrildi. Taslağı yeniden açıp kontrol edin; “Faturayı Kes” düğmesi açılacak.');
+    } catch (err) { busy = false; bitir(); hataEl.textContent = err?.message || 'Dönüştürülemedi.'; }
   };
   const kes = $('[data-kes]');
   if (kes) kes.onclick = e => {

@@ -131,12 +131,12 @@ test('özellik anahtarı varsayılan kapalı; pencereye kesim bölümü eklenir'
   assert.match(index, /isbasiFaturaKes: false/);
   assert.match(index, /const yonetilebilir = \["mesajResimEkleme", "isbasiFaturaKes"\];/);
   assert.match(workspace, /<section class="ft-bolum ft-kesim" data-kesim hidden><\/section>/);
-  assert.match(workspace, /import\('\.\/kesim\.js\?v=6'\)\.then\(m=>m\.kesimBolumu\(dialog\.querySelector\('\[data-kesim\]'\),ctx,d,\{kirli:\(\)=>kirli\}\)\)/);
+  assert.match(workspace, /import\('\.\/kesim\.js\?v=7'\)\.then\(m=>m\.kesimBolumu\(dialog\.querySelector\('\[data-kesim\]'\),ctx,d,\{kirli:\(\)=>kirli,yenile:mesaj=>\{bekleyenMesaj=mesaj;dialog\.close\(\);\}\}\)\)/);
   // Kesim bölümündeki alanlar "kaydedilmemiş değişiklik" sayılmaz
   assert.match(workspace, /if\(!e\.target\.closest\('\[data-kesim\]'\)\)kirli=true;/);
   // Toplu fatura düğmesi gizli başlar; yalnız bayrak açıkken görünür
   assert.match(sayfa, /data-toplu hidden>🧾 Toplu fatura</);
-  assert.match(sayfa, /import\('\.\/kesim\.js\?v=6'\)\.then\(k => k\.kesimAcikMi\(ctx\)\)/);
+  assert.match(sayfa, /import\('\.\/kesim\.js\?v=7'\)\.then\(k => k\.kesimAcikMi\(ctx\)\)/);
   assert.match(toplu, /if \(!\(await kesimAcikMi\(ctx\)\)\) return;/);
 });
 

@@ -63,7 +63,10 @@ export async function draftRows(data,saved=[]){
  }));
  // Retain saved drafts whose source is no longer present; never silently lose them.
  const ids=new Set(rows.map(r=>r.id));
- for(const s of saved.filter(s=>!ids.has(s.id)))rows.push({id:s.id,key:s.sourceKey,source:s.source,name:'Kaynağı bulunamayan öğrenci',item:'Kaynak tahsilat bu dönem listesinde yok',amountMinor:0,date:'',recipient:null,blockers:['Güncel kaynak bulunamadı'],decision:s.decision,saved:s,version:s.version,stale:true,status:'source_changed',reason:'Kayıt korunuyor; öğrenci/tahsilat kaynağı tekrar doğrulanmalı',unavailable:true});
+ // Eski kayıt harekete dönüştürüldüyse, karar içermeyen eski taslak (legacy-summary) gizlenir;
+ // aynı ay için artık tekil hareketli yeni taslak vardır. İstisna/eşleştirme kararı varsa korunur.
+ const donustu=s=>s.source?.hareketId==='legacy-summary'&&['review','required'].includes(s.decision?.requirement)&&!s.decision?.reason&&rows.some(r=>r.source.ogrenciId===s.source.ogrenciId&&r.source.donem===s.source.donem&&r.source.kalemId===s.source.kalemId&&!['legacy-summary','legacy-carry'].includes(r.source.hareketId));
+ for(const s of saved.filter(s=>!ids.has(s.id)&&!donustu(s)))rows.push({id:s.id,key:s.sourceKey,source:s.source,name:'Kaynağı bulunamayan öğrenci',item:'Kaynak tahsilat bu dönem listesinde yok',amountMinor:0,date:'',recipient:null,blockers:['Güncel kaynak bulunamadı'],decision:s.decision,saved:s,version:s.version,stale:true,status:'source_changed',reason:'Kayıt korunuyor; öğrenci/tahsilat kaynağı tekrar doğrulanmalı',unavailable:true});
  return rows;
 }
 export async function readDrafts({fb,db,donem}){
