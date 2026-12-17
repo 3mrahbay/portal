@@ -32,7 +32,7 @@ test('yalnız yönetim ve eğitim koordinatörü görür', () => {
   assert.ok(yetkiliMi({ rol: '', isAdmin: true }));
   const index = oku('index.html');
   assert.match(index, /eksikDers:\s*\["kurucu_mudur", "mudur", "mudur_yardimcisi", "egitim_koordinator", "egitim_koordinatoru"\]/);
-  assert.match(index, /egitim:\s*\{ tablar: \["egitim", "eksikDers"\]/);
+  assert.match(index, /egitim:\s*\{ tablar: \["egitim", "eksikDers"[\],]/);
   assert.match(index, /id="tab-eksikDers"[\s\S]{0,200}id="eksikDersKok"/);
   assert.match(index, /modulYukle\("eksik-dersler"\)\.then\(m => m && m\.panelKur\("eksikDersKok"\)\)/);
   assert.doesNotMatch(oku('moduller/eksik-dersler.js'), /setDoc|updateDoc|addDoc|deleteDoc|writeBatch|runTransaction/, 'salt okunur');
