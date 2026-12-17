@@ -19,7 +19,10 @@
     }
     function pbaMetaGecerli(id, d) {
       return d.keys().hasOnly(['ad', 'klasor', 'bitis', 'donem', 'personeleAcik', 'uzanti', 'hash',
-        'boyut', 'parcaSayisi', 'arsiv', 'olusturma', 'guncelleme', 'surum'])
+        'boyut', 'parcaSayisi', 'arsiv', 'olusturma', 'guncelleme', 'surum', 'evrak', 'onay', 'yukleyen'])
+        && (!('evrak' in d) || (d.evrak is string && d.evrak.matches('[a-z_]{1,40}')))
+        && (!('onay' in d) || d.onay in ['bekliyor', 'onaylandi', 'reddedildi'])
+        && (!('yukleyen' in d) || d.yukleyen in ['okul', 'personel'])
         && id.matches('[a-f0-9]{64}') && d.hash == id
         && d.ad is string && d.ad.size() > 0 && d.ad.size() <= 150
         && d.klasor in ['ise_alim', 'sozlesme', 'egitim', 'gorevlendirme', 'meb', 'bordro', 'imzali_bordro', 'saglik', 'diger']
@@ -47,12 +50,29 @@
     function pbaGorunur(email, d) {
       return pbaKendi(email) && d.personeleAcik == true && d.arsiv == false;
     }
+    // Personel Belgelerim (17 Ara 2026): personel yalnız KENDİ arşivine, gerekli evrak olarak,
+    // onaya giden (bekliyor), kendisine açık ve süresiz bir belge ekler. Onay/bitişi yönetim yazar.
+    function pbaPersonelYuklemesi(email, id, d) {
+      return pbaKendi(email) && pbaMetaGecerli(id, d)
+        && d.yukleyen == 'personel' && d.onay == 'bekliyor' && 'evrak' in d
+        && d.personeleAcik == true && d.arsiv == false && d.bitis == '' && d.donem == ''
+        && d.klasor in ['ise_alim', 'egitim', 'saglik', 'meb', 'diger']
+        && d.surum == 1 && d.olusturma == request.time
+        && getAfter(pbaOlayYolu(email, id, 1)).data.tur == 'ekle';
+    }
+    function pbaPersonelBelgesiOlusuyor(email, id) {
+      let meta = getAfter(/databases/$(database)/documents/personelBelgeArsivi/$(email)/belgeler/$(id)).data;
+      return pbaKendi(email) && meta.get('yukleyen', '') == 'personel' && meta.surum == 1 && meta.olusturma == request.time;
+    }
 
     match /personelBelgeArsivi/_ayar {
       allow get: if pbaYonetim() || (pbaDogrulanmis() && isPersonel() && pbaAktif(personelEmail()));
     }
     match /personelBelgeArsivi/{email}/belgeler/{id} {
       allow get, list: if pbaEtkin() && (pbaYonetim() || pbaGorunur(email, resource.data));
+      // Personel yüklemeden önce aynı dosyanın kayıtlı olup olmadığına bakabilir (yalnız boş yanıt).
+      allow get: if pbaEtkin() && pbaKendi(email) && resource == null;
+      allow create: if pbaEtkin() && pbaPersonelYuklemesi(email, id, request.resource.data);
       allow create: if pbaEtkin() && pbaYonetim() && exists(/databases/$(database)/documents/personeller/$(email))
         && pbaMetaGecerli(id, request.resource.data)
         && (!request.resource.data.personeleAcik || pbaAktif(email))
@@ -62,16 +82,21 @@
         && (!request.resource.data.personeleAcik || pbaAktif(email))
         && request.resource.data.surum == resource.data.surum + 1
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['ad','klasor','bitis','donem','personeleAcik','arsiv','guncelleme','surum'])
+          .hasOnly(['ad','klasor','bitis','donem','personeleAcik','arsiv','guncelleme','surum','evrak','onay'])
         && getAfter(pbaOlayYolu(email, id, request.resource.data.surum)).data.tur
           == (request.resource.data.arsiv == resource.data.arsiv ? 'duzenle' : (request.resource.data.arsiv ? 'arsivle' : 'geriAl'));
       match /icerik/{parcaId} {
         allow get: if pbaEtkin() && (pbaYonetim() || pbaGorunur(email,
           get(/databases/$(database)/documents/personelBelgeArsivi/$(email)/belgeler/$(id)).data));
         allow create: if pbaEtkin() && pbaYonetim() && pbaParcaOlustur(email, id, parcaId);
+        allow create: if pbaEtkin() && pbaPersonelBelgesiOlusuyor(email, id) && pbaParcaOlustur(email, id, parcaId);
       }
       match /islemler/{surum} {
         allow read: if pbaEtkin() && pbaYonetim();
+        allow create: if pbaEtkin() && pbaPersonelBelgesiOlusuyor(email, id)
+          && request.resource.data.keys().hasOnly(['tur','zaman','surum','aktorUid'])
+          && request.resource.data.aktorUid == request.auth.uid && request.resource.data.zaman == request.time
+          && request.resource.data.tur == 'ekle' && request.resource.data.surum == 1 && surum == '1';
         allow create: if pbaEtkin() && pbaYonetim()
           && request.resource.data.keys().hasOnly(['tur','zaman','surum','aktorUid'])
           && request.resource.data.aktorUid == request.auth.uid && request.resource.data.zaman == request.time

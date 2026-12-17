@@ -63,14 +63,85 @@ export function bitisDurumu(bitis, bugun = gunKodu()) {
   return fark <= 30 ? 'yaklasan' : '';
 }
 
-export function dosyaMetasi({ ad, klasor, bitis = '', donem = '', personeleAcik = false }) {
+// İşe giriş için gerekli evraklar (varsayılan). Okul ayarlar/personelGerekliEvrak belgesinden değiştirebilir.
+// yenilemeAy: süreli belge (onaylanınca bitiş bu kadar ay sonrası önerilir); hatirlatGun: bitişten kaç gün önce uyarılır.
+export const GEREKLI_EVRAK = Object.freeze([
+  { id: 'kimlik', ad: 'Nüfus cüzdanı fotokopisi', klasor: 'ise_alim' },
+  { id: 'vesikalik', ad: 'Vesikalık fotoğraf', klasor: 'ise_alim' },
+  { id: 'ikametgah', ad: 'İkametgâh belgesi', klasor: 'ise_alim', nasil: "e-Devlet'te Yerleşim Yeri (İkametgâh) ve Diğer Adres Belgesi Sorgulama'dan PDF olarak alınır." },
+  { id: 'adli_sicil', ad: 'Adli sicil kaydı', klasor: 'ise_alim', yenilemeAy: 6, hatirlatGun: 15, nasil: "e-Devlet'te Adli Sicil Kaydı (Sabıka Kaydı) Sorgulama'dan, kurum olarak “resmi kurum”u seçerek PDF alınır." },
+  { id: 'saglik_raporu', ad: 'Sağlık raporu', klasor: 'saglik', yenilemeAy: 12, hatirlatGun: 30 },
+  { id: 'diploma', ad: 'Diploma', klasor: 'egitim', nasil: "e-Devlet'te Mezun Belgesi Sorgulama'dan alınabilir ya da diplomanızın taraması yüklenir." },
+  { id: 'sgk_dokumu', ad: 'SGK hizmet dökümü', klasor: 'ise_alim', nasil: "e-Devlet'te SGK Tescil ve Hizmet Dökümü'nden PDF olarak alınır." },
+  { id: 'askerlik', ad: 'Askerlik durum belgesi', klasor: 'ise_alim', zorunlu: false },
+  { id: 'sertifika', ad: 'Sertifikalar (formasyon, kurs)', klasor: 'egitim', zorunlu: false }
+]);
+const EVRAK_KLASORLERI = ['ise_alim', 'egitim', 'saglik', 'meb', 'diger'];
+const ONAYLAR = ['bekliyor', 'onaylandi', 'reddedildi'];
+
+export function evrakListesi(ayar) {
+  const kaynak = Array.isArray(ayar?.liste) && ayar.liste.length ? ayar.liste : GEREKLI_EVRAK;
+  return kaynak.filter(e => e && /^[a-z_]{1,40}$/.test(e.id) && e.ad && EVRAK_KLASORLERI.includes(e.klasor))
+    .map(e => ({ id: e.id, ad: String(e.ad).slice(0, 80), klasor: e.klasor, zorunlu: e.zorunlu !== false,
+      yenilemeAy: Number(e.yenilemeAy) > 0 ? Number(e.yenilemeAy) : 0,
+      hatirlatGun: Number(e.hatirlatGun) > 0 ? Number(e.hatirlatGun) : 30, nasil: e.nasil ? String(e.nasil).slice(0, 300) : '' }));
+}
+
+export function ayEkle(gun, ay) {
+  const [y, a, g] = gun.split('-').map(Number);
+  const hedef = new Date(Date.UTC(y, a - 1 + ay, 1));
+  const sonGun = new Date(Date.UTC(hedef.getUTCFullYear(), hedef.getUTCMonth() + 1, 0)).getUTCDate();
+  hedef.setUTCDate(Math.min(g, sonGun));
+  return hedef.toISOString().slice(0, 10);
+}
+const gunFarki = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
+
+// Her gerekli evrak için durum: eksik · bekliyor · reddedildi · onaylandi · yaklasan · gecmis
+export function gerekliEvrakDurumu(liste, belgeler = [], bugun = gunKodu()) {
+  const satirlar = liste.map(e => {
+    const ilgili = belgeler.filter(b => b.evrak === e.id && !b.arsiv)
+      .sort((x, y) => (y.olusturma?.seconds ?? 0) - (x.olusturma?.seconds ?? 0));
+    const onayli = ilgili.find(b => (b.onay || 'onaylandi') === 'onaylandi');
+    const son = ilgili[0] || null;
+    let durum = 'eksik', belge = null;
+    if (son && son.onay === 'bekliyor') { durum = 'bekliyor'; belge = son; }
+    else if (onayli) {
+      belge = onayli;
+      durum = onayli.bitis && onayli.bitis < bugun ? 'gecmis'
+        : onayli.bitis && gunFarki(onayli.bitis, bugun) <= e.hatirlatGun ? 'yaklasan' : 'onaylandi';
+    } else if (son && son.onay === 'reddedildi') { durum = 'reddedildi'; belge = son; }
+    return { ...e, durum, belge, bekleyen: ilgili.find(b => b.onay === 'bekliyor') || null };
+  });
+  const zorunlu = satirlar.filter(s => s.zorunlu);
+  return {
+    satirlar,
+    tamam: zorunlu.filter(s => ['onaylandi', 'yaklasan'].includes(s.durum)).length,
+    toplam: zorunlu.length,
+    uyarilar: satirlar.filter(s => ['yaklasan', 'gecmis'].includes(s.durum) && !s.bekleyen)
+  };
+}
+export function onerilenBitis(evrak, bugun = gunKodu()) {
+  return evrak?.yenilemeAy ? ayEkle(bugun, evrak.yenilemeAy) : '';
+}
+
+export function dosyaMetasi({ ad, klasor, bitis = '', donem = '', personeleAcik = false, evrak = '', onay = '', yukleyen = '' }) {
   const temizAd = dosyaAdi(ad);
   if (!temizAd || !Object.hasOwn(KLASORLER, klasor)) throw new Error('Belge adı ve klasör gerekli.');
   if (bitis && (!/^\d{4}-\d{2}-\d{2}$/.test(bitis) || !Number.isFinite(Date.parse(bitis)) ||
       new Date(bitis).toISOString().slice(0, 10) !== bitis)) throw new Error('Geçerli bir bitiş tarihi girin.');
   const bordro = ['bordro', 'imzali_bordro'].includes(klasor);
   if (bordro && !/^\d{4}-(0[1-9]|1[0-2])$/.test(donem)) throw new Error('Bordro dönemini seçin.');
-  return { ad: temizAd, klasor, bitis, donem: bordro ? donem : '', personeleAcik: personeleAcik === true };
+  const meta = { ad: temizAd, klasor, bitis, donem: bordro ? donem : '', personeleAcik: personeleAcik === true };
+  if (evrak) {
+    if (!/^[a-z_]{1,40}$/.test(evrak) || bordro) throw new Error('Geçersiz evrak türü.');
+    meta.evrak = evrak;
+  }
+  if (onay) { if (!ONAYLAR.includes(onay)) throw new Error('Geçersiz onay durumu.'); meta.onay = onay; }
+  if (yukleyen) { if (!['okul', 'personel'].includes(yukleyen)) throw new Error('Geçersiz yükleyen.'); meta.yukleyen = yukleyen; }
+  if (yukleyen === 'personel' && (!evrak || onay !== 'bekliyor' || !meta.personeleAcik || bitis || !EVRAK_KLASORLERI.includes(klasor))) {
+    throw new Error('Personel yüklemesi yalnız gerekli evrak olarak, onaya gönderilir.');
+  }
+  return meta;
 }
 
 export async function hazirlaDosya(dosya, ayarlar) {
