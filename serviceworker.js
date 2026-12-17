@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v313-ogrenci-karti";
+const CACHE_VERSION = "v314-acilis-uyari";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -101,6 +101,8 @@ const PRECACHE = [
   "./js/veli-belgeler.js?v=1",
   "./js/ogrenci-kart-yeni.js?v=1",
   "./js/ogrenci-kart-yeni-core.js?v=1",
+  "./js/personel-acilis-uyari.js?v=1",
+  "./js/personel-acilis-uyari-core.js?v=1",
   "./js/ogrenci-liste-disa-aktar.js?v=171",
   "./js/ogrenci-liste-pdf.js?v=170",
   "./js/sabah-yoklama-core.js?v=168",

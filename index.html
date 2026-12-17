@@ -14621,7 +14621,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v313-ogrenci-karti";
+window.PORTAL_SURUM = "v314-acilis-uyari";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15978,6 +15978,7 @@ const OZELLIK_VARSAYILAN = {
   egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,
   yeniVeliOdemelerim: false,
   yeniVeliBelgelerim: false, // Veli › Belgelerim: okulun paylaştığı imzasız sözleşme kopyası (+ ödeme planı); faturalar/formlar sonra // Veli › Ödemelerim: "Ödemeniz hangi ayları karşılıyor?" kartı (ay karoları, bar, sıradaki ödemeler)
+  personelAcilisUyarilari: false, // Personel: 08:45'ten sonra giriş yoksa sor, 13:30'dan sonra mola yoksa hatırlat (açılır pencere)
   yeniOgrenciKarti: false, // Öğrenci kartı: Öğrenci/Veli/Kayıt kartları, tamamlanma, alerji bandı; Sözleşme ve çıktı tek sekme
   yeniAidatEkrani: false,  // Öğrenci kartı › Aidat: Ücret ve Plan + Ödemeler (peşin barı, bölerek tahsilat)
   yeniOgrenciListesi: false, // Öğrenciler: yeni liste (yaş, anne-baba telefon, ödeme barı, sınıf sınıf Excel)
@@ -15999,6 +16000,7 @@ const OZELLIK_ETIKETLERI = {
   egpPodcast: { ad: "EGP · Podcast", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Bölümler eklenince açın." },
   yeniVeliBelgelerim: { ad: "Veli Belgelerim", aciklama: "Velinin Sözleşme sekmesi Belgelerim olur; okulun Çıktı sekmesinden “Veliye göster” ile paylaştığı imzasız sözleşme kopyasını açar. Kapalıyken yalnız ?yeniVeli=1 ile açılan tarayıcıda görünür (deneme)." },
   yeniVeliOdemelerim: { ad: "Veli Ödemelerim: ay kartı", aciklama: "Velinin Ödemelerim ekranında ödemenin hangi ayları karşıladığını gösteren kart (ay karoları, eğitim ücreti barı, sıradaki ödemeler). Kapalıyken yalnız portal adresine ?yeniVeli=1 eklenerek açılan tarayıcıda görünür (deneme)." },
+  personelAcilisUyarilari: { ad: "Personel açılış uyarıları", aciklama: "Portal açıkken personele: 08:45'ten sonra o gün giriş yoksa QR ile giriş / Girişi unuttum / İzinliyim sorusu; 13:30'dan sonra içerideyse ve mola yoksa mola hatırlatması. Yanıtlar Personel takibine gider. Kurucu müdür ve admin hariç. Deneme: adrese ?acilisUyari=onizle." },
   yeniOgrenciKarti: { ad: "Yeni öğrenci kartı", aciklama: "Öğrenci kartı: Kimlik/Sağlık/Acil durum kartları, kart tamamlanma ve alerji uyarısı; Veli sekmesinde sözleşmedeki veli; Kayıt sekmesinde servis seçimi ve izinler; Sözleşme ve Çıktı tek sekmede (3 adım, yazdır, imza, veli kopyası). Kapalıyken yalnız \"Yeni öğrenci kartını dene\" diyen kurucu müdürde açılır." },
   yeniAidatEkrani: { ad: "Yeni aidat ekranı", aciklama: "Öğrenci kartı › Aidat: Ücret ve Plan (4 kart + anlaşma özeti) ve Ödemeler (peşin barı, hareketler, fatura durumu, ödemeyi kalemlere bölerek tahsilat). Kapalıyken yalnız \"Yeni aidat ekranını dene\" diyen kurucu müdürde açılır." },
   yeniOgrenciListesi: { ad: "Yeni öğrenci listesi", aciklama: "Öğrenciler sayfasında yeni liste: yaş (ay), anne-baba ve telefonları, aylık ücret ve ödeme barı, sınıf sınıf Excel. Kapalıyken yalnız \"Yeni görünümü dene\" diyen kurucu müdürde açılır." },
@@ -18105,7 +18107,7 @@ onAuthStateChanged(auth, async (user) => {
       // Firestore cevabı geldiğinde bayraklar arka planda kesin değerle yenilenir.
       try { ozellikleriArayuzeUygula(); } catch(e) { console.warn(e); }
       ozellikBayraklariYukle()
-        .then(() => { try { ozellikleriArayuzeUygula(); } catch(e) { console.warn(e); } })
+        .then(() => { try { ozellikleriArayuzeUygula(); } catch(e) { console.warn(e); } try { personelAcilisUyarilariHazirla(oturumSurumu, user); } catch(e) { console.warn(e); } })
         .catch(e => console.warn("Özellik bayrakları arka plan yüklemesi:", e));
 
       // Verileri yükle
@@ -45742,6 +45744,31 @@ window.openAyarModal = async function(ogrenciId) {
   aidatYeniHazirla();
   ogrenciKartYeniHazirla();
 };
+
+// ============ PERSONEL AÇILIŞ UYARILARI (bayrak: personelAcilisUyarilari) ============
+// Deneme: ?acilisUyari=onizle (yalnız gösterir, kaydetmez) · ?acilisUyari=1 bu tarayıcıda aç · ?acilisUyari=0 kapat
+let acilisUyariOnizle = false;
+try {
+  const q = new URLSearchParams(location.search).get("acilisUyari");
+  if (q === "1" || q === "0") localStorage.setItem("bcka.acilisUyari", q);
+  if (q === "onizle") acilisUyariOnizle = true;
+} catch {}
+function personelAcilisUyarilariAcik() {
+  let t = "";
+  try { t = localStorage.getItem("bcka.acilisUyari") || ""; } catch {}
+  if (t === "0") return false;
+  if (t === "1") return true;
+  const yonetici = isAdmin || aktifKullaniciRol === "kurucu_mudur";
+  return !yonetici && (typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.personelAcilisUyarilari === true;
+}
+function personelAcilisUyarilariHazirla(oturum, kullanici) {
+  if (!aktifPersonel || (!acilisUyariOnizle && !personelAcilisUyarilariAcik())) return;
+  import("./js/personel-acilis-uyari.js?v=1").then(m => {
+    if (oturum !== portalOturumSurumu || currentUser !== kullanici) return;
+    m.acilisUyarilariBaslat({onizle: acilisUyariOnizle});
+    acilisUyariOnizle = false;
+  }).catch(e => console.warn("Açılış uyarıları yüklenemedi:", e?.message));
+}
 
 // ============ VELİ ÖDEMELERİM AY KARTI (bayrak: yeniVeliOdemelerim) ============
 // Deneme: portal adresine ?yeniVeli=1 (kapatmak için ?yeniVeli=0) eklenen tarayıcıda açılır.
