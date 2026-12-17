@@ -14611,7 +14611,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v308-cikti-yazdir";
+window.PORTAL_SURUM = "v309-ogrenci-listesi";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15966,6 +15966,7 @@ const OZELLIK_VARSAYILAN = {
   // EGP · Ebeveyn Geliştirme Programı (portal + ZEKY; js/egp/egp.mjs EGP_VARSAYILAN ile aynı)
   egp: true, egpKitapKulubu: true, egpEgitimler: true,
   egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,
+  yeniOgrenciListesi: false, // Öğrenciler: yeni liste (yaş, anne-baba telefon, ödeme barı, sınıf sınıf Excel)
   okulYolu: false           // Veli ana sayfası: okula tahmini yol süresi (ZEKY ile ortak; sunucu kurulunca açılır)
   // Gelecekte: okulZili, girisCikisOnay, anketModulu, vb.
 };
@@ -15982,6 +15983,7 @@ const OZELLIK_ETIKETLERI = {
   egpAyinOnerileri: { ad: "EGP · Ayın önerileri", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. İçerik eklenince açın." },
   egpBlog: { ad: "EGP · Blog yazıları", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Yazılar eklenince açın." },
   egpPodcast: { ad: "EGP · Podcast", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Bölümler eklenince açın." },
+  yeniOgrenciListesi: { ad: "Yeni öğrenci listesi", aciklama: "Öğrenciler sayfasında yeni liste: yaş (ay), anne-baba ve telefonları, aylık ücret ve ödeme barı, sınıf sınıf Excel. Kapalıyken yalnız \"Yeni görünümü dene\" diyen kurucu müdürde açılır." },
   isbasiFaturaKes: { ad: "İşbaşı'nda Faturayı Kes", aciklama: "Fatura taslağı penceresinde İşbaşı'na fatura kesme düğmesi (kurucu müdür, müdür, muhasebe). Şu an İşbaşı test ortamına bağlı." }
 };
 
@@ -31701,6 +31703,84 @@ window.ogrenciEgitimIslem = function(id, islem) {
   }
 };
 
+// Öğrenci satırı "⋮" menüsü (eski ve yeni liste aynı menüyü kullanır)
+function ogrenciDurumMenuHtml(o, ayar) {
+  const durum = getOgrenciDurum(o, ayar);
+  const girisGonderildi = ayarListesi[o.id] && ayarListesi[o.id].girisBilgisiGonderildi;
+  return `
+      <div class="durum-menu-wrap" onclick="event.stopPropagation();">
+        <button class="madde-action-btn" onclick="toggleDurumMenu('${o.id}', event)" title="İşlemler">⋮</button>
+        <div class="durum-menu" data-ogrenci-id="${o.id}">
+          ${finansYenilemeYetkisi() && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="girisBilgisiGonder('${o.id}')">✉️ ${girisGonderildi ? "Giriş Bilgisini Tekrar Gönder" : "Giriş Bilgisi Gönder"}</button>` : ""}
+          ${gelecekDonemKayitlariHazirMi && gelecekDonem(AKTIF_DONEM) && !gelecekDonemKayitlari[o.id] && finansYenilemeYetkisi() ? `<button class="durum-menu-item" style="color:var(--green-deep);font-weight:600;" onclick="tekOgrenciYenileAc('${o.id}')">↻ ${gelecekDonem(AKTIF_DONEM)} Dönemine Yenile</button>` : ""}
+          ${gelecekDonemKayitlariHazirMi && gelecekDonem(AKTIF_DONEM) && gelecekDonemKayitlari[o.id] ? `<span class="durum-menu-item" style="color:var(--gray-500);cursor:default;">✓ ${gelecekDonem(AKTIF_DONEM)} dönemine taşındı</span>` : ""}
+          ${durum !== "aktif" && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="ogrenciDurumuDegistir('${o.id}', 'aktif')">✓ Aktif olarak işaretle</button>` : ""}
+          ${durum !== "basvuru" && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="ogrenciDurumuDegistir('${o.id}', 'basvuru')"><i data-lucide="file-text" style="width:13px;height:13px;vertical-align:-2px;"></i> Başvuru Bekliyor</button>` : ""}
+          ${durum !== "yenileme" && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="ogrenciDurumuDegistir('${o.id}', 'yenileme')">🔄 Yenileme Bekliyor</button>` : ""}
+          ${durum !== "arsiv" && arsivYetkisiVar() ? `<button class="durum-menu-item danger" onclick="ogrenciArsivModalAc('${o.id}')">🗄️ Arşive Taşı...</button>` : ""}
+          ${durum === "arsiv" && arsivYetkisiVar() ? `<button class="durum-menu-item" onclick="arsivVeliErisiminiGuncelle('${o.id}')">Veli erişimini güncelle</button>` : ""}
+          ${durum === "arsiv" && arsivYetkisiVar() ? `<button class="durum-menu-item" onclick="ogrenciGeriDon('${o.id}')">↩️ Arşivden Geri Al</button>` : ""}
+        </div>
+      </div>
+  `;
+}
+
+// ============ YENİ ÖĞRENCİLER LİSTESİ (bayrak: yeniOgrenciListesi) ============
+// Bayrak kapalıyken yalnız "Yeni görünümü dene" diyen kurucu müdürde açılır
+// (tercih bu tarayıcıda saklanır). Modül yüklenemezse eski liste gösterilir.
+const OGR_YENI_TERCIH = "bcka.yeniOgrenciListesi";
+let ogrYeniModul = null, ogrYeniYukleniyor = false, ogrYeniHata = false;
+function ogrYeniTercih() { try { return localStorage.getItem(OGR_YENI_TERCIH) || ""; } catch { return ""; } }
+function ogrYeniBayrak() { return (typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.yeniOgrenciListesi === true; }
+function ogrYeniYetkili() { return finansGorebilir() && !danismaRolMu(); }
+function ogrYeniAcikMi() {
+  if (!ogrYeniYetkili() || ogrYeniHata) return false;
+  const t = ogrYeniTercih();
+  if (t === "0") return false;
+  if (ogrYeniBayrak()) return true;
+  return t === "1" && (isAdmin || aktifKullaniciRol === "kurucu_mudur");
+}
+function ogrYeniDenenebilir() {
+  return ogrYeniYetkili() && !ogrYeniHata && (ogrYeniBayrak() || isAdmin || aktifKullaniciRol === "kurucu_mudur");
+}
+window.ogrYeniDene = function() {
+  try { localStorage.setItem(OGR_YENI_TERCIH, "1"); } catch {}
+  renderTable();
+};
+function ogrYeniHazirla() {
+  if (ogrYeniModul || ogrYeniYukleniyor) return;
+  ogrYeniYukleniyor = true;
+  import("./js/ogrenci-liste-yeni.js?v=1")
+    .then(m => { ogrYeniModul = m; })
+    .catch(e => { ogrYeniHata = true; console.warn("Yeni öğrenci listesi yüklenemedi, eski liste gösteriliyor:", e?.message); })
+    .finally(() => { ogrYeniYukleniyor = false; renderTable(); });
+}
+function ogrYeniSinifAl(o) {
+  const ham = (ayarListesi[o.id]?.kayit?.sinif) || o.sinif || o.sinifi || "";
+  return (typeof sinifAdiResmiEsle === "function" && sinifAdiResmiEsle(ham)) || ham;
+}
+function ogrYeniBaglam() {
+  return {
+    state: window.PortalAPI?.state || {},
+    ayarListesi,
+    sinifAl: ogrYeniSinifAl,
+    programAl: o => ayarListesi[o.id]?.aidatAyarlari?.programTuru || o.programTuru || "",
+    durumMenuHtml: id => { const o = ogrenciList.find(x => x.id === id); return o ? ogrenciDurumMenuHtml(o, ayarListesi[o.id]) : ""; },
+    tumAktif: () => ogrenciList.filter(o => ayarListesi[o.id] && !ayarListesi[o.id]._anaKayitOzeti
+      && getOgrenciDurum(o, ayarListesi[o.id]) === "aktif"
+      && (!sinifKisitiVarMi() || sinifGorunur(ogrenciSinifiAl(o)))),
+    denemeModu: !ogrYeniBayrak(),
+    yenidenCiz: () => renderTable()
+  };
+}
+function ogrYeniDenemeSeridi() {
+  if (!ogrYeniDenenebilir()) return "";
+  return `<div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#F7F8FC;border:1px solid #E9EBF4;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:13px;color:#4A5169;">
+    <span><strong style="color:#2B3674;">Yeni öğrenci listesi hazır:</strong> anne-baba telefonları, yaş (ay), ödeme barı ve sınıf sınıf Excel.</span>
+    <button type="button" onclick="ogrYeniDene()" style="height:34px;padding:0 14px;border-radius:10px;border:0;background:#2B3674;color:#fff;font-weight:600;cursor:pointer;">Yeni görünümü dene</button>
+  </div>`;
+}
+
 function renderTable() {
   const wrap = document.getElementById("ogrenciTableWrap");
   if (!wrap || !ogrenciSekmesiAktifMi()) {
@@ -31818,6 +31898,15 @@ function renderTable() {
     return true;
   });
   
+  // Yeni öğrenciler listesi (yönetim + muhasebe)
+  if (ogrYeniAcikMi()) {
+    if (ogrYeniModul) { ogrYeniModul.yeniListeCiz(wrap, filteredList, ogrYeniBaglam()); return; }
+    ogrYeniHazirla();
+    wrap.innerHTML = '<div class="loading"><div class="spinner"></div><p>Öğrenciler yükleniyor...</p></div>';
+    return;
+  }
+  ogrYeniModul?.yeniListeKapat();
+
   if (filteredList.length === 0) {
     // Seçili dönemde hiç öğrenci yoksa açıklayıcı mesaj
     const bosDonemMi = ogrenciList.every(o => !ayarListesi[o.id]);
@@ -31861,7 +31950,7 @@ function renderTable() {
     return;
   }
 
-  let html = `
+  let html = ogrYeniDenemeSeridi() + `
     <table>
       <thead>
         <tr>
@@ -31964,22 +32053,7 @@ function renderTable() {
       </div>
     `;
 
-    const durumMenu = `
-      <div class="durum-menu-wrap" onclick="event.stopPropagation();">
-        <button class="madde-action-btn" onclick="toggleDurumMenu('${o.id}', event)" title="İşlemler">⋮</button>
-        <div class="durum-menu" data-ogrenci-id="${o.id}">
-          ${finansYenilemeYetkisi() && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="girisBilgisiGonder('${o.id}')">✉️ ${girisGonderildi ? "Giriş Bilgisini Tekrar Gönder" : "Giriş Bilgisi Gönder"}</button>` : ""}
-          ${gelecekDonemKayitlariHazirMi && gelecekDonem(AKTIF_DONEM) && !gelecekDonemKayitlari[o.id] && finansYenilemeYetkisi() ? `<button class="durum-menu-item" style="color:var(--green-deep);font-weight:600;" onclick="tekOgrenciYenileAc('${o.id}')">↻ ${gelecekDonem(AKTIF_DONEM)} Dönemine Yenile</button>` : ""}
-          ${gelecekDonemKayitlariHazirMi && gelecekDonem(AKTIF_DONEM) && gelecekDonemKayitlari[o.id] ? `<span class="durum-menu-item" style="color:var(--gray-500);cursor:default;">✓ ${gelecekDonem(AKTIF_DONEM)} dönemine taşındı</span>` : ""}
-          ${durum !== "aktif" && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="ogrenciDurumuDegistir('${o.id}', 'aktif')">✓ Aktif olarak işaretle</button>` : ""}
-          ${durum !== "basvuru" && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="ogrenciDurumuDegistir('${o.id}', 'basvuru')"><i data-lucide="file-text" style="width:13px;height:13px;vertical-align:-2px;"></i> Başvuru Bekliyor</button>` : ""}
-          ${durum !== "yenileme" && durum !== "arsiv" ? `<button class="durum-menu-item" onclick="ogrenciDurumuDegistir('${o.id}', 'yenileme')">🔄 Yenileme Bekliyor</button>` : ""}
-          ${durum !== "arsiv" && arsivYetkisiVar() ? `<button class="durum-menu-item danger" onclick="ogrenciArsivModalAc('${o.id}')">🗄️ Arşive Taşı...</button>` : ""}
-          ${durum === "arsiv" && arsivYetkisiVar() ? `<button class="durum-menu-item" onclick="arsivVeliErisiminiGuncelle('${o.id}')">Veli erişimini güncelle</button>` : ""}
-          ${durum === "arsiv" && arsivYetkisiVar() ? `<button class="durum-menu-item" onclick="ogrenciGeriDon('${o.id}')">↩️ Arşivden Geri Al</button>` : ""}
-        </div>
-      </div>
-    `;
+    const durumMenu = ogrenciDurumMenuHtml(o, ayar);
 
     html += `
       <tr class="ogrenci-row" onclick="openAyarModal('${o.id}')">
