@@ -10712,6 +10712,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <h2 style="font-family:var(--font-display,'Quicksand',sans-serif); font-weight:700; font-size:25px; margin:8px 0 6px;">Veli Katılımı</h2>
         <p style="opacity:.92; font-size:14px; margin:0;">Hangi veli ne zaman girdi, hangi bölümlere baktı, ne sıklıkla geliyor. Portal ve ZEKY birlikte izlenir; sayfa kendiliğinden güncellenir.</p>
       </div>
+      <div id="veliDestekIcerik"></div>
       <div id="veliKatilimIcerik"><div class="loading"><div class="spinner"></div><p>Yükleniyor...</p></div></div>
     </div>
 
@@ -14622,7 +14623,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v318-personel-takibi";
+window.PORTAL_SURUM = "v319-veli-destek";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -45427,6 +45428,8 @@ document.querySelectorAll(".tab").forEach(tab => {
     // Veli Katılımı sekmesi açıldı (canlı dinleme) — moduller/veli-katilim.js
     if (tab.dataset.tab === "veliKatilim") {
       setTimeout(() => { modulYukle("veli-katilim").then(m => m && m.panelRender("veliKatilimIcerik")); }, 50);
+      // Destek gerekebilir (sözleşme/ödemeleri sık açan, uzun süredir girmeyen aile) — moduller/veli-destek.js
+      setTimeout(() => { modulYukle("veli-destek").then(m => m && m.panelRender("veliDestekIcerik")); }, 80);
     }
 
     // Görüşme Notları sekmesi açıldı — moduller/gorusme-notlari.js
