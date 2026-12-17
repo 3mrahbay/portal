@@ -5,7 +5,7 @@
 // Gelir & Gider, Talepler ve Raporlar şimdilik eski ekranları gösterir
 // (index.html › #finansAltPanelWrap); yenileri geldikçe buradan değişir.
 // ═══════════════════════════════════════════════════════════════
-import {esc} from '../core.js?v=290';
+import {esc} from '../core.js?v=291';
 import {rgDugme,rgKur} from '../gizlilik.js?v=1';
 import {odemeYetkili} from '../odemeler/cekirdek.js?v=5';
 import {yetkili as faturaYetkili} from '../invoices/sayfa.js?v=269';

@@ -8,7 +8,7 @@
 // Bağlantı/servis hatasında veya belirsiz sonuçta toplu işlem hemen durur; ret ise
 // diğerlerini durdurmaz. Yeniden başlatmak güvenlidir: işlenmişleri sunucu atlar.
 // ═══════════════════════════════════════════════════════════════
-import {esc, para} from '../core.js?v=290';
+import {esc, para} from '../core.js?v=291';
 import {faturaTarihAraligi, trTarih} from './sure.js?v=258';
 import {cagir, eylemler, kesimAcikMi, kesimDurumu, kesimEngeli, hataMetni, stilEkle, KESIM_ORTAMI, TOPLU_ARALIK_MS} from './kesim.js?v=7';
 

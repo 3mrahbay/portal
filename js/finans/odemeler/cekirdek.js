@@ -6,7 +6,7 @@
 // digerOdemeler) ve odemePlani(). Ödeme girildikçe bu ekran aynı kayıttan hesaplanır;
 // burada hiçbir tutar yazılmaz.
 // ═══════════════════════════════════════════════════════════════
-import {bugun,kurus,bildirimKalemi,KALEM,planTuru,PLAN_TURLERI,pesinBilgisi,ucretsizBilgisi,UCRETSIZ_TURLERI} from '../core.js?v=290';
+import {bugun,kurus,bildirimKalemi,KALEM,planTuru,PLAN_TURLERI,pesinBilgisi,ucretsizBilgisi,UCRETSIZ_TURLERI} from '../core.js?v=291';
 export {PLAN_TURLERI,UCRETSIZ_TURLERI};
 
 export const AY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;

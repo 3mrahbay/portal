@@ -13505,7 +13505,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
                   <span><b>Belirlenen ayda tek seferde</b><small>Varsayılan · peşin almanın mantığı</small>
                   <select id="ayarKismiKalanAyi" onchange="pesinAyarDegisti()" onclick="event.stopPropagation()" aria-label="Kalan ödeme ayı"></select></span></label>
                 <label class="kismi-kalan-secenek"><input type="radio" name="ayarKismiKalanSekli" value="aylik" onchange="pesinAyarDegisti()">
-                  <span><b>Kalan aylara aylık ücretle</b><small>Peşinin kapatmadığı aylar normal aylık gibi ödenir</small></span></label>
+                  <span><b>Kalan aylara aylık ücretle</b><small>Peşinin artanı sıradaki aydan düşülür; sonraki aylar tam aylık ücret</small></span></label>
               </div>
               <div id="kismiPlanOnizleme" class="kismi-plan-onizleme"></div>
               <small style="display:block; margin-top:6px; color:#64748b;">Diğer ödemeler (kırtasiye, kıyafet, servis) bu hesaba karışmaz. Peşin tahsilatı Ödemeler ekranındaki “Peşin” sütunundan girilir.</small>
@@ -14471,7 +14471,7 @@ import { sinifEslesir as ogretmenSinifEslesir, ogrenciSinifiCoz } from './js/ogr
 import { ogrenciListeDisaAktarmaGuncelle } from './js/ogrenci-liste-disa-aktar.js?v=171';
 import {receiptInput} from './js/expenses/receipt-input.js';
 import {CATEGORIES,localDate} from './js/expenses/receipt-core.js';
-import {odemePlani as ortakOdemePlani, satir as ortakOdemeSatiri, vade as ortakVade, ucretsizBilgisi as ortakUcretsizBilgisi} from "./js/finans/core.js?v=290";
+import {odemePlani as ortakOdemePlani, satir as ortakOdemeSatiri, vade as ortakVade, ucretsizBilgisi as ortakUcretsizBilgisi} from "./js/finans/core.js?v=291";
 import {ucretsizAlanlari as ortakUcretsizAlanlari} from "./js/finans/odemeler/ucretsiz.js?v=3";
 import {
   IZIN_TURLERI as PERSONEL_IZIN_TURLERI,
@@ -14611,7 +14611,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v309-ogrenci-listesi";
+window.PORTAL_SURUM = "v310-aidat-yeni";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15966,6 +15966,7 @@ const OZELLIK_VARSAYILAN = {
   // EGP · Ebeveyn Geliştirme Programı (portal + ZEKY; js/egp/egp.mjs EGP_VARSAYILAN ile aynı)
   egp: true, egpKitapKulubu: true, egpEgitimler: true,
   egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,
+  yeniAidatEkrani: false,  // Öğrenci kartı › Aidat: Ücret ve Plan + Ödemeler (peşin barı, bölerek tahsilat)
   yeniOgrenciListesi: false, // Öğrenciler: yeni liste (yaş, anne-baba telefon, ödeme barı, sınıf sınıf Excel)
   okulYolu: false           // Veli ana sayfası: okula tahmini yol süresi (ZEKY ile ortak; sunucu kurulunca açılır)
   // Gelecekte: okulZili, girisCikisOnay, anketModulu, vb.
@@ -15983,6 +15984,7 @@ const OZELLIK_ETIKETLERI = {
   egpAyinOnerileri: { ad: "EGP · Ayın önerileri", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. İçerik eklenince açın." },
   egpBlog: { ad: "EGP · Blog yazıları", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Yazılar eklenince açın." },
   egpPodcast: { ad: "EGP · Podcast", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Bölümler eklenince açın." },
+  yeniAidatEkrani: { ad: "Yeni aidat ekranı", aciklama: "Öğrenci kartı › Aidat: Ücret ve Plan (4 kart + anlaşma özeti) ve Ödemeler (peşin barı, hareketler, fatura durumu, ödemeyi kalemlere bölerek tahsilat). Kapalıyken yalnız \"Yeni aidat ekranını dene\" diyen kurucu müdürde açılır." },
   yeniOgrenciListesi: { ad: "Yeni öğrenci listesi", aciklama: "Öğrenciler sayfasında yeni liste: yaş (ay), anne-baba ve telefonları, aylık ücret ve ödeme barı, sınıf sınıf Excel. Kapalıyken yalnız \"Yeni görünümü dene\" diyen kurucu müdürde açılır." },
   isbasiFaturaKes: { ad: "İşbaşı'nda Faturayı Kes", aciklama: "Fatura taslağı penceresinde İşbaşı'na fatura kesme düğmesi (kurucu müdür, müdür, muhasebe). Şu an İşbaşı test ortamına bağlı." }
 };
@@ -45686,7 +45688,94 @@ window.openAyarModal = async function(ogrenciId) {
   recalcTotals();
   
   document.getElementById("ayarModal").classList.add("active"); if (typeof ogrenciModalRolAyari === "function") ogrenciModalRolAyari();
+  aidatYeniHazirla();
 };
+
+// ============ YENİ AİDAT EKRANI (bayrak: yeniAidatEkrani) ============
+// Bayrak kapalıyken yalnız "dene" diyen kurucu müdürde açılır (tercih bu tarayıcıda).
+// Modül yüklenemezse eski ekran kalır. Form alanları ve saveAyarlar aynıdır.
+const AIDAT_YENI_TERCIH = "bcka.yeniAidat";
+let aidatYeniModul = null, aidatYeniHata = false;
+function aidatYeniTercih() { try { return localStorage.getItem(AIDAT_YENI_TERCIH) || ""; } catch { return ""; } }
+function aidatYeniBayrak() { return (typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.yeniAidatEkrani === true; }
+function aidatYeniAcikMi() {
+  if (aidatYeniHata || !finansGorebilir()) return false;
+  const t = aidatYeniTercih();
+  if (t === "0") return false;
+  if (aidatYeniBayrak()) return true;
+  return t === "1" && (isAdmin || aktifKullaniciRol === "kurucu_mudur");
+}
+function aidatYeniDenenebilir() {
+  return finansGorebilir() && !aidatYeniHata && (aidatYeniBayrak() || isAdmin || aktifKullaniciRol === "kurucu_mudur");
+}
+function aidatFormAyari() {
+  const sayiOku = id => parseFloat(document.getElementById(id)?.value) || 0;
+  const p = pesinAyarOku(), u = ucretsizAyarOku();
+  const baslangic = document.getElementById("ayarBaslangic")?.value || "";
+  const taksit = parseInt(document.getElementById("ayarTaksit")?.value) || 12;
+  const n = baslangic ? (getAyListesi(baslangic, taksit).length || taksit) : taksit;
+  const mevcut = (currentOgrenci && ayarListesi[currentOgrenci.id]?.aidatAyarlari) || {};
+  return {
+    aylikAidat: sayiOku("ayarAidat"), gercekAySayisi: n, taksitSayisi: n, baslangicAyi: baslangic,
+    indirimOrani: sayiOku("ayarIndirim"), indirimNedeni: (document.getElementById("ayarIndirimNedeni")?.value || "").trim(),
+    hesapTuru: document.querySelector('input[name="ayarHesapTuru"]:checked')?.value || "esit",
+    onOdeme: sayiOku("ayarOnOdeme"), iDonemAylik: mevcut.iDonemAylik || 0, iiDonemAylik: mevcut.iiDonemAylik || 0,
+    pesinTuru: p.tur, pesinOdeme: p.tur === "tam", pesinIndirimOrani: p.tur ? p.oran : 0, kismiPesinTutar: p.tur === "kismi" ? p.kismi : 0,
+    kismiKalanSekli: p.tur === "kismi" ? p.kalanSekli : "", kismiKalanAyi: p.tur === "kismi" ? p.kalanAyi : "", pesinOdemeTarihi: mevcut.pesinOdemeTarihi || "",
+    digerUcretler: {
+      egitimMateryali: sayiOku("ayarDigerEgitimMateryali"), okulKiyafeti: sayiOku("ayarDigerOkulKiyafeti"),
+      ormanKiyafeti: sayiOku("ayarDigerOrmanKiyafeti"), servis1: sayiOku("ayarDigerServis1"), servis2: sayiOku("ayarDigerServis2")
+    },
+    ucretsizTuru: u.tur === "meb" ? "ucretsiz" : u.tur, mebOncelikli: u.tur === "meb", mahsupKapsam: u.kapsam,
+    mahsupAylikTutar: u.aylik, digerUcretsiz: u.diger, ucretsizNot: u.not
+  };
+}
+// Tahsilat ya da başka bir kayıt sonrası: yerel kopya ve kayıt imzası sunucudakiyle eşitlenir,
+// böylece sonraki "Kaydet" yeni hareketleri eski veriyle ezmez.
+window.aidatKaydiYenilendi = function(ogrenciId, veri) {
+  if (!ogrenciId || !veri) return;
+  ayarListesi[ogrenciId] = veri;
+  if (currentOgrenci?.id === ogrenciId) {
+    aidatIlkImza = maliKayitImzasi(veri);
+    if (typeof renderAylikOdeme === "function") { try { renderAylikOdeme(); } catch {} }
+  }
+  aidatYeniModul?.aidatYeniYenile?.();
+  try { renderTable(); updateStats(); } catch {}
+};
+function aidatYeniBaglam() {
+  const o = currentOgrenci;
+  const id = o.id;
+  return {
+    ogrenciId: id, donem: AKTIF_DONEM, ogrenciAdi: o.ogrenciAdSoyad || "",
+    veri: () => ayarListesi[id] || null,
+    formAyari: aidatFormAyari,
+    yenile: async () => {
+      const snap = await getDocFromServer(doc(db, "ogrenciler", id, "donemler", AKTIF_DONEM));
+      if (snap.exists()) window.aidatKaydiYenilendi(id, snap.data());
+    },
+    denemeModu: !aidatYeniBayrak(),
+    eskiyeDon: () => { try { localStorage.setItem(AIDAT_YENI_TERCIH, "0"); } catch {} showToast("Eski aidat ekranına dönülüyor…"); setTimeout(() => location.reload(), 600); }
+  };
+}
+function aidatYeniDenemeSeridi() {
+  const panel = document.getElementById("panel-aidat");
+  if (!panel || document.getElementById("aidatYeniDeneSerit") || !aidatYeniDenenebilir()) return;
+  const d = document.createElement("div");
+  d.id = "aidatYeniDeneSerit";
+  d.style.cssText = "display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#F7F5FF;border:1px solid #DDD6FF;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#4A5169;";
+  d.innerHTML = '<span><strong style="color:#4B32C3;">Yeni aidat ekranı hazır:</strong> Ücret ve Plan + Ödemeler, peşin barı, ödemeyi kalemlere bölerek tahsilat.</span><button type="button" style="height:34px;padding:0 14px;border-radius:10px;border:0;background:#4B32C3;color:#fff;font-weight:600;cursor:pointer;">Yeni aidat ekranını dene</button>';
+  d.querySelector("button").onclick = () => { try { localStorage.setItem(AIDAT_YENI_TERCIH, "1"); } catch {} aidatYeniHazirla(); };
+  panel.prepend(d);
+}
+function aidatYeniHazirla() {
+  if (!currentOgrenci) return;
+  if (!aidatYeniAcikMi()) { aidatYeniDenemeSeridi(); return; }
+  const ac = () => { if (currentOgrenci) aidatYeniModul.aidatYeniAc(aidatYeniBaglam()); };
+  if (aidatYeniModul) { ac(); return; }
+  import("./js/finans/aidat-yeni.js?v=1")
+    .then(m => { aidatYeniModul = m; ac(); })
+    .catch(e => { aidatYeniHata = true; console.warn("Yeni aidat ekranı yüklenemedi, eski ekran kullanılıyor:", e?.message); document.getElementById("aidatYeniDeneSerit")?.remove(); });
+}
 
 window.closeAyarModal = function() {
   document.getElementById("ayarModal").classList.remove("active");
@@ -46928,7 +47017,7 @@ function trObj(o) {
 // Türkçe harfler olduğu gibi basılır, tablolar sabit genişlikte kaymaz. PDF, yazdırma
 // penceresindeki "PDF olarak kaydet" ile alınır.
 async function ciktiModulleri() {
-  const [y, f] = await Promise.all([import('./js/cikti/sozlesme-yazdir.js?v=1'), import('./js/finans/core.js?v=290')]);
+  const [y, f] = await Promise.all([import('./js/cikti/sozlesme-yazdir.js?v=1'), import('./js/finans/core.js?v=291')]);
   return {y, f};
 }
 // Formdaki aidat bilgisi kayıtlı olandan farklıysa çıktı kaydetmeden alınmaz (plan kayıttan üretilir).

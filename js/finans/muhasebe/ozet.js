@@ -7,7 +7,7 @@
 // Renkler her yerde aynı anlamdadır: yeşil gelir, mercan gider, lacivert net,
 // amber bekleyen, kırmızı gecikmiş, mor fatura.
 // ═══════════════════════════════════════════════════════════════
-import {esc,para,bugun} from '../core.js?v=290';
+import {esc,para,bugun} from '../core.js?v=291';
 import {okulVerisi} from '../data.js?v=257';
 import {faturaKayitlariOku} from '../odemeler/sayfa.js?v=13';
 import {muhasebeOzeti,degisim,ayKisa,GIDER_GRUPLARI} from './hesap.js?v=3';

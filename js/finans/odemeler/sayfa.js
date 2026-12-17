@@ -7,7 +7,7 @@
 // Bu sayfa ödeme tutarı yazmaz; ödemeler öğrenci hesabından ve veli
 // bildirimi onayından girilir, burada aynı kayıttan anında hesaplanır.
 // ═══════════════════════════════════════════════════════════════
-import {esc,para,bugun,kurus,tlCoz,tlGirdi} from '../core.js?v=290';
+import {esc,para,bugun,kurus,tlCoz,tlGirdi} from '../core.js?v=291';
 import {okulVerisi,sinirliMap} from '../data.js?v=257';
 import {theme} from '../invoices/ui.js?v=260';
 import {readDrafts,draftRows} from '../invoices/drafts.js?v=259';
