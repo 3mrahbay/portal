@@ -24,6 +24,15 @@ Ayarlar (isteğe bağlı): `ayarlar/donemRaporu` → `kurucuMudurAd`, `profil`, 
 **Resim / çalışma değiştir (18 Ara 2026):** Her bölümde ve önizlemedeki her kartta "Resmi / çalışmayı değiştir" penceresi. Kaynak: gelişim belgesindeki aşama fotoğrafları + `galeri` (yalnız `durum=='onaylandi'`, çocuğa özel `ogrenciId`/`hedefOgrenciId`, eğitim kaydı, fotoğraf, dönem içi). Kazanımlı fotoğraf o çalışmaya; kazanımsız eğitim fotoğrafı aynı alanın "diğer fotoğraflar"ına (yalnız resmi değiştirir). Sınıf fotoğrafları (başka çocuklar) gelmez. Seçim: `secimler[bolumId]` metin (yalnız çalışma) ya da `{anahtar, foto}` (`foto` = galeri kimliği); onayı kalkan fotoğraf yerine çalışmanın varsayılan fotoğrafı görünür. Kural değişikliği gerekmedi (`secimler` map).
 Kayıt: yeni belge `setDoc`, var olan `updateDoc` (iç içe birleştirme olmasın diye; kaldırılan seçim gerçekten silinir). 1,5 sn gecikmeli otomatik kayıt, sıralı kuyruk.
 
+## Program raporları (18 Ara 2026, 2. aşamanın ilk parçası)
+
+Düzenleyicide sekmeler: Ana rapor · Orman Okulu · Değerler · İngilizce. Çekirdek `js/donem-raporu-program.mjs` (saf; ZEKY'ye kopyalanacak), iki A4 sayfa.
+- Belge: `donemRaporlari/{ogrenciId}__{donem}__{yariyil}__{orman|degerler|ingilizce}`, `tur` = program, `durum` taslak/tamam. Alanlar: hazirlayan, not, ozet (boşsa otomatik), kareler [{anahtar, foto}] ≤3, notSec ≤3 (orman), davranislar {ay: [index]} (değerler), kelimeler {en: 0|1|2}, kaliplar, beceriler {dinle|konus|sarki|katil: 1–4} (ingilizce).
+- Okunan veri: orman `ayarlar/ormanBecerileri` (yoksa 9 varsayılan beceri), `ogrenciGelisim.orman.beceriler/oturumNotlari`, `ormanMufredat/{YYYY-MM}.month.name`; değerler `ayarlar/degerlerProgram`, `ogrenciGelisim.degerlerAylik` (S/T/U) ve `degerlerGozlem/{YYYY-MM}` (portal gozlendi/gelisiyor/destek, ZEKY T/P/I → S/T/U); ingilizce `ayarlar/ingilizceProgram` (dönem aylarındaki üniteler). Dönem ayları: 1. dönem Eylül–Ocak, 2. dönem Şubat–Haziran.
+- Yazan: yönetim/koordinatör, çocuğun sınıf öğretmeni, o programın öğretmeni (kendi sınıfları). Program öğretmeni ana raporu görmez; listede kendi program raporunun durumunu görür.
+- Ana rapora: kaydedilmiş program raporunun özeti program kartının altına gelir. "Tümünü yazdır" = ana rapor + bilgi olan program raporları.
+- Kural: rol her kontrolde bir kez okunur (`drOkur(personelRol())` vb.) — aksi hâlde program öğretmeninde 1000 ifade sınırı aşılıyordu.
+
 ## Roller ve akış
 
 taslak → onayda (öğretmen gönderir) → onaylandi (koordinatör/müdür/kurucu) → verildi (görüşmede verildi).
