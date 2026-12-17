@@ -116,8 +116,8 @@ test('index.html: yeni liste bayrak arkasında, menü ortak fonksiyonda, sürüm
   assert.match(html, /function ogrenciDurumMenuHtml\(o, ayar\)/);
   assert.match(html, /const durumMenu = ogrenciDurumMenuHtml\(o, ayar\);/);
   assert.match(html, /import\("\.\/js\/ogrenci-liste-yeni\.js\?v=1"\)/);
-  assert.match(html, /window\.PORTAL_SURUM = "v309-ogrenci-listesi"/);
+  const surum = html.match(/window\.PORTAL_SURUM = "([^"]+)"/)?.[1];
   const sw = readFileSync(new URL('../serviceworker.js', import.meta.url), 'utf8');
-  assert.match(sw, /CACHE_VERSION = "v309-ogrenci-listesi"/);
+  assert.ok(surum && sw.includes(`CACHE_VERSION = "${surum}"`), 'portal ve service worker sürümü aynı');
   for (const f of ['ogrenci-liste-yeni.js?v=1', 'ogrenci-liste-yeni-core.js?v=1', 'ogrenci-liste-kitap.js?v=1']) assert.ok(sw.includes(f), f);
 });
