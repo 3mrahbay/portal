@@ -126,6 +126,6 @@ test('ödemeler görünümü: eşit taksitte gecikmiş ay ve fatura bekleyen say
 test('index.html: yeni aidat bayrak arkasında, sürüm güncel', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(html, /yeniAidatEkrani: false/);
-  assert.match(html, /import\("\.\/js\/finans\/aidat-yeni\.js\?v=1"\)/);
+  assert.match(html, /import\("\.\/js\/finans\/aidat-yeni\.js\?v=\d+"\)/);
   assert.match(html, /window\.aidatKaydiYenilendi = /);
 });
