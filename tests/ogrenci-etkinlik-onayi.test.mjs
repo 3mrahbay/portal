@@ -51,3 +51,55 @@ test("yönetim kartı özet kutularını ve çocuk kartlarını üretir", () => 
   assert.equal((html.match(/data-oeo-durum=/g) || []).length, 3);
   assert.ok(html.indexOf("Ali") < html.indexOf("Ece"), "katılacaklar önce gelir");
 });
+
+test("veli bildirimi etkinlik bitince kalkar, yönetim süreyi değiştirebilir", () => {
+  assert.equal(m.etkinlikDurumu(e, new Date("2026-12-16T12:29:00")), "acik");
+  assert.equal(m.etkinlikDurumu(e, new Date("2026-12-16T12:31:00")), "bitti");
+  assert.equal(m.ogrenciEtkinlikleri([e], new Date("2026-12-16T23:47:00")).length, 0, "aynı gün akşam artık görünmez");
+  const uzat = { ...e, veliBildirimBitis: "2026-12-17T18:00" };
+  assert.equal(m.ogrenciEtkinlikleri([uzat], new Date("2026-12-17T10:00:00")).length, 1);
+  assert.equal(m.yanitAcikMi(uzat, new Date("2026-12-17T10:00:00")), false, "yanıt yine başlangıçta kapanır");
+  const kisalt = { ...e, veliBildirimBitis: "2026-12-15T20:00" };
+  assert.equal(m.ogrenciEtkinlikleri([kisalt], new Date("2026-12-15T21:00:00")).length, 0);
+  assert.equal(m.etkinlikDurumu({ ...e, endTime: "" }, new Date("2026-12-16T11:30:00")), "bitti", "bitiş yoksa başlangıç");
+});
+
+test("elle sonlandırılan etkinlik velilere görünmez ama yönetimde kalır", () => {
+  const kapali = { ...e, sonlandirildi: { zaman: "2026-12-15T13:00:00Z", kim: "y@x" } };
+  const simdi = new Date("2026-12-15T14:00:00");
+  assert.equal(m.etkinlikDurumu(kapali, simdi), "sonlandirildi");
+  assert.equal(m.ogrenciEtkinlikleri([kapali], simdi).length, 0);
+  assert.equal(m.yanitAcikMi(kapali, simdi), false);
+  assert.equal(m.yanitBekleyenler([kapali], [], [{ id: "a", sinif: "Lavanta" }], o => o.sinif, simdi).length, 0);
+  assert.deepEqual(m.yonetimEtkinlikleri([kapali], simdi).map(x => x.id), ["evt-1"]);
+});
+
+test("yönetim listesi: açık olanlar önce, geçmiş yeni önce; ay ay gruplanır", () => {
+  const ev = (id, date) => ({ ...e, id, date });
+  const simdi = new Date("2026-12-15T12:00:00");
+  const l = [ev("eski", "2026-10-02"), ev("yakin", "2026-12-20"), ev("gecen", "2026-11-05"), ev("uzak", "2027-01-10"), { id: "x", status: "published", katilimciTuru: "anneler", date: "2026-12-20" }];
+  assert.deepEqual(m.yonetimEtkinlikleri(l, simdi).map(x => x.id), ["yakin", "uzak", "gecen", "eski"]);
+  const g = m.aylaraGore(m.yonetimEtkinlikleri(l, simdi));
+  assert.deepEqual(g.map(x => x.baslik), ["Ocak 2027", "Aralık 2026", "Kasım 2026", "Ekim 2026"]);
+});
+
+test("yönetim kartı kapalıyken yalnız başlık ve sayılar görünür", () => {
+  const oz = m.sinifOzeti([{ id: "a", ad: "Ali", sinif: "Lavanta" }], {});
+  const kapali = m.yonetimEtkinlikHTML(e, oz, [], t => String(t), { acik: false, simdi: new Date("2026-12-15T12:00:00") });
+  assert.ok(kapali.includes("Velilere açık"));
+  assert.ok(kapali.includes('aria-expanded="false"'));
+  assert.equal((kapali.match(/data-oeo-durum=/g) || []).length, 0);
+  const acik = m.yonetimEtkinlikHTML(e, oz, [], t => String(t), { acik: true, simdi: new Date("2026-12-15T12:00:00") });
+  assert.ok(acik.includes("Etkinliği sonlandır"));
+  assert.ok(acik.includes('type="datetime-local"'));
+  const son = m.yonetimEtkinlikHTML({ ...e, sonlandirildi: { zaman: "2026-12-15T13:00:00" } }, oz, [], t => String(t), { acik: true });
+  assert.ok(son.includes("Sonlandırıldı") && son.includes("Yeniden aç"));
+});
+
+test("veli kartı: seçim yoksa bütün yanıtlar verilince küçük başlar", () => {
+  assert.equal(m.kartKucukMu(null, false), false);
+  assert.equal(m.kartKucukMu(null, true), true);
+  assert.equal(m.kartKucukMu("0", true), false);
+  assert.equal(m.kartKucukMu("1", false), true);
+  assert.equal(m.kisaOzet([{ id: "a", ogrenciAdSoyad: "Ali Can" }, { id: "b", ogrenciAdSoyad: "Ece" }], { a: { katilimDurumu: "katilacak" } }), "Ali: Katılacak · Ece: Yanıt bekleniyor");
+});
