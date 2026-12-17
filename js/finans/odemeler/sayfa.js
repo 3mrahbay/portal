@@ -10,12 +10,12 @@
 import {esc,para,bugun,kurus,tlCoz,tlGirdi} from '../core.js?v=290';
 import {okulVerisi,sinirliMap} from '../data.js?v=257';
 import {theme} from '../invoices/ui.js?v=260';
-import {readDrafts,draftRows} from '../invoices/drafts.js?v=258';
-import {zenginlestir} from '../invoices/workspace.js?v=266';
-import {faturaDurumu,DURUMLAR,yetkili as faturaYetkili,faturaKes} from '../invoices/sayfa.js?v=268';
+import {readDrafts,draftRows} from '../invoices/drafts.js?v=259';
+import {zenginlestir} from '../invoices/workspace.js?v=267';
+import {faturaDurumu,DURUMLAR,yetkili as faturaYetkili,faturaKes} from '../invoices/sayfa.js?v=269';
 import {hesapAc,hatirlatmaAc} from '../payment-workspace.js';
 import {hesapOku,hatirlatmaTaslagi,hatirlatmaGonder,planSatiriImzasi} from '../payment-actions.js';
-import {TAHSILAT_YONTEMLERI,muhasebeTahsilatiKaydet,muhasebeTahsilatiGeriAl} from './tahsilat.js?v=2';
+import {TAHSILAT_YONTEMLERI,muhasebeTahsilatiKaydet,muhasebeTahsilatiGeriAl} from './tahsilat.js?v=3';
 import {ucretsizPenceresi} from './ucretsiz.js?v=3';
 import {kismiPenceresi, kismiNeden, ayAdi} from './kismi.js?v=2';
 import {
