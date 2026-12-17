@@ -13983,7 +13983,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <div class="cikti-intro">
           <div class="cikti-intro-left">
             <strong><i data-lucide="printer" style="width:14px;height:14px;vertical-align:-2px;"></i> Sözleşme Çıktısı</strong>
-            <small>Tüm alanlar doldurulduktan sonra MEB formatında çıktı alın</small>
+            <small>MEB formatında sözleşme ve ödeme planı. PDF için yazdırma penceresinde “PDF olarak kaydet”i seçin.</small>
           </div>
         </div>
 
@@ -14002,8 +14002,8 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
           <button class="btn-cikti btn-cikti-pdf" onclick="sozlesmeCiktiPDF()">
             <div class="btn-cikti-icon"><i data-lucide="file" style="width:15px;height:15px;vertical-align:-2px;"></i></div>
             <div class="btn-cikti-content">
-              <strong>PDF İndir</strong>
-              <small>Yazdırmaya hazır, imza için</small>
+              <strong>Yazdır / PDF</strong>
+              <small>Sözleşme + ödeme planı, tek tıkla</small>
             </div>
           </button>
           <button class="btn-cikti btn-cikti-word" onclick="sozlesmeCiktiWord()">
@@ -14023,8 +14023,8 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
           <button class="btn-cikti" onclick="odemePlaniPDFCiktisi()" style="border-color:#c4b5fd; background:#faf5ff;">
             <div class="btn-cikti-icon"><i data-lucide="calendar-days" style="width:15px;height:15px;vertical-align:-2px;"></i></div>
             <div class="btn-cikti-content">
-              <strong>Ödeme Planı PDF</strong>
-              <small>Aylık ödeme takvimi</small>
+              <strong>Ödeme Planı Yazdır / PDF</strong>
+              <small>Yalnız ödeme takvimi</small>
             </div>
           </button>
         </div>
@@ -14611,7 +14611,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v307-eski-odeme-donusumu";
+window.PORTAL_SURUM = "v308-cikti-yazdir";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -31678,24 +31678,12 @@ window.ogrenciEgitimIslem = function(id, islem) {
   if (islem === "gozlem") {
     window.zekyGelismisGozlemAcCore(id, ad || "Öğrenci", sinif);
   } else if (islem === "gelisim") {
-    // Öğrenci kartı → Gelişim sekmesi
-    if (typeof openAyarModal === "function") {
-      openAyarModal(id);
-      setTimeout(() => {
-        const tb = document.querySelector('[data-modal-tab="gelisim"]');
-        if (tb) tb.click();
-      }, 420);
-    } else git("egitim");
+    // Gelişim takibi Eğitim bölümünde (öğrenci kartında Gelişim sekmesi yok)
+    git("egitim");
   } else if (islem === "rapor") {
     // Öğrenci bazlı gelişim raporu
     if (typeof ogrenciGelisimRaporuAc === "function") ogrenciGelisimRaporuAc(id);
-    else if (typeof openAyarModal === "function") {
-      openAyarModal(id);
-      setTimeout(() => {
-        const tb = document.querySelector('[data-modal-tab="gelisim"]');
-        if (tb) tb.click();
-      }, 420);
-    } else git("egitim");
+    else git("egitim");
   } else if (islem === "devamsizlik") {
     git("devamsizlik");
   } else if (islem === "galeri") {
@@ -41436,6 +41424,7 @@ window.ogretmenRolMu = function() {
 
 // Öğrenci kartı öğretmende açılınca doğrudan Gelişim sekmesi
 window.ogrenciModalRolAyari = function() {
+  return; // Gelişim sekmesi öğrenci kartından kaldırıldı (Eğitim bölümünde takip edilir)
   if (!ogretmenRolMu()) return;
   setTimeout(() => {
     const gel = document.querySelector('[data-modal-tab="gelisim"]');
@@ -45665,12 +45654,14 @@ const MODAL_SEKME_YETKILERI = {
   veli:     ["kurucu_mudur", "mudur"],
   kayit:    ["kurucu_mudur", "mudur", "egitim_koordinator", "muhasebe", "ogretmen"],
   aidat:    ["kurucu_mudur", "mudur", "muhasebe"], // Öğretmen + Eğitim Koord. göremez (mali)
-  gelisim:  ["kurucu_mudur", "mudur", "egitim_koordinator", "ogretmen"], // Muhasebe göremez (eğitim)
+  // Gelişim takibi Eğitim bölümünde yapılır (17 Ara 2026 kararı): öğrenci kartında kimseye gösterilmez.
+  gelisim:  [],
   sozlesme: ["kurucu_mudur", "mudur", "muhasebe"], // Öğretmen + Eğitim Koord. göremez (mali)
   cikti:    ["kurucu_mudur", "mudur", "muhasebe"]  // Çıktı = sözleşme/mali içerik
 };
 
 function modalSekmesineErisim(sekmeAdi) {
+  if (sekmeAdi === "gelisim") return false;
   if (isAdmin) return true;
   const izinli = MODAL_SEKME_YETKILERI[sekmeAdi];
   if (!izinli) return true;
@@ -46859,517 +46850,78 @@ function trObj(o) {
 }
 
 // ============ ÖDEME PLANI PDF ÇIKTISI (aylık ödeme takvimi) ============
+// ── Sözleşme / ödeme planı çıktısı: tarayıcı yazdırma motoruyla (js/cikti/sozlesme-yazdir.js).
+// Türkçe harfler olduğu gibi basılır, tablolar sabit genişlikte kaymaz. PDF, yazdırma
+// penceresindeki "PDF olarak kaydet" ile alınır.
+async function ciktiModulleri() {
+  const [y, f] = await Promise.all([import('./js/cikti/sozlesme-yazdir.js?v=1'), import('./js/finans/core.js?v=290')]);
+  return {y, f};
+}
+// Formdaki aidat bilgisi kayıtlı olandan farklıysa çıktı kaydetmeden alınmaz (plan kayıttan üretilir).
+function ciktiKaydedilmemisDegisiklik() {
+  const a = (ayarListesi[currentOgrenci?.id] || {}).aidatAyarlari || {};
+  const gv = id => document.getElementById(id)?.value;
+  const sayi = v => (v === undefined || v === null || v === '') ? null : Number(v);
+  const farkli = (form, kayit) => form !== null && kayit !== null && Math.abs(form - kayit) > 0.004;
+  return farkli(sayi(gv('ayarAidat')), sayi(a.aylikAidat)) || (gv('ayarBaslangic') && a.baslangicAyi && gv('ayarBaslangic') !== a.baslangicAyi)
+    || farkli(sayi(gv('ayarOnOdeme')), sayi(a.onOdeme ?? 0));
+}
+async function odemePlaniGovdesi(y, f, logoOkul) {
+  const o = currentOgrenci, kayit = ayarListesi[o.id] || {}, a = kayit.aidatAyarlari || {};
+  const veliAd = kayit.anne?.adSoyad || kayit.baba?.adSoyad || kayit.veli?.adSoyad || o.veliAdi || '';
+  const ub = f.ucretsizBilgisi ? f.ucretsizBilgisi(a) : {tur: ''};
+  const planAd = [f.PLAN_TURLERI?.[f.planTuru?.(a)] || '', ub.tur ? (f.UCRETSIZ_TURLERI?.[ub.tur] || '') : ''].filter(Boolean).join(' · ');
+  return y.odemePlaniGovdeHtml({okulAdi: 'ÖZEL BİR ÇİÇEK KOLEJİ ANAOKULU', donem: AKTIF_DONEM, ogrenciAd: o.ogrenciAdSoyad || o.adSoyad || '',
+    sinif: o.sinif || '', program: a.programTuru || o.programTuru || '', veliAd, planAd, plan: f.odemePlani(kayit), logoOkul});
+}
+async function sozlesmeBelgesi({planEkle = true} = {}) {
+  const veri = toplaSozlesmeVerisi();
+  if (!veri) throw new Error('Veri alınamadı');
+  if (!veri.sablon) throw new Error('Önce sözleşme şablonunu yükleyin');
+  const {y, f} = await ciktiModulleri();
+  const logolar = {logoOkul: typeof LOGO_OKUL_BASE64 !== 'undefined' ? LOGO_OKUL_BASE64 : '', logoMeb: typeof LOGO_MEB_BASE64 !== 'undefined' ? LOGO_MEB_BASE64 : '', formatTL, formatTarih};
+  let govde = y.sozlesmeGovdeHtml(veri, olusturSozlesmeMetni(veri), logolar);
+  if (planEkle) govde += '<div class="sayfa-break"></div>' + await odemePlaniGovdesi(y, f, logolar.logoOkul);
+  return {y, html: y.belgeHtml(`Sözleşme - ${veri.ogrenci.adSoyad || ''}`, govde)};
+}
 window.odemePlaniPDFCiktisi = async function() {
   try {
     if (!currentOgrenci) { showToast("Önce bir öğrenci seçin", "error"); return; }
-    await window.portalAracYukle("pdf");
-    if (typeof window.jspdf === "undefined") { showToast("PDF kütüphanesi yüklenemedi", "error"); return; }
-    showToast("Ödeme planı hazırlanıyor...");
-
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-    const margin = 16;
-    const pageW = pdf.internal.pageSize.getWidth();
-    const contentW = pageW - margin * 2;
-
-    const tr = (s) => String(s == null ? "" : s)
-      .replace(/ı/g,"i").replace(/İ/g,"I").replace(/ş/g,"s").replace(/Ş/g,"S")
-      .replace(/ğ/g,"g").replace(/Ğ/g,"G").replace(/ü/g,"u").replace(/Ü/g,"U")
-      .replace(/ö/g,"o").replace(/Ö/g,"O").replace(/ç/g,"c").replace(/Ç/g,"C");
-    const fTL = (n) => (Math.round(Number(n) || 0)).toLocaleString("tr-TR") + " TL";
-
-    // ---- VERİ ----
-    const ogrAd = currentOgrenci.ogrenciAdSoyad || currentOgrenci.adSoyad || "";
-    const sinif = currentOgrenci.sinif || "";
-    const ayarObj = (ayarListesi[currentOgrenci.id]) || {};
-    const a = ayarObj.aidatAyarlari || {};
-    const aylikOdemeler = ayarObj.aylikOdemeler || {};
-    const program = a.programTuru || currentOgrenci.programTuru || "Tam Gun";
-    const veliAd = (ayarObj.anne && ayarObj.anne.adSoyad) || (ayarObj.baba && ayarObj.baba.adSoyad)
-                 || (ayarObj.veli && ayarObj.veli.adSoyad) || currentOgrenci.veliAdi || "-";
-
-    const gv = (id) => document.getElementById(id)?.value;
-    const aidat = parseFloat(gv("ayarAidat")) || Number(a.aylikAidat) || 0;
-    const taksit = parseInt(gv("ayarTaksit")) || getGercekOdemeSayisi(a.baslangicAyi || getDefaultBaslangic(), Number(a.taksitSayisi) || 10);
-    const baslangic = gv("ayarBaslangic") || a.baslangicAyi || "";
-    const onOdeme = parseFloat(gv("ayarOnOdeme")) || Number(a.onOdeme) || 0;
-    const iDonemAylik = Number(a.iDonemAylik) || aidat;
-    const iiDonemAylik = Number(a.iiDonemAylik) || aidat;
-    const secTur = document.querySelector('input[name="ayarHesapTuru"]:checked')?.value;
-    const esitTaksit = (secTur === "esit") || (a.hesapTuru === "esit")
-                    || ((onOdeme <= 0) && (iDonemAylik === iiDonemAylik));
-
-    if (!baslangic || aidat <= 0) { showToast("Aidat ve kayit ayi bilgisi eksik", "error"); return; }
-
-    // ---- BAŞLIK + LOGO ----
-    let y = margin;
-    try {
-      if (typeof LOGO_OKUL_BASE64 !== "undefined") pdf.addImage(LOGO_OKUL_BASE64, "PNG", margin, y - 2, 22, 22);
-    } catch(e) {}
-
-    pdf.setFont("helvetica", "bold"); pdf.setFontSize(14); pdf.setTextColor(30,30,30);
-    pdf.text(tr("OZEL BIR CICEK KOLEJI ANAOKULU"), pageW/2, y + 5, { align: "center" });
-    pdf.setFontSize(11.5);
-    pdf.text(tr("ODEME PLANI"), pageW/2, y + 11, { align: "center" });
-    pdf.setFont("helvetica", "normal"); pdf.setFontSize(9); pdf.setTextColor(90,90,90);
-    const donemAd = (typeof AKTIF_DONEM !== "undefined" ? AKTIF_DONEM : "");
-    pdf.text(tr(donemAd + " Egitim ve Ogretim Yili"), pageW/2, y + 16.5, { align: "center" });
-    y += 24;
-    pdf.setDrawColor(200,200,200); pdf.setLineWidth(0.3);
-    pdf.line(margin, y, pageW - margin, y); y += 6;
-
-    // ---- ÖĞRENCİ BİLGİ TABLOSU ----
-    const planTuruAd = esitTaksit ? "Normal Kayit (esit odeme)" : "Erken Kayit (on odemeli)";
-    pdf.autoTable({
-      startY: y,
-      body: [
-        ["Ogrenci", tr(ogrAd)],
-        ["Sinif / Program", tr(sinif + "  /  " + program)],
-        ["Veli", tr(veliAd)],
-        ["Odeme Plani", tr(planTuruAd)]
-      ],
-      theme: "grid",
-      styles: { font: "helvetica", fontSize: 9, cellPadding: 2.2, lineColor: [215,215,215], lineWidth: 0.2 },
-      columnStyles: {
-        0: { cellWidth: contentW * 0.28, fontStyle: "bold", fillColor: [250,250,250], textColor: [60,60,60] },
-        1: { cellWidth: contentW * 0.72 }
-      },
-      margin: { left: margin, right: margin }
-    });
-    y = pdf.lastAutoTable.finalY + 6;
-
-    // ---- ÖDEME SATIRLARI ----
-    const ayListesi = (typeof getAyListesi === "function" && baslangic) ? getAyListesi(baslangic, taksit) : [];
-    const rows = [];
-    let toplamTaksit = 0;
-
-    if (onOdeme > 0) {
-      const onOd = aylikOdemeler["__onOdeme"] || {};
-      rows.push(["-", "Pesinat / On Odeme", fTL(onOdeme), onOd.odendi ? "Odendi" : "Bekliyor"]);
-    }
-    ayListesi.forEach((ay, i) => {
-      const od = aylikOdemeler[ay.ayKod] || {};
-      let tutar;
-      if (od.beklenenTutar !== undefined && od.beklenenTutar !== null && od.beklenenTutar !== "") {
-        tutar = parseFloat(od.beklenenTutar);
-      } else {
-        tutar = (ay.ay >= 9 || ay.ay <= 1) ? iDonemAylik : iiDonemAylik;
-      }
-      toplamTaksit += tutar;
-      const durum = od.odendi ? "Odendi" : ((parseFloat(od.odenenTutar) || 0) > 0 ? "Kismi" : "Bekliyor");
-      rows.push([String(i + 1), tr(ay.tam), fTL(tutar), durum]);
-    });
-
-    pdf.autoTable({
-      startY: y,
-      head: [["#", "Donem", "Tutar", "Durum"]],
-      body: rows,
-      theme: "grid",
-      styles: { font: "helvetica", fontSize: 9, cellPadding: 2.2, lineColor: [215,215,215], lineWidth: 0.2 },
-      headStyles: { fillColor: [58, 104, 74], textColor: [255,255,255], fontStyle: "bold", halign: "left" },
-      columnStyles: {
-        0: { cellWidth: contentW * 0.08, halign: "center", textColor: [120,120,120] },
-        1: { cellWidth: contentW * 0.52 },
-        2: { cellWidth: contentW * 0.22, halign: "right", fontStyle: "bold" },
-        3: { cellWidth: contentW * 0.18, halign: "center", textColor: [110,110,110] }
-      },
-      margin: { left: margin, right: margin }
-    });
-    y = pdf.lastAutoTable.finalY + 6;
-
-    // ---- DİĞER ÜCRETLER ----
-    const dLabels = {
-      egitimMateryali: "Egitim Materyali", okulKiyafeti: "Okul Kiyafeti",
-      ormanKiyafeti: "Orman Kiyafeti", servis1: "Servis (I. Donem)", servis2: "Servis (II. Donem)"
-    };
-    const dUcret = ayarObj.digerUcretler || a.digerUcretler || {};
-    const dRows = []; let dToplam = 0, ilanEdilmeyen = 0;
-    Object.keys(dLabels).forEach(k => {
-      const v = Number(dUcret[k]?.tutar ?? dUcret[k]) || 0;
-      if (v > 0) { dToplam += v; dRows.push([tr(dLabels[k]), fTL(v)]); }
-      else { ilanEdilmeyen++; dRows.push([tr(dLabels[k]), "Henuz ilan edilmedi"]); }
-    });
-
-    if (dRows.length) {
-      pdf.autoTable({
-        startY: y,
-        head: [[{ content: tr("DIGER UCRETLER  (egitim ucretine dahil degildir)"), colSpan: 2, styles: { halign: "center" } }]],
-        body: dRows,
-        theme: "grid",
-        styles: { font: "helvetica", fontSize: 8.5, cellPadding: 2, lineColor: [215,215,215], lineWidth: 0.2 },
-        headStyles: { fillColor: [110, 110, 110], textColor: [255,255,255], fontStyle: "bold" },
-        columnStyles: {
-          0: { cellWidth: contentW * 0.70 },
-          1: { cellWidth: contentW * 0.30, halign: "right" }
-        },
-        margin: { left: margin, right: margin }
-      });
-      y = pdf.lastAutoTable.finalY + 6;
-    }
-
-    // ---- AÇIKLAMALAR ----
-    const egitimToplam = onOdeme + toplamTaksit;
-    pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); pdf.setTextColor(58,104,74);
-    pdf.text(tr("Aciklamalar"), margin, y); y += 5;
-    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(70,70,70);
-
-    const notlar = [];
-    if (onOdeme > 0) {
-      notlar.push(`Egitim ucreti toplami ${fTL(egitimToplam)}'dir: ${fTL(onOdeme)} pesinat ve ${taksit} taksit halinde ${fTL(toplamTaksit)}.`);
-    } else {
-      notlar.push(`Egitim ucreti toplami ${fTL(egitimToplam)}'dir: ${taksit} esit taksit halinde odenir.`);
-    }
-    if (dRows.length) {
-      notlar.push(`Ilan edilen diger ucretler toplami ${fTL(dToplam)}'dir${ilanEdilmeyen > 0 ? `; ${ilanEdilmeyen} kalem henuz ilan edilmemistir` : ""}. Bu tutar egitim ucretinden ayridir.`);
-    }
-    notlar.push("Odemeler her ayin 1-5'i (serbest meslek) veya 15-20'si (memur) arasinda yapilir.");
-    notlar.push(`Tutarlar ${donemAd} egitim ve ogretim yili icindir. Bu belge bilgilendirme amaclidir; resmi hukumler imzalanan kayit sozlesmesinde yer alir.`);
-
-    notlar.forEach(n => {
-      const satirlar = pdf.splitTextToSize(tr("• " + n), contentW - 2);
-      satirlar.forEach(s => { pdf.text(s, margin + 1, y); y += 4; });
-      y += 0.8;
-    });
-
-    // ---- İMZA ----
-    y = Math.max(y + 14, pdf.internal.pageSize.getHeight() - 42);
-    pdf.setFontSize(8.5); pdf.setTextColor(70,70,70);
-    pdf.text(tr("Duzenleme Tarihi: " + new Date().toLocaleDateString("tr-TR")), margin, y);
-    y += 16;
-    const sol = margin + contentW * 0.18, sag = margin + contentW * 0.72;
-    pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); pdf.setTextColor(40,40,40);
-    pdf.text(tr("Okul Yetkilisi"), sol, y, { align: "center" });
-    pdf.text(tr("Veli"), sag, y, { align: "center" });
-    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(130,130,130);
-    pdf.text(tr("Ad Soyad / Imza"), sol, y + 4.5, { align: "center" });
-    pdf.text(tr("Ad Soyad / Imza"), sag, y + 4.5, { align: "center" });
-    pdf.setDrawColor(150,150,150); pdf.setLineWidth(0.3);
-    pdf.line(sol - 28, y + 10, sol + 28, y + 10);
-    pdf.line(sag - 28, y + 10, sag + 28, y + 10);
-
-    pdf.save(tr("Odeme-Plani_" + ogrAd.replace(/\s+/g, "-")) + ".pdf");
-    showToast("✓ Odeme plani indirildi");
+    if (ciktiKaydedilmemisDegisiklik()) { showToast("Aidat bilgilerinde kaydedilmemiş değişiklik var. Önce “Kaydet”e basın; ödeme planı kayıtlı bilgilerden hazırlanır.", "error"); return; }
+    const {y, f} = await ciktiModulleri();
+    const logo = typeof LOGO_OKUL_BASE64 !== 'undefined' ? LOGO_OKUL_BASE64 : '';
+    y.htmlYazdir(y.belgeHtml(`Ödeme Planı - ${currentOgrenci.ogrenciAdSoyad || ''}`, await odemePlaniGovdesi(y, f, logo)));
+    showToast("Yazdırma penceresi açılıyor. PDF için hedef olarak “PDF olarak kaydet”i seçin.");
   } catch (e) {
-    console.error("Ödeme planı PDF hatası:", e);
-    showToast("Odeme plani olusturulamadi: " + e.message, "error");
+    console.error("Ödeme planı çıktısı hatası:", e);
+    showToast("Ödeme planı hazırlanamadı: " + e.message, "error");
   }
 };
 
 window.sozlesmeCiktiPDF = async function() {
   try {
-    showToast("PDF hazirlaniyor...");
-    await window.portalAracYukle("pdf");
-    const veri = toplaSozlesmeVerisi();
-    if (!veri) { showToast("Veri alinamadi", "error"); return; }
-    if (!veri.sablon) { showToast("Once sozlesme sablonunu yukleyin", "error"); return; }
-
-    const bolumler = olusturSozlesmeMetni(veri);
-
-    const { jsPDF } = window.jspdf;
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
-
-    const pageW = pdf.internal.pageSize.getWidth();
-    const pageH = pdf.internal.pageSize.getHeight();
-    const margin = 15;
-    const contentW = pageW - (margin * 2);
-    let y = margin;
-    let headerDrawn = false;
-    let ilkSayfa = true;
-
-    const ensureHeader = () => {
-      if (!headerDrawn) {
-        if (ilkSayfa) {
-          y = pdfHeaderLogolu(pdf, veri, margin, pageW);
-          ilkSayfa = false;
-        } else {
-          y = pdfHeaderBasit(pdf, veri, margin, pageW);
-        }
-        headerDrawn = true;
-      }
-    };
-
-    const newPageIfNeeded = (needed) => {
-      if (y + needed > pageH - margin - 10) {
-        pdf.addPage();
-        y = margin;
-        headerDrawn = false;
-        ensureHeader();
-      }
-    };
-
-    ensureHeader();
-
-    for (const b of bolumler) {
-      if (b.tip === "header-logolu") {
-        continue;
-      } else if (b.tip === "sayfa-baslat") {
-        pdf.addPage();
-        y = margin;
-        headerDrawn = false;
-        ensureHeader();
-      } else if (b.tip === "tablo-tam") {
-        newPageIfNeeded(20);
-        pdf.autoTable({
-          startY: y,
-          head: [[{ content: tr(b.baslik), colSpan: 2, styles: { halign: "center", fillColor: [230, 230, 230], textColor: 20, fontStyle: "bold", fontSize: 10 } }]],
-          body: b.satirlar.map(r => [tr(r[0]), tr(r[1] || "")]),
-          theme: "grid",
-          styles: { font: "helvetica", fontSize: 9, cellPadding: 2, overflow: "linebreak" },
-          columnStyles: { 0: { cellWidth: 55, fontStyle: "bold" }, 1: { cellWidth: contentW - 55 } },
-          margin: { left: margin, right: margin }
-        });
-        y = pdf.lastAutoTable.finalY + 4;
-      } else if (b.tip === "tablo-yanyana") {
-        newPageIfNeeded(50);
-        const halfW = (contentW - 4) / 2;
-        const startY = y;
-
-        pdf.autoTable({
-          startY: startY,
-          head: [[{ content: tr(b.solBaslik), colSpan: 2, styles: { halign: "center", fillColor: [230, 230, 230], textColor: 20, fontStyle: "bold", fontSize: 9 } }]],
-          body: b.solSatirlar.map(r => [tr(r[0]), tr(r[1] || "")]),
-          theme: "grid",
-          styles: { font: "helvetica", fontSize: 8, cellPadding: 1.5, overflow: "linebreak" },
-          columnStyles: { 0: { cellWidth: 30, fontStyle: "bold" }, 1: { cellWidth: halfW - 30 } },
-          margin: { left: margin, right: margin + halfW + 4 },
-          tableWidth: halfW
-        });
-        const solFinal = pdf.lastAutoTable.finalY;
-
-        pdf.autoTable({
-          startY: startY,
-          head: [[{ content: tr(b.sagBaslik), colSpan: 2, styles: { halign: "center", fillColor: [230, 230, 230], textColor: 20, fontStyle: "bold", fontSize: 9 } }]],
-          body: b.sagSatirlar.map(r => [tr(r[0]), tr(r[1] || "")]),
-          theme: "grid",
-          styles: { font: "helvetica", fontSize: 8, cellPadding: 1.5, overflow: "linebreak" },
-          columnStyles: { 0: { cellWidth: 30, fontStyle: "bold" }, 1: { cellWidth: halfW - 30 } },
-          margin: { left: margin + halfW + 4, right: margin },
-          tableWidth: halfW
-        });
-        const sagFinal = pdf.lastAutoTable.finalY;
-
-        y = Math.max(solFinal, sagFinal) + 4;
-      } else if (b.tip === "odeme-tablosu") {
-        const o = b.odeme;
-        const ilan = o.ilanUcretleri;
-
-        newPageIfNeeded(100);
-
-        // Öğrenim ücretinin %60'ı eğitim, %40'ı yemek olarak ayrılır
-        const egitimKismi = Math.round(o.yillikAidat * 0.60);
-        const yemekKismi = Math.round(o.yillikAidat * 0.40);
-
-        const odemeRows = [
-          ["Ogrenim Ucreti", formatTL(ilan.ogrenim), formatTL(egitimKismi)],
-          ["Okul-Aile Birliginin Almis Oldugu Karar Dogrultusunda\nOgrenci Kiyafeti ve Kiyafet Ucreti", formatTL(ilan.kiyafet), formatTL(o.digerUcretler.okulKiyafeti||0)]
-        ];
-
-        const veliIstekRows = [
-          ["Yemek Ucreti", formatTL(ilan.yemek), formatTL(yemekKismi)],
-          ["Kahvalti Ucreti", formatTL(ilan.kahvalti), ""],
-          ["Takviye Kursu Ucreti", formatTL(ilan.takviye), ""],
-          ["Yatakhane Ucreti", formatTL(ilan.yatakhane), ""],
-          ["Kitap Ucreti", "", ""],
-          ["Kirtasiye Ucreti", formatTL(ilan.kitapKirtasiye), formatTL(o.digerUcretler.egitimMateryali||0)],
-          ["Etut Ucreti", formatTL(ilan.etut), ""]
-        ];
-
-        // MEB'de gösterilen kalemler için toplam (orman kıyafeti ve servisler MEB'e gösterilmiyor)
-        const mebGenelToplam = o.yillikAidat + (o.digerUcretler.okulKiyafeti||0) + (o.digerUcretler.egitimMateryali||0);
-
-        pdf.autoTable({
-          startY: y,
-          head: [
-            [{ content: `ODEME BILGILERI (${veri.okul.donem} Ogretim Yili Icin)`, colSpan: 3, styles: { halign: "center", fillColor: [230, 230, 230], fontStyle: "bold", fontSize: 10 } }],
-            [{ content: "", styles: { fillColor: [245, 245, 245] } },
-             { content: "Kurumun Ilan Ettigi\nUcretler (KDV Dahil)", styles: { halign: "center", fillColor: [255, 250, 205], fontStyle: "bold", fontSize: 8 } },
-             { content: "Ogrenci Icin\nBelirlenen Ucretler (KDV Dahil)", styles: { halign: "center", fillColor: [255, 250, 205], fontStyle: "bold", fontSize: 8 } }]
-          ],
-          body: [
-            ...odemeRows.map(r => [tr(r[0]), r[1], r[2]]),
-            ...veliIstekRows.map((r, i) => {
-              if (i === 0) {
-                return [{ content: `${tr(r[0])}`, styles: { fontStyle: "normal" } }, r[1], r[2]];
-              }
-              return [tr(r[0]), r[1], r[2]];
-            }),
-            [{ content: "UCRETLER TOPLAMI", styles: { fontStyle: "bold", fillColor: [240, 240, 240] } },
-             { content: formatTL(o.ilanToplam), styles: { fontStyle: "bold", fillColor: [240, 240, 240] } },
-             { content: formatTL(mebGenelToplam), styles: { fontStyle: "bold", fillColor: [240, 240, 240] } }]
-          ],
-          theme: "grid",
-          styles: { font: "helvetica", fontSize: 8, cellPadding: 2, overflow: "linebreak" },
-          columnStyles: { 0: { cellWidth: contentW * 0.46 }, 1: { cellWidth: contentW * 0.27, halign: "right" }, 2: { cellWidth: contentW * 0.27, halign: "right" } },
-          margin: { left: margin, right: margin }
-        });
-        y = pdf.lastAutoTable.finalY + 2;
-
-        const pesinCheck = o.pesinOdeme ? "( x ) Pesin    (   ) Taksit" : "(   ) Pesin    ( x ) Taksit";
-        const bursCheck = o.burs ? `( x ) Evet    (   ) Hayir` : "(   ) Evet    ( x ) Hayir";
-        const indirimCheck = (o.indirimOrani > 0) ? "( x ) Evet    (   ) Hayir" : "(   ) Evet    ( x ) Hayir";
-
-        // Ödeme planı: hesap türüne göre (eşit taksit vs. çift dönem)
-        const _esitTaksit = (o.hesapTuru === "esit") || ((!o.onOdeme || o.onOdeme <= 0) && (Number(o.iDonemAylik) === Number(o.iiDonemAylik)));
-        const odemeSekilRows = o.pesinOdeme
-          ? [
-              ["Odeme Sekli", pesinCheck],
-              ["Pesinat", formatTL(mebGenelToplam)],
-              ["Taksit Sayisi ve Tutari", "—"]
-            ]
-          : _esitTaksit
-          ? [
-              ["Odeme Sekli", pesinCheck],
-              ["Taksit Baslangic Tarihi", formatTarih(o.taksitBaslangicTarihi) || ""],
-              ["On Odeme / Pesinat", "—"],
-              ["Taksit Sayisi ve Tutari", `${o.taksit} taksit x ${formatTL(o.aylikAidat)} (esit)`]
-            ]
-          : [
-              ["Odeme Sekli", pesinCheck],
-              ["Taksit Baslangic Tarihi", formatTarih(o.taksitBaslangicTarihi) || ""],
-              ["On Odeme / Pesinat", o.onOdeme > 0 ? formatTL(o.onOdeme) : "—"],
-              ["I. Donem Taksiti (Eylul-Ocak)", `${formatTL(o.iDonemAylik)} / ay`],
-              ["II. Donem Taksiti (Subat-Haziran)", `${formatTL(o.iiDonemAylik)} / ay`]
-            ];
-        odemeSekilRows.push(
-          ["Egitim Bursu Aliyor Mu?", bursCheck],
-          ["Egitim Bursu Aliyorsa Yuzdesi", o.burs ? `% ${o.bursYuzde}` : "% ..."],
-          ["Indirim Yapildi Mi?", indirimCheck]
-        );
-
-        pdf.autoTable({
-          startY: y,
-          body: odemeSekilRows.map(r => [tr(r[0]), r[1]]),
-          theme: "grid",
-          styles: { font: "helvetica", fontSize: 8, cellPadding: 2, overflow: "linebreak" },
-          columnStyles: { 0: { cellWidth: contentW * 0.46, fontStyle: "bold" }, 1: { cellWidth: contentW * 0.54 } },
-          margin: { left: margin, right: margin }
-        });
-        y = pdf.lastAutoTable.finalY + 2;
-
-        const nedenList = [
-          ["%5 Kardes Indirimi", "Ogretmen Cocugu Indirimi"],
-          ["Personel Cocugu Indirimi", "Basari Indirimi"],
-          ["Kurumsal Indirim", "Kayitli Ogrenci Indirimi"],
-          ["Sehit/Gazi Cocugu Indirimi", "Korucu Cocugu Indirimi"]
-        ];
-        const chk = (label) => {
-          const secildi = (o.indirimNedeni || "").toLowerCase().includes(label.toLowerCase().substring(0, 5));
-          return `${secildi ? "( x )" : "(   )"} ${label}`;
-        };
-
-        const nedenRows = nedenList.map(pair => [chk(pair[0]), chk(pair[1])]);
-        nedenRows.push([`${(o.indirimNedeni && !nedenList.flat().some(l => (o.indirimNedeni||"").toLowerCase().includes(l.toLowerCase().substring(0,5)))) ? "( x )" : "(   )"} Diger Indirimler (${tr(o.indirimNedeni || "...........................")})`, ""]);
-
-        pdf.autoTable({
-          startY: y,
-          head: [[{ content: "Indirim Yapilmissa Nedeni?", colSpan: 2, styles: { halign: "left", fillColor: [245, 245, 245], fontStyle: "bold", fontSize: 8 } }]],
-          body: nedenRows.map(r => [tr(r[0]), tr(r[1] || "")]),
-          theme: "grid",
-          styles: { font: "helvetica", fontSize: 8, cellPadding: 2, overflow: "linebreak" },
-          columnStyles: { 0: { cellWidth: contentW * 0.5 }, 1: { cellWidth: contentW * 0.5 } },
-          margin: { left: margin, right: margin }
-        });
-        y = pdf.lastAutoTable.finalY + 6;
-      } else if (b.tip === "izinler") {
-        const iz = b.izinler;
-        newPageIfNeeded(60);
-
-        // Başlık
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(10);
-        pdf.text(tr("IZINLER VE TAAHHUTLER"), pageW / 2, y + 4, { align: "center" });
-        y += 8;
-
-        const onay = () => "(   ) Evet    (   ) Hayir";
-        const izinRows = [
-          ["Medya Kullanim Izni\n(Fotograf/video okul iletisiminde kullanilabilir)", onay()],
-          ["Gezi ve Etkinlik Izni\n(Okul gezileri, ziyaretler, etkinliklere katilim)", onay()],
-          ["Acil Mudahale Izni\n(Acil durumda hastaneye goturme ve mudahale)", onay()],
-          ["Saglik Taramasi Izni\n(Okulca organize saglik taramalarina katilim)", onay()]
-        ];
-
-        pdf.autoTable({
-          startY: y,
-          body: izinRows.map(r => [tr(r[0]), tr(r[1])]),
-          theme: "grid",
-          styles: { font: "helvetica", fontSize: 8, cellPadding: 2, overflow: "linebreak" },
-          columnStyles: { 0: { cellWidth: contentW * 0.65, fontStyle: "bold" }, 1: { cellWidth: contentW * 0.35, halign: "center" } },
-          margin: { left: margin, right: margin }
-        });
-        y = pdf.lastAutoTable.finalY + 4;
-
-        // Veli imzası açıklama
-        pdf.setFont("helvetica", "italic");
-        pdf.setFontSize(8);
-        const note = tr("Lutfen her bir izin icin Evet veya Hayir kutusunu elle isaretleyiniz.");
-        pdf.text(note, margin, y);
-        y += 6;
-      } else if (b.tip === "madde-baslik") {
-        newPageIfNeeded(12);
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(11);
-        pdf.text(tr(b.metin), pageW / 2, y + 4, { align: "center" });
-        y += 8;
-      } else if (b.tip === "madde") {
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(9);
-        const prefix = `${b.no}. `;
-        const wrapped = pdf.splitTextToSize(prefix + tr(b.metin), contentW);
-        newPageIfNeeded(wrapped.length * 4 + 2);
-        pdf.text(wrapped, margin, y);
-        y += wrapped.length * 4 + 2;
-      } else if (b.tip === "paragraf") {
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(9);
-        const wrapped = pdf.splitTextToSize(tr(b.metin), contentW);
-        newPageIfNeeded(wrapped.length * 4 + 4);
-        pdf.text(wrapped, margin, y);
-        y += wrapped.length * 4 + 4;
-      } else if (b.tip === "imza") {
-        newPageIfNeeded(45);
-        y += 6;
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(9);
-        const imzaMetin = `Isbu sozlesme ${b.tarih || "..../..../........"} tarihinde iki nusha olarak duzenlenmis ve imza altina alinmistir.`;
-        const wrapped = pdf.splitTextToSize(imzaMetin, contentW);
-        pdf.text(wrapped, margin, y);
-        y += wrapped.length * 4 + 15;
-
-        pdf.setFont("helvetica", "bold");
-        pdf.setFontSize(10);
-        pdf.text("Ogrenci velisi/vasisinin", margin + 20, y);
-        pdf.text("Kurumun", pageW - margin - 50, y);
-        y += 5;
-        pdf.setFont("helvetica", "normal");
-        pdf.setFontSize(9);
-        pdf.text(`(${tr(b.imzalayan)})`, margin + 20, y);
-        pdf.text("(Kase, Muhur ve Yetkilinin Imzasi)", pageW - margin - 60, y);
-        y += 20;
-        pdf.text("Adi Soyadi ve Imzasi: __________________", margin, y);
-      }
-    }
-
-    const totalPages = pdf.internal.getNumberOfPages();
-    for (let i = 1; i <= totalPages; i++) {
-      pdf.setPage(i);
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(8);
-      pdf.setTextColor(120);
-      pdf.text(`Sayfa ${i} / ${totalPages}`, pageW / 2, pageH - 8, { align: "center" });
-      pdf.text(`${tr(veri.okul.adi)} | ${veri.okul.donem} | Sozlesme v${veri.sablon?.versiyon || "1"}`, margin, pageH - 8);
-    }
-
-    const dosyaAdi = `Sozlesme_${tr(veri.ogrenci.adSoyad || "ogrenci").replace(/[^a-zA-Z0-9]/g, "_")}_${veri.okul.donem}.pdf`;
-    pdf.save(dosyaAdi);
-
-    showToast("PDF indirildi");
+    if (!currentOgrenci) { showToast("Önce bir öğrenci seçin", "error"); return; }
+    if (ciktiKaydedilmemisDegisiklik()) { showToast("Aidat bilgilerinde kaydedilmemiş değişiklik var. Önce “Kaydet”e basın.", "error"); return; }
+    const {y, html} = await sozlesmeBelgesi({planEkle: true});
+    y.htmlYazdir(html);
+    showToast("Yazdırma penceresi açılıyor. PDF için hedef olarak “PDF olarak kaydet”i seçin.");
   } catch (e) {
     console.error(e);
-    showToast("PDF hatasi: " + e.message, "error");
+    showToast("Sözleşme hazırlanamadı: " + e.message, "error");
   }
 };
 
 // ============ WORD ÜRETİM ============
+// Word (docx): sabit sütun genişliği (DXA) + tablo ızgarası (columnWidths). Yüzde genişlik ve
+// ızgarasız tablo Word dışı uygulamalarda (Google Dokümanlar, LibreOffice) ve bazı Word
+// sürümlerinde sütunların kaymasına yol açıyordu. Sayfa A4, 2 cm kenar.
+const WORD_ICERIK = 9638;
+function wordGen(docx, oran, toplam = WORD_ICERIK) { return { size: Math.round(toplam * oran / 100), type: docx.WidthType.DXA }; }
+function wordTablo(docx, secenek, oranlar, toplam = WORD_ICERIK) {
+  return new docx.Table({ ...secenek, layout: docx.TableLayoutType.FIXED, width: { size: toplam, type: docx.WidthType.DXA },
+    columnWidths: oranlar.map(o => Math.round(toplam * o / 100)) });
+}
+const wordDosyaAdi = s => String(s || "").replace(/[çÇğĞıİöÖşŞüÜ]/g, c => ({ç:"c",Ç:"C",ğ:"g",Ğ:"G",ı:"i",İ:"I",ö:"o",Ö:"O",ş:"s",Ş:"S",ü:"u",Ü:"U"}[c])).replace(/[^a-zA-Z0-9-]+/g, "_");
 function docxParaCenter(docx, text, bold, size) {
   return new docx.Paragraph({
     alignment: docx.AlignmentType.CENTER,
@@ -47383,7 +46935,7 @@ function docxPara(docx, text, bold, size) {
   });
 }
 
-function docxTablo(docx, satirlar, baslik, width) {
+function docxTablo(docx, satirlar, baslik, width, toplam = WORD_ICERIK) {
   const { Table, TableRow, TableCell, Paragraph, TextRun, AlignmentType, WidthType } = docx;
   const rows = [];
   if (baslik) {
@@ -47399,21 +46951,18 @@ function docxTablo(docx, satirlar, baslik, width) {
     rows.push(new TableRow({
       children: [
         new TableCell({
-          width: { size: 35, type: WidthType.PERCENTAGE },
+          width: wordGen(docx, 35, toplam),
           shading: { fill: "F8F8F8" },
           children: [new Paragraph({ children: [new TextRun({ text: r[0] || "", bold: true, size: 18 })] })]
         }),
         new TableCell({
-          width: { size: 65, type: WidthType.PERCENTAGE },
+          width: wordGen(docx, 65, toplam),
           children: [new Paragraph({ children: [new TextRun({ text: r[1] || "", size: 18 })] })]
         })
       ]
     }));
   });
-  return new Table({
-    width: { size: width || 100, type: WidthType.PERCENTAGE },
-    rows: rows
-  });
+  return wordTablo(docx, { rows: rows }, [35, 65], toplam);
 }
 
 window.sozlesmeCiktiWord = async function() {
@@ -47445,7 +46994,7 @@ window.sozlesmeCiktiWord = async function() {
         const headerRow = new TableRow({
           children: [
             new TableCell({
-              width: { size: 20, type: WidthType.PERCENTAGE },
+              width: wordGen(docx, 20),
               borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
               children: [new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -47453,7 +47002,7 @@ window.sozlesmeCiktiWord = async function() {
               })]
             }),
             new TableCell({
-              width: { size: 60, type: WidthType.PERCENTAGE },
+              width: wordGen(docx, 60),
               borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
               children: [
                 new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: "T.C.", bold: true, size: 22 })] }),
@@ -47464,7 +47013,7 @@ window.sozlesmeCiktiWord = async function() {
               ]
             }),
             new TableCell({
-              width: { size: 20, type: WidthType.PERCENTAGE },
+              width: wordGen(docx, 20),
               borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
               children: [new Paragraph({
                 alignment: AlignmentType.CENTER,
@@ -47474,15 +47023,14 @@ window.sozlesmeCiktiWord = async function() {
           ]
         });
 
-        return new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
+        return wordTablo(docx, {
           borders: {
             top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE },
             left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE },
             insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE }
           },
           rows: [headerRow]
-        });
+        }, [20, 60, 20]);
       } catch (e) {
         console.warn("Logo yüklenemedi, basit başlık kullanılıyor:", e);
         return null;
@@ -47529,31 +47077,31 @@ window.sozlesmeCiktiWord = async function() {
         children.push(docxTablo(docx, b.satirlar, b.baslik));
         children.push(new Paragraph({ text: "" }));
       } else if (b.tip === "tablo-yanyana") {
-        const solT = docxTablo(docx, b.solSatirlar, b.solBaslik);
-        const sagT = docxTablo(docx, b.sagSatirlar, b.sagBaslik);
+        const yarim = Math.round(WORD_ICERIK / 2) - 120;
+        const solT = docxTablo(docx, b.solSatirlar, b.solBaslik, 100, yarim);
+        const sagT = docxTablo(docx, b.sagSatirlar, b.sagBaslik, 100, yarim);
         const wrapRow = new TableRow({
           children: [
             new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
+              width: wordGen(docx, 50),
               borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
               children: [solT, new Paragraph({ text: "" })]
             }),
             new TableCell({
-              width: { size: 50, type: WidthType.PERCENTAGE },
+              width: wordGen(docx, 50),
               borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
               children: [sagT, new Paragraph({ text: "" })]
             })
           ]
         });
-        children.push(new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
+        children.push(wordTablo(docx, {
           borders: {
             top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE },
             left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE },
             insideHorizontal: { style: BorderStyle.NONE }, insideVertical: { style: BorderStyle.NONE }
           },
           rows: [wrapRow]
-        }));
+        }, [50, 50]));
         children.push(new Paragraph({ text: "" }));
       } else if (b.tip === "odeme-tablosu") {
         const o = b.odeme;
@@ -47568,14 +47116,13 @@ window.sozlesmeCiktiWord = async function() {
 
         const uc = (label, a, b2) => new TableRow({
           children: [
-            new TableCell({ width: { size: 46, type: WidthType.PERCENTAGE }, shading: { fill: "F8F8F8" }, children: [new Paragraph({ children: [new TextRun({ text: label, bold: true, size: 16 })] })] }),
-            new TableCell({ width: { size: 27, type: WidthType.PERCENTAGE }, shading: { fill: "FEF9C3" }, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: a, size: 16 })] })] }),
-            new TableCell({ width: { size: 27, type: WidthType.PERCENTAGE }, shading: { fill: "FEF9C3" }, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: b2, size: 16 })] })] })
+            new TableCell({ width: wordGen(docx, 46), shading: { fill: "F8F8F8" }, children: [new Paragraph({ children: [new TextRun({ text: label, bold: true, size: 16 })] })] }),
+            new TableCell({ width: wordGen(docx, 27), shading: { fill: "FEF9C3" }, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: a, size: 16 })] })] }),
+            new TableCell({ width: wordGen(docx, 27), shading: { fill: "FEF9C3" }, children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: b2, size: 16 })] })] })
           ]
         });
 
-        const odemeTablosu = new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
+        const odemeTablosu = wordTablo(docx, {
           rows: [
             new TableRow({
               children: [new TableCell({
@@ -47592,13 +47139,13 @@ window.sozlesmeCiktiWord = async function() {
             }),
             uc("Öğrenim Ücreti", formatTL(ilan.ogrenim), formatTL(egitimKismi)),
             uc("Okul-Aile Birliğinin Almış Olduğu Karar Doğrultusunda Öğrenci Kıyafeti ve Kıyafet Ücreti", formatTL(ilan.kiyafet), formatTL(o.digerUcretler.okulKiyafeti||0)),
-            uc("   ↳ Yemek Ücreti", formatTL(ilan.yemek), formatTL(yemekKismi)),
-            uc("   ↳ Kahvaltı Ücreti", formatTL(ilan.kahvalti), ""),
-            uc("   ↳ Takviye Kursu Ücreti", formatTL(ilan.takviye), ""),
-            uc("   ↳ Yatakhane Ücreti", formatTL(ilan.yatakhane), ""),
-            uc("   ↳ Kitap Ücreti", "", ""),
-            uc("   ↳ Kırtasiye Ücreti", formatTL(ilan.kitapKirtasiye), formatTL(o.digerUcretler.egitimMateryali||0)),
-            uc("   ↳ Etüt Ücreti", formatTL(ilan.etut), ""),
+            uc("   – Yemek Ücreti", formatTL(ilan.yemek), formatTL(yemekKismi)),
+            uc("   – Kahvaltı Ücreti", formatTL(ilan.kahvalti), ""),
+            uc("   – Takviye Kursu Ücreti", formatTL(ilan.takviye), ""),
+            uc("   – Yatakhane Ücreti", formatTL(ilan.yatakhane), ""),
+            uc("   – Kitap Ücreti", "", ""),
+            uc("   – Kırtasiye Ücreti", formatTL(ilan.kitapKirtasiye), formatTL(o.digerUcretler.egitimMateryali||0)),
+            uc("   – Etüt Ücreti", formatTL(ilan.etut), ""),
             new TableRow({
               children: [
                 new TableCell({ shading: { fill: "D1FAE5" }, children: [new Paragraph({ children: [new TextRun({ text: "ÜCRETLER TOPLAMI", bold: true, size: 20 })] })] }),
@@ -47607,7 +47154,7 @@ window.sozlesmeCiktiWord = async function() {
               ]
             })
           ]
-        });
+        }, [46, 27, 27]);
         children.push(odemeTablosu);
         children.push(new Paragraph({ text: "" }));
 
@@ -47667,8 +47214,8 @@ window.sozlesmeCiktiWord = async function() {
           }),
           ...nedenList.map(pair => new TableRow({
             children: [
-              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [new TextRun({ text: chk(pair[0]), size: 16 })] })] }),
-              new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [new TextRun({ text: chk(pair[1]), size: 16 })] })] })
+              new TableCell({ width: wordGen(docx, 50), children: [new Paragraph({ children: [new TextRun({ text: chk(pair[0]), size: 16 })] })] }),
+              new TableCell({ width: wordGen(docx, 50), children: [new Paragraph({ children: [new TextRun({ text: chk(pair[1]), size: 16 })] })] })
             ]
           }))
         ];
@@ -47680,10 +47227,7 @@ window.sozlesmeCiktiWord = async function() {
           })]
         }));
 
-        children.push(new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
-          rows: nedenTableRows
-        }));
+        children.push(wordTablo(docx, { rows: nedenTableRows }, [50, 50]));
         children.push(new Paragraph({ text: "" }));
       } else if (b.tip === "izinler") {
         const iz = b.izinler;
@@ -47705,15 +47249,12 @@ window.sozlesmeCiktiWord = async function() {
 
         const izinTableRows = izinList.map(pair => new TableRow({
           children: [
-            new TableCell({ width: { size: 65, type: WidthType.PERCENTAGE }, children: [new Paragraph({ children: [new TextRun({ text: pair[0], bold: true, size: 16 })] })] }),
-            new TableCell({ width: { size: 35, type: WidthType.PERCENTAGE }, children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: pair[1], size: 16 })] })] })
+            new TableCell({ width: wordGen(docx, 65), children: [new Paragraph({ children: [new TextRun({ text: pair[0], bold: true, size: 16 })] })] }),
+            new TableCell({ width: wordGen(docx, 35), children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: pair[1], size: 16 })] })] })
           ]
         }));
 
-        children.push(new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
-          rows: izinTableRows
-        }));
+        children.push(wordTablo(docx, { rows: izinTableRows }, [65, 35]));
         children.push(new Paragraph({
           children: [new TextRun({ text: "Lütfen her bir izin için Evet veya Hayır kutusunu elle işaretleyiniz.", italics: true, size: 16 })]
         }));
@@ -47736,8 +47277,7 @@ window.sozlesmeCiktiWord = async function() {
         }));
         children.push(new Paragraph({ text: "" }));
         children.push(new Paragraph({ text: "" }));
-        children.push(new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
+        children.push(wordTablo(docx, {
           borders: {
             top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE },
             left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE },
@@ -47747,7 +47287,7 @@ window.sozlesmeCiktiWord = async function() {
             new TableRow({
               children: [
                 new TableCell({
-                  width: { size: 50, type: WidthType.PERCENTAGE },
+                  width: wordGen(docx, 50),
                   borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
                   children: [
                     new Paragraph({ children: [new TextRun({ text: "Öğrenci velisi/vasisinin", bold: true, size: 18 })] }),
@@ -47758,7 +47298,7 @@ window.sozlesmeCiktiWord = async function() {
                   ]
                 }),
                 new TableCell({
-                  width: { size: 50, type: WidthType.PERCENTAGE },
+                  width: wordGen(docx, 50),
                   borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } },
                   children: [
                     new Paragraph({ children: [new TextRun({ text: "Kurumun", bold: true, size: 18 })] }),
@@ -47770,13 +47310,16 @@ window.sozlesmeCiktiWord = async function() {
               ]
             })
           ]
-        }));
+        }, [50, 50]));
       }
     }
 
-    const doc = new Document({ sections: [{ children: children }] });
+    const doc = new Document({
+      styles: { default: { document: { run: { font: "Arial", size: 20 } } } },
+      sections: [{ properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1134, right: 1134, bottom: 1134, left: 1134 } } }, children: children }]
+    });
     const blob = await Packer.toBlob(doc);
-    const dosyaAdi = `Sozlesme_${(veri.ogrenci.adSoyad || "ogrenci").replace(/[^a-zA-Z0-9]/g, "_")}_${veri.okul.donem}.docx`;
+    const dosyaAdi = `Sozlesme_${wordDosyaAdi(veri.ogrenci.adSoyad || "ogrenci")}_${veri.okul.donem}.docx`;
     saveAs(blob, dosyaAdi);
 
     showToast("✓ Word dosyası indirildi");
@@ -47787,206 +47330,13 @@ window.sozlesmeCiktiWord = async function() {
 };
 
 // ============ ÖNİZLEME ============
-window.sozlesmeCiktiOnizleme = function() {
+window.sozlesmeCiktiOnizleme = async function() {
   try {
-    const veri = toplaSozlesmeVerisi();
-    if (!veri) { showToast("Veri alınamadı", "error"); return; }
-    if (!veri.sablon) { showToast("Önce sözleşme şablonunu yükleyin", "error"); return; }
-
-    const bolumler = olusturSozlesmeMetni(veri);
-
-    let html = `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8">
-<title>Sözleşme Önizleme - ${escapeHtml(veri.ogrenci.adSoyad || "")}</title>
-<style>
-* { box-sizing: border-box; }
-body { font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 30px; background: white; color: #222; line-height: 1.5; }
-.header-logolu { display: grid; grid-template-columns: 90px 1fr 90px; align-items: center; gap: 16px; margin-bottom: 16px; }
-.header-logolu img { max-width: 85px; max-height: 85px; object-fit: contain; display: block; margin: 0 auto; }
-.header-logolu .baslik-orta { text-align: center; font-weight: bold; }
-.header-logolu .baslik-orta .tc { font-size: 14px; }
-.header-logolu .baslik-orta .meb { font-size: 13px; }
-.header-logolu .baslik-orta .kurum { font-size: 12px; }
-.header-logolu .baslik-orta .alt { font-size: 11px; font-weight: normal; }
-.okul-bilgi { padding: 6px 0; margin-bottom: 16px; font-size: 13px; border-bottom: 1px solid #999; }
-.okul-bilgi strong { font-size: 14px; }
-.tablo-baslik { text-align: center; font-weight: bold; background: #e5e5e5; padding: 6px; font-size: 13px; border: 1px solid #999; margin-top: 12px; }
-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 12px; }
-td { border: 1px solid #999; padding: 5px 8px; vertical-align: top; }
-td.label { width: 35%; font-weight: bold; background: #f8f8f8; }
-.yanyana { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.yanyana > div { display: flex; flex-direction: column; }
-.yanyana table { font-size: 11px; }
-.yanyana td { padding: 3px 6px; }
-.yanyana td.label { width: 40%; }
-.sayfa-break { page-break-before: always; margin-top: 24px; border-top: 2px dashed #ccc; padding-top: 16px; }
-.odeme-tablo td.odeme-label { background: #f8f8f8; font-weight: bold; }
-.odeme-tablo td.ilan { background: #fef9c3; text-align: right; font-weight: bold; }
-.odeme-tablo td.ogr { background: #fef9c3; text-align: right; font-weight: bold; }
-.odeme-tablo .header-row td { background: #e5e5e5; text-align: center; font-weight: bold; padding: 8px; }
-.odeme-tablo .col-header td { background: #fde68a; text-align: center; font-weight: bold; font-size: 11px; padding: 6px; }
-.odeme-tablo .toplam-row td { background: #d1fae5; font-weight: bold; font-size: 13px; }
-.veli-istek-tr td:first-child { position: relative; padding-left: 22px; }
-.veli-istek-tr td:first-child::before { content: "↳"; position: absolute; left: 6px; color: #666; }
-.madde-baslik { text-align: center; font-weight: bold; font-size: 13px; margin: 18px 0 10px; }
-.madde { font-size: 12px; margin-bottom: 6px; text-align: justify; }
-.paragraf { font-size: 12px; margin: 6px 0; text-align: justify; }
-.imza { margin-top: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; font-size: 12px; }
-.imza div { padding: 10px; }
-.imza strong { display: block; margin-bottom: 4px; }
-.imza .alt { font-size: 11px; color: #666; margin-bottom: 30px; }
-.yazdir-btn { position: fixed; top: 20px; right: 20px; padding: 12px 24px; background: #2d6a4f; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; z-index: 999; }
-@media print { .yazdir-btn { display: none; } .sayfa-break { border-top: none; padding-top: 0; } }
-</style></head><body>
-<button class="yazdir-btn" onclick="window.print()"><i data-lucide="printer" style="width:14px;height:14px;vertical-align:-2px;"></i> Yazdır</button>`;
-
-    const headerHTML = `<div class="header-logolu">
-      <img src="${LOGO_OKUL_BASE64}" alt="Okul Logosu"/>
-      <div class="baslik-orta">
-        <div class="tc">T.C.</div>
-        <div class="meb">MİLLÎ EĞİTİM BAKANLIĞI</div>
-        <div class="kurum">ÖZEL ÖĞRETİM KURUMLARI GENEL MÜDÜRLÜĞÜ</div>
-        <div class="kurum">ÖĞRENCİ KAYIT SÖZLEŞMESİ</div>
-        <div class="alt">(ÖZEL OKULLAR)</div>
-      </div>
-      <img src="${LOGO_MEB_BASE64}" alt="MEB Logosu"/>
-    </div>
-    <div class="okul-bilgi"><strong>Özel Okul Adı:</strong> ${escapeHtml(veri.okul.adi)} &nbsp;|&nbsp; <strong>${veri.okul.donem} EĞİTİM VE ÖĞRETİM YILI</strong></div>`;
-
-    const headerBasitHTML = `<div class="okul-bilgi" style="text-align:center;margin-bottom:12px;"><strong>${escapeHtml(veri.okul.adi)}</strong> &nbsp;|&nbsp; <strong>${veri.okul.donem} EĞİTİM VE ÖĞRETİM YILI</strong></div>`;
-
-    for (const b of bolumler) {
-      if (b.tip === "header-logolu") {
-        html += headerHTML;
-      } else if (b.tip === "sayfa-baslat") {
-        html += `<div class="sayfa-break">${headerBasitHTML}</div>`;
-      } else if (b.tip === "tablo-tam") {
-        html += `<div class="tablo-baslik">${escapeHtml(b.baslik)}</div>`;
-        html += `<table>`;
-        b.satirlar.forEach(r => {
-          html += `<tr><td class="label">${escapeHtml(r[0] || "")}</td><td>${escapeHtml(r[1] || "")}</td></tr>`;
-        });
-        html += `</table>`;
-      } else if (b.tip === "tablo-yanyana") {
-        html += `<div class="yanyana"><div>`;
-        html += `<div class="tablo-baslik">${escapeHtml(b.solBaslik)}</div>`;
-        html += `<table>`;
-        b.solSatirlar.forEach(r => {
-          html += `<tr><td class="label">${escapeHtml(r[0] || "")}</td><td>${escapeHtml(r[1] || "")}</td></tr>`;
-        });
-        html += `</table></div><div>`;
-        html += `<div class="tablo-baslik">${escapeHtml(b.sagBaslik)}</div>`;
-        html += `<table>`;
-        b.sagSatirlar.forEach(r => {
-          html += `<tr><td class="label">${escapeHtml(r[0] || "")}</td><td>${escapeHtml(r[1] || "")}</td></tr>`;
-        });
-        html += `</table></div></div>`;
-      } else if (b.tip === "odeme-tablosu") {
-        const o = b.odeme;
-        const ilan = o.ilanUcretleri;
-
-        // Öğrenim ücretinin %60'ı eğitim, %40'ı yemek olarak ayrılır
-        const egitimKismi = Math.round(o.yillikAidat * 0.60);
-        const yemekKismi = Math.round(o.yillikAidat * 0.40);
-
-        // MEB'de gösterilen kalemler için toplam (orman kıyafeti ve servisler MEB'e gösterilmiyor)
-        const mebGenelToplam = o.yillikAidat + (o.digerUcretler.okulKiyafeti||0) + (o.digerUcretler.egitimMateryali||0);
-
-        html += `<table class="odeme-tablo">`;
-        html += `<tr class="header-row"><td colspan="3">ÖDEME BİLGİLERİ (${veri.okul.donem} Öğretim Yılı İçin)</td></tr>`;
-        html += `<tr class="col-header"><td></td><td>Kurumun İlan Ettiği<br>Ücretler (KDV Dahil)</td><td>Öğrenci İçin<br>Belirlenen Ücretler (KDV Dahil)</td></tr>`;
-
-        html += `<tr><td class="odeme-label">Öğrenim Ücreti</td><td class="ilan">${formatTL(ilan.ogrenim)}</td><td class="ogr">${formatTL(egitimKismi)}</td></tr>`;
-        html += `<tr><td class="odeme-label">Okul-Aile Birliğinin Almış Olduğu Karar Doğrultusunda<br>Öğrenci Kıyafeti ve Kıyafet Ücreti</td><td class="ilan">${formatTL(ilan.kiyafet)}</td><td class="ogr">${formatTL(o.digerUcretler.okulKiyafeti||0)}</td></tr>`;
-        html += `<tr class="veli-istek-tr"><td class="odeme-label">Yemek Ücreti</td><td class="ilan">${formatTL(ilan.yemek)}</td><td class="ogr">${formatTL(yemekKismi)}</td></tr>`;
-        html += `<tr class="veli-istek-tr"><td class="odeme-label">Kahvaltı Ücreti</td><td class="ilan">${formatTL(ilan.kahvalti)}</td><td class="ogr"></td></tr>`;
-        html += `<tr class="veli-istek-tr"><td class="odeme-label">Takviye Kursu Ücreti</td><td class="ilan">${formatTL(ilan.takviye)}</td><td class="ogr"></td></tr>`;
-        html += `<tr class="veli-istek-tr"><td class="odeme-label">Yatakhane Ücreti</td><td class="ilan">${formatTL(ilan.yatakhane)}</td><td class="ogr"></td></tr>`;
-        html += `<tr class="veli-istek-tr"><td class="odeme-label">Kitap Ücreti</td><td class="ilan"></td><td class="ogr"></td></tr>`;
-        html += `<tr class="veli-istek-tr"><td class="odeme-label">Kırtasiye Ücreti</td><td class="ilan">${formatTL(ilan.kitapKirtasiye)}</td><td class="ogr">${formatTL(o.digerUcretler.egitimMateryali||0)}</td></tr>`;
-        html += `<tr class="veli-istek-tr"><td class="odeme-label">Etüt Ücreti</td><td class="ilan">${formatTL(ilan.etut)}</td><td class="ogr"></td></tr>`;
-        html += `<tr class="toplam-row"><td>ÜCRETLER TOPLAMI</td><td style="text-align:right;">${formatTL(o.ilanToplam)}</td><td style="text-align:right;">${formatTL(mebGenelToplam)}</td></tr>`;
-        html += `</table>`;
-
-        const pesinCheck = o.pesinOdeme ? "( x ) Peşin &nbsp;&nbsp; (&nbsp;&nbsp;) Taksit" : "(&nbsp;&nbsp;) Peşin &nbsp;&nbsp; ( x ) Taksit";
-        const bursCheck = o.burs ? "( x ) Evet &nbsp;&nbsp; (&nbsp;&nbsp;) Hayır" : "(&nbsp;&nbsp;) Evet &nbsp;&nbsp; ( x ) Hayır";
-        const indirimCheck = (o.indirimOrani > 0) ? "( x ) Evet &nbsp;&nbsp; (&nbsp;&nbsp;) Hayır" : "(&nbsp;&nbsp;) Evet &nbsp;&nbsp; ( x ) Hayır";
-
-        html += `<table style="margin-top:4px;">`;
-        html += `<tr><td class="label" style="width:46%;">Ödeme Şekli</td><td>${pesinCheck}</td></tr>`;
-        const _esitTaksitH = (o.hesapTuru === "esit") || ((!o.onOdeme || o.onOdeme <= 0) && (Number(o.iDonemAylik) === Number(o.iiDonemAylik)));
-        if (o.pesinOdeme) {
-          html += `<tr><td class="label">Peşinat</td><td>${escapeHtml(formatTL(mebGenelToplam))}</td></tr>`;
-          html += `<tr><td class="label">Taksit Sayısı ve Tutarı</td><td>—</td></tr>`;
-        } else if (_esitTaksitH) {
-          html += `<tr><td class="label">Taksit Başlangıç Tarihi</td><td>${escapeHtml(formatTarih(o.taksitBaslangicTarihi) || "")}</td></tr>`;
-          html += `<tr><td class="label">Ön Ödeme / Peşinat</td><td>—</td></tr>`;
-          html += `<tr><td class="label">Taksit Sayısı ve Tutarı</td><td>${o.taksit} taksit × ${escapeHtml(formatTL(o.aylikAidat))} (eşit)</td></tr>`;
-        } else {
-          html += `<tr><td class="label">Taksit Başlangıç Tarihi</td><td>${escapeHtml(formatTarih(o.taksitBaslangicTarihi) || "")}</td></tr>`;
-          html += `<tr><td class="label">Ön Ödeme / Peşinat</td><td>${o.onOdeme > 0 ? escapeHtml(formatTL(o.onOdeme)) : "—"}</td></tr>`;
-          html += `<tr><td class="label">I. Dönem Taksiti (Eylül-Ocak)</td><td>${escapeHtml(formatTL(o.iDonemAylik))} / ay</td></tr>`;
-          html += `<tr><td class="label">II. Dönem Taksiti (Şubat-Haziran)</td><td>${escapeHtml(formatTL(o.iiDonemAylik))} / ay</td></tr>`;
-        }
-        html += `<tr><td class="label">Eğitim Bursu Alıyor Mu?</td><td>${bursCheck}</td></tr>`;
-        html += `<tr><td class="label">Eğitim Bursu Alıyorsa Yüzdesi</td><td>${o.burs ? `% ${o.bursYuzde}` : "% ..."}</td></tr>`;
-        html += `<tr><td class="label">İndirim Yapıldı Mı?</td><td>${indirimCheck}</td></tr>`;
-        html += `</table>`;
-
-        const nedenList = [
-          ["%5 Kardeş İndirimi", "Öğretmen Çocuğu İndirimi"],
-          ["Personel Çocuğu İndirimi", "Başarı İndirimi"],
-          ["Kurumsal İndirim", "Kayıtlı Öğrenci İndirimi"],
-          ["Şehit/Gazi Çocuğu İndirimi", "Korucu Çocuğu İndirimi"]
-        ];
-        const chk = (label) => {
-          const secildi = (o.indirimNedeni || "").toLowerCase().includes(label.toLowerCase().substring(0, 5));
-          return `${secildi ? "( x )" : "(&nbsp;&nbsp;)"} ${escapeHtml(label)}`;
-        };
-
-        html += `<table style="margin-top:4px;">`;
-        html += `<tr><td colspan="2" style="background:#f0f0f0;font-weight:bold;">İndirim Yapılmışsa Nedeni?</td></tr>`;
-        nedenList.forEach(pair => {
-          html += `<tr><td>${chk(pair[0])}</td><td>${chk(pair[1])}</td></tr>`;
-        });
-        const digerSec = o.indirimNedeni && !nedenList.flat().some(l => (o.indirimNedeni||"").toLowerCase().includes(l.toLowerCase().substring(0,5)));
-        html += `<tr><td colspan="2">${digerSec ? "( x )" : "(&nbsp;&nbsp;)"} Diğer İndirimler (${escapeHtml(o.indirimNedeni || "...........................")})</td></tr>`;
-        html += `</table>`;
-      } else if (b.tip === "izinler") {
-        const iz = b.izinler;
-        const onay = () => "(&nbsp;&nbsp;) Evet &nbsp;&nbsp; (&nbsp;&nbsp;) Hayır";
-
-        html += `<div class="madde-baslik" style="margin-top:12px;">İZİNLER VE TAAHHÜTLER</div>`;
-        html += `<table style="margin-top:4px;">`;
-        html += `<tr><td class="label" style="width:65%;">Medya Kullanım İzni<br><small style="color:#666;">(Fotoğraf/video okul iletişiminde kullanılabilir)</small></td><td style="text-align:center;">${onay()}</td></tr>`;
-        html += `<tr><td class="label">Gezi ve Etkinlik İzni<br><small style="color:#666;">(Okul gezileri, ziyaretler, etkinliklere katılım)</small></td><td style="text-align:center;">${onay()}</td></tr>`;
-        html += `<tr><td class="label">Acil Müdahale İzni<br><small style="color:#666;">(Acil durumda hastaneye götürme ve müdahale)</small></td><td style="text-align:center;">${onay()}</td></tr>`;
-        html += `<tr><td class="label">Sağlık Taraması İzni<br><small style="color:#666;">(Okulca organize sağlık taramalarına katılım)</small></td><td style="text-align:center;">${onay()}</td></tr>`;
-        html += `</table>`;
-        html += `<div style="font-style:italic;font-size:11px;color:#666;margin-top:4px;">Lütfen her bir izin için Evet veya Hayır kutusunu elle işaretleyiniz.</div>`;
-      } else if (b.tip === "madde-baslik") {
-        html += `<div class="madde-baslik">${escapeHtml(b.metin)}</div>`;
-      } else if (b.tip === "madde") {
-        html += `<div class="madde"><strong>${b.no}.</strong> ${escapeHtml(b.metin)}</div>`;
-      } else if (b.tip === "paragraf") {
-        html += `<div class="paragraf">${escapeHtml(b.metin)}</div>`;
-      } else if (b.tip === "imza") {
-        html += `<div class="madde" style="margin-top:20px;">İşbu sözleşme <strong>${escapeHtml(b.tarih || "..../..../........")}</strong> tarihinde iki nüsha olarak düzenlenmiş ve imza altına alınmıştır.</div>`;
-        html += `<div class="imza">
-          <div><strong>Öğrenci velisi/vasisinin</strong><div class="alt">(${escapeHtml(b.imzalayan)})</div>Adı Soyadı ve İmzası:<br>_______________________</div>
-          <div><strong>Kurumun</strong><div class="alt">(Kaşe, Mühür ve Yetkilinin İmzası)</div><br>_______________________</div>
-        </div>`;
-      }
-    }
-
-    html += `</body></html>`;
-
-    const yeniPencere = window.open("", "_blank");
-    if (yeniPencere) {
-      yeniPencere.document.write(html);
-      yeniPencere.document.close();
-    } else {
-      showToast("Tarayıcı pop-up'ı engelledi. Lütfen izin verin.", "error");
-    }
+    if (!currentOgrenci) { showToast("Önce bir öğrenci seçin", "error"); return; }
+    const kaydedilmedi = ciktiKaydedilmemisDegisiklik();
+    const {y, html} = await sozlesmeBelgesi({planEkle: !kaydedilmedi});
+    if (!y.htmlOnizle(html)) showToast("Tarayıcı yeni sekmeyi engelledi. Lütfen izin verin.", "error");
+    else if (kaydedilmedi) showToast("Kaydedilmemiş aidat değişikliği var; önizlemede ödeme planı sayfası yok.", "error");
   } catch (e) {
     console.error(e);
     showToast("Önizleme hatası: " + e.message, "error");
