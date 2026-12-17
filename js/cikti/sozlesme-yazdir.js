@@ -24,8 +24,9 @@ html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { font-family: Arial, "Liberation Sans", "Helvetica Neue", "Segoe UI", sans-serif; color: #222; line-height: 1.45; margin: 0; background: #fff; }
 .sayfa { max-width: 186mm; margin: 0 auto; }
 @media screen { body { background: #eef0f3; padding: 16px 0; } .sayfa { background: #fff; padding: 12mm; box-shadow: 0 2px 12px rgba(0,0,0,.12); } }
-.header-logolu { display: grid; grid-template-columns: 26mm 1fr 26mm; align-items: center; gap: 4mm; margin-bottom: 4mm; }
-.header-logolu img { max-width: 24mm; max-height: 24mm; object-fit: contain; display: block; margin: 0 auto; }
+.header-logolu { display: grid; grid-template-columns: 30mm 1fr 30mm; align-items: center; gap: 4mm; margin-bottom: 4mm; }
+/* İki logo aynı yükseklikte: sol okul, sağ MEB */
+.header-logolu img { height: 24mm; width: auto; max-width: 30mm; object-fit: contain; display: block; margin: 0 auto; }
 .header-logolu .baslik-orta { text-align: center; font-weight: bold; }
 .header-logolu .baslik-orta .tc { font-size: 13pt; }
 .header-logolu .baslik-orta .meb { font-size: 12pt; }
@@ -55,7 +56,12 @@ td.label { width: 35%; font-weight: bold; background: #f8f8f8; }
 .imza { margin-top: 8mm; display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; font-size: 9.5pt; break-inside: avoid; }
 .imza strong { display: block; margin-bottom: 1mm; }
 .imza .alt { font-size: 8.8pt; color: #666; margin-bottom: 10mm; }
-.plan-baslik { text-align: center; margin-bottom: 4mm; }
+/* Ödeme planı her zaman tek sayfa: yeni sayfada başlar, bölünmez; taşarsa belge içi betik küçültür */
+.plan-sayfa { break-before: page; page-break-before: always; break-inside: avoid; page-break-inside: avoid; }
+.plan-sayfa table { font-size: 9pt; margin-bottom: 2mm; } .plan-sayfa td, .plan-sayfa th { padding: 0.9mm 1.8mm; }
+.plan-sayfa .tablo-baslik { margin-top: 2mm; padding: 1mm; font-size: 10pt; }
+.plan-sayfa .imza { margin-top: 5mm; } .plan-sayfa .imza .alt { margin-bottom: 7mm; }
+.plan-baslik { text-align: center; margin-bottom: 3mm; }
 .plan-baslik h1 { font-size: 13pt; margin: 0; } .plan-baslik h2 { font-size: 11.5pt; margin: 1mm 0 0; } .plan-baslik p { font-size: 9.5pt; color: #555; margin: 1mm 0 0; }
 .plan-tablo th { background: #3a684a; color: #fff; text-align: left; }
 .sag { text-align: right; white-space: nowrap; } .orta { text-align: center; }
@@ -209,8 +215,11 @@ export function sozlesmeGovdeHtml(veri, bolumler, {logoOkul = '', logoMeb = '', 
 }
 
 // Tam belge (yazdırma / önizleme)
+// Ödeme planı sayfası, A4'ün yazılabilir yüksekliğini (297 − 12 − 14 mm) aşarsa orantılı küçültülür.
+export const PLAN_SAYFA_MM = 266;
+export const SIGDIR_BETIK = `<script>(function(){var H=${PLAN_SAYFA_MM}*96/25.4;function sigdir(){var l=document.querySelectorAll('.plan-sayfa');for(var i=0;i<l.length;i++){var s=l[i];s.style.zoom='';var h=s.scrollHeight;if(h>H)s.style.zoom=(Math.floor(H/h*1000)/1000).toString();}}window.__planSigdir=sigdir;window.addEventListener('beforeprint',sigdir);if(document.readyState==='complete')sigdir();else window.addEventListener('load',sigdir);})();<\/script>`;
 export function belgeHtml(baslik, govde) {
-  return `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>${escapeHtml(baslik)}</title><style>${BASKI_CSS}</style></head><body><div class="sayfa">${govde}</div></body></html>`;
+  return `<!DOCTYPE html><html lang="tr"><head><meta charset="UTF-8"><title>${escapeHtml(baslik)}</title><style>${BASKI_CSS}</style></head><body><div class="sayfa">${govde}</div>${SIGDIR_BETIK}</body></html>`;
 }
 
 const DURUM_AD = {odendi: 'Ödendi', kismi: 'Kısmi ödendi', gecikmis: 'Gecikmiş', bekliyor: 'Bekliyor', tanimsiz: '—', pesinKapsar: 'Peşine dahil', kalanKapsar: 'Kalan ödemeye dahil'};
@@ -230,7 +239,7 @@ export function odemePlaniGovdeHtml({okulAdi, donem, ogrenciAd, sinif, program, 
   const kolon = durumGoster ? '<colgroup><col style="width:8%"><col style="width:38%"><col style="width:18%"><col style="width:20%"><col style="width:16%"></colgroup>'
     : '<colgroup><col style="width:9%"><col style="width:45%"><col style="width:21%"><col style="width:25%"></colgroup>';
   const bas = `<thead><tr><th class="orta">#</th><th>Kalem</th><th class="orta">Son ödeme</th><th class="sag">Tutar</th>${durumGoster ? '<th class="orta">Durum</th>' : ''}</tr></thead>`;
-  let h = `<div class="plan-baslik">${logoOkul ? `<img src="${logoOkul}" alt="" style="height:18mm;display:block;margin:0 auto 2mm;">` : ''}<h1>${escapeHtml(okulAdi)}</h1><h2>ÖDEME PLANI</h2><p>${escapeHtml(donem)} Eğitim ve Öğretim Yılı</p></div>`;
+  let h = `<section class="plan-sayfa"><div class="plan-baslik">${logoOkul ? `<img src="${logoOkul}" alt="" style="height:18mm;display:block;margin:0 auto 2mm;">` : ''}<h1>${escapeHtml(okulAdi)}</h1><h2>ÖDEME PLANI</h2><p>${escapeHtml(donem)} Eğitim ve Öğretim Yılı</p></div>`;
   h += `<table><colgroup><col style="width:28%"><col style="width:72%"></colgroup>
     <tr><td class="label">Öğrenci</td><td>${escapeHtml(ogrenciAd)}</td></tr>
     <tr><td class="label">Sınıf / Program</td><td>${escapeHtml([sinif, program].filter(Boolean).join(' / '))}</td></tr>
@@ -246,7 +255,7 @@ export function odemePlaniGovdeHtml({okulAdi, donem, ogrenciAd, sinif, program, 
   h += `<ul class="notlar"><li>Tutarlar ${escapeHtml(donem)} eğitim ve öğretim yılı içindir ve kayıt sözleşmesindeki anlaşmaya göre sistemce hesaplanmıştır.</li>
     <li>Bu belge bilgilendirme amaçlıdır; resmî hükümler imzalanan kayıt sözleşmesinde yer alır.</li></ul>`;
   h += `<p style="font-size:9pt;margin-top:6mm;">Düzenleme tarihi: ${escapeHtml(tarih.toLocaleDateString('tr-TR'))}</p>
-    <div class="imza"><div><strong>Okul yetkilisi</strong><div class="alt">Ad Soyad / İmza</div>_______________________</div><div><strong>Veli</strong><div class="alt">Ad Soyad / İmza</div>_______________________</div></div>`;
+    <div class="imza"><div><strong>Okul yetkilisi</strong><div class="alt">Ad Soyad / İmza</div>_______________________</div><div><strong>Veli</strong><div class="alt">Ad Soyad / İmza</div>_______________________</div></div></section>`;
   return h;
 }
 
@@ -257,7 +266,7 @@ export function htmlYazdir(html) {
   ifr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
   document.body.append(ifr);
   const d = ifr.contentDocument; d.open(); d.write(html); d.close();
-  const yazdir = () => { try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } finally { setTimeout(() => ifr.remove(), 60000); } };
+  const yazdir = () => { try { ifr.contentWindow.__planSigdir?.(); ifr.contentWindow.focus(); ifr.contentWindow.print(); } finally { setTimeout(() => ifr.remove(), 60000); } };
   const resimler = [...d.images].filter(i => !i.complete);
   if (!resimler.length) setTimeout(yazdir, 50);
   else Promise.all(resimler.map(i => new Promise(r => { i.onload = i.onerror = r; }))).then(() => setTimeout(yazdir, 50));

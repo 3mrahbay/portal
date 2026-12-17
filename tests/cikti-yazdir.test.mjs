@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {sozlesmeGovdeHtml, odemePlaniGovdeHtml, belgeHtml, BASKI_CSS, escapeHtml, formatTarih} from '../js/cikti/sozlesme-yazdir.js';
+import {sozlesmeGovdeHtml, odemePlaniGovdeHtml, belgeHtml, BASKI_CSS, escapeHtml, formatTarih, PLAN_SAYFA_MM} from '../js/cikti/sozlesme-yazdir.js';
 import {odemePlani} from '../js/finans/core.js';
 
 const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -69,4 +69,25 @@ test('öğrenci kartında Gelişim sekmesi kimseye gösterilmez; kısayollar Eğ
   assert.match(index, /gelisim:  \[\],/);
   assert.match(index, /if \(sekmeAdi === "gelisim"\) return false;/);
   assert.match(index, /\/\/ Gelişim takibi Eğitim bölümünde \(öğrenci kartında Gelişim sekmesi yok\)\n    git\("egitim"\);/);
+});
+
+test('ödeme planı her zaman tek sayfa; logolar aynı yükseklikte, MEB logosu sağ üstte', async () => {
+  const plan = {satirlar: Array.from({length: 13}, (_, i) => ({id: `2026-${String(i + 1).padStart(2, '0')}`, ad: `Ay ${i + 1}`, beklenen: 35000, vade: '2026-09-15', durum: 'bekliyor'}))};
+  const html = odemePlaniGovdeHtml({okulAdi: 'ÖZEL BİR ÇİÇEK KOLEJİ ANAOKULU', donem: '2026-2027', ogrenciAd: 'Ali', plan});
+  assert.match(html, /^<section class="plan-sayfa">[\s\S]*<\/section>$/);
+  assert.match(BASKI_CSS, /\.plan-sayfa \{ break-before: page; page-break-before: always; break-inside: avoid;/);
+  const belge = belgeHtml('Plan', html);
+  assert.match(belge, /window\.__planSigdir=sigdir/);
+  assert.match(belge, /addEventListener\('beforeprint',sigdir\)/);
+  assert.equal(PLAN_SAYFA_MM, 266);
+  assert.match(BASKI_CSS, /\.header-logolu img \{ height: 24mm; width: auto;/);
+  const ilk = sozlesmeGovdeHtml({okul: {adi: 'X', donem: '2026-2027'}}, [{tip: 'header-logolu'}], {logoOkul: 'data:okul', logoMeb: 'data:meb'});
+  assert.ok(ilk.indexOf('data:okul') < ilk.indexOf('MİLLÎ EĞİTİM') && ilk.indexOf('MİLLÎ EĞİTİM') < ilk.indexOf('data:meb'), 'okul solda, MEB sağda');
+  // Sözleşmeye eklenen plan kendi sayfa sonunu getirir (boş sayfa olmasın)
+  assert.match(index, /if \(planEkle\) govde \+= await odemePlaniGovdesi\(y, f, logolar\.logoOkul\);/);
+  // MEB logosu boşluğu kırpılmış kare (okul logosuyla aynı yükseklik)
+  const m = /const LOGO_MEB_BASE64 = "data:image\/png;base64,([^"]+)"/.exec(index);
+  const b = Buffer.from(m[1], 'base64');
+  assert.equal(b.readUInt32BE(16), b.readUInt32BE(20), 'kare');
+  assert.ok(b.length < 40000);
 });
