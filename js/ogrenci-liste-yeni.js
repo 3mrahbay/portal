@@ -232,7 +232,10 @@ function aracGuncelle(arac, ctx, gorunen) {
     `<select id="oyProgram" aria-label="Program"><option value="tumu">Tüm programlar</option><option value="tamgun"${d.filtre === 'tamgun' ? ' selected' : ''}>Tam gün</option><option value="yarimgun"${d.filtre === 'yarimgun' ? ' selected' : ''}>Yarım gün</option></select>`
   ].join('');
   $('#oyExGorunen', arac).textContent = `${gorunen} öğrenci`;
-  $('#oyDeneme', arac).hidden = !ctx.denemeModu;
+  const deneme = $('#oyDeneme', arac);
+  deneme.hidden = false;
+  deneme.firstChild.textContent = ctx.denemeModu ? 'Yeni öğrenci listesi deneme aşamasında; şu an yalnız sizin hesabınızda açık. '
+    : `Yeni öğrenci listesi. Sorun yaşarsanız eski görünüm ${ctx.eskiSon || ''} kullanılabilir. `;
 }
 
 function satirHtml(m, ctx, telefon) {

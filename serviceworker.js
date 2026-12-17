@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v319-veli-destek";
+const CACHE_VERSION = "v320-yeni-gorunum";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -91,19 +91,20 @@ const PRECACHE = [
   "./js/ogretmen-sinif-core.js?v=173",
   "./js/ogrenci-liste-core.js?v=170",
   "./js/ogrenci-liste-xlsx.js?v=170",
-  "./js/ogrenci-liste-yeni.js?v=2",
+  "./js/ogrenci-liste-yeni.js?v=3",
   "./js/ogrenci-liste-yeni-core.js?v=2",
   "./js/ogrenci-liste-kitap.js?v=1",
-  "./js/finans/aidat-yeni.js?v=2",
+  "./js/finans/aidat-yeni.js?v=3",
   "./js/finans/aidat-yeni-core.js?v=1",
   "./js/finans/odemeler/toplu-tahsilat.js?v=1",
   "./js/finans/veli-ay-karti.js?v=1",
   "./js/veli-belgeler.js?v=1",
-  "./js/ogrenci-kart-yeni.js?v=1",
+  "./js/ogrenci-kart-yeni.js?v=2",
   "./js/ogrenci-kart-yeni-core.js?v=1",
   "./js/personel-acilis-uyari.js?v=1",
   "./js/personel-takip-core.js?v=1",
   "./js/veli-destek-core.js?v=1",
+  "./js/yeni-ogrenci-formu.js?v=1",
   "./js/personel-acilis-uyari-core.js?v=1",
   "./js/ogrenci-liste-disa-aktar.js?v=171",
   "./js/ogrenci-liste-pdf.js?v=170",

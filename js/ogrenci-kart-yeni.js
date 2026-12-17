@@ -333,7 +333,8 @@ function yenile() {
   const imzalayan = $('sozlesmeImzalayan')?.value || 'Anne';
   const d = degerler(imzalayan);
   const erisim = t => { try { return ctx.sekmeErisimi(t); } catch { return false; } };
-  $('okEskiyeDon')?.toggleAttribute('hidden', !ctx.denemeModu);
+  const don = $('okEskiyeDon');
+  if (don) { don.hidden = false; don.textContent = ctx.denemeModu || !ctx.eskiSon ? 'Eski görünüme dön' : `Eski görünüme dön · ${ctx.eskiSon}`; }
 
   // Alerji: her sekmede üstte
   const alerji = alerjiMetni(d);

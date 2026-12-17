@@ -54,7 +54,7 @@ test('servis seçenekleri select değerleriyle aynı', () => {
 
 test('index: bayrak kapalı, kart açılışta hazırlanır, çıktı kaydı yalnız yeni kartta', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /yeniOgrenciKarti: false/);
+  assert.match(html, /yeniOgrenciKarti: true/);
   assert.match(html, /aidatYeniHazirla\(\);\n  ogrenciKartYeniHazirla\(\);\n\};/);
   assert.match(html, /if \(!currentOgrenci \|\| !ogrenciKartYeniKuruluMu\(\)\) return;/);
   // Taşınan alanların hepsi index'te tek
