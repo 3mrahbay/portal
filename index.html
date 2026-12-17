@@ -14621,7 +14621,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v315-acilis-kurucu-muaf";
+window.PORTAL_SURUM = "v316-belgelerim";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -14676,7 +14676,8 @@ window.modulYukle = async function(ad) {
   if (_yuklenenModuller[ad]) return _yuklenenModuller[ad];
   try {
     const surum = ad === "veli-katilim" ? "180"
-      : ["personel-ozluk", "personel-bordro", "personel-dijital-ozluk"].includes(ad) ? "v277-ozluk-dosyalari"
+      : ad === "personel-dijital-ozluk" ? "v316-belgelerim"
+      : ["personel-ozluk", "personel-bordro"].includes(ad) ? "v277-ozluk-dosyalari"
       : (window.PORTAL_SURUM || Date.now());
     const m = await import(`./moduller/${ad}.js?v=${surum}`);
     _yuklenenModuller[ad] = m;
@@ -15978,6 +15979,7 @@ const OZELLIK_VARSAYILAN = {
   egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,
   yeniVeliOdemelerim: false,
   yeniVeliBelgelerim: false, // Veli › Belgelerim: okulun paylaştığı imzasız sözleşme kopyası (+ ödeme planı); faturalar/formlar sonra // Veli › Ödemelerim: "Ödemeniz hangi ayları karşılıyor?" kartı (ay karoları, bar, sıradaki ödemeler)
+  personelEvrakYukleme: false, // Personel Belgelerim: gerekli evrak listesi, personel kendi evrakını yükler, okul onaylar, süre uyarıları
   personelAcilisUyarilari: false, // Personel: 08:45'ten sonra giriş yoksa sor, 13:30'dan sonra mola yoksa hatırlat (açılır pencere)
   yeniOgrenciKarti: false, // Öğrenci kartı: Öğrenci/Veli/Kayıt kartları, tamamlanma, alerji bandı; Sözleşme ve çıktı tek sekme
   yeniAidatEkrani: false,  // Öğrenci kartı › Aidat: Ücret ve Plan + Ödemeler (peşin barı, bölerek tahsilat)
@@ -16000,6 +16002,7 @@ const OZELLIK_ETIKETLERI = {
   egpPodcast: { ad: "EGP · Podcast", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Bölümler eklenince açın." },
   yeniVeliBelgelerim: { ad: "Veli Belgelerim", aciklama: "Velinin Sözleşme sekmesi Belgelerim olur; okulun Çıktı sekmesinden “Veliye göster” ile paylaştığı imzasız sözleşme kopyasını açar. Kapalıyken yalnız ?yeniVeli=1 ile açılan tarayıcıda görünür (deneme)." },
   yeniVeliOdemelerim: { ad: "Veli Ödemelerim: ay kartı", aciklama: "Velinin Ödemelerim ekranında ödemenin hangi ayları karşıladığını gösteren kart (ay karoları, eğitim ücreti barı, sıradaki ödemeler). Kapalıyken yalnız portal adresine ?yeniVeli=1 eklenerek açılan tarayıcıda görünür (deneme)." },
+  personelEvrakYukleme: { ad: "Personel Belgelerim: evrak yükleme", aciklama: "Profilim › Özlük belgelerim'de gerekli evrak listesi (6/9 tamam), personelin kendi evrakını yüklemesi, okulun onaylaması ve süresi dolan belge (adli sicil, sağlık raporu) uyarısı. Kapalıyken yalnız ?belgelerim=1 ile açılan tarayıcıda görünür (deneme)." },
   personelAcilisUyarilari: { ad: "Personel açılış uyarıları", aciklama: "Portal açıkken personele: 08:45'ten sonra o gün giriş yoksa QR ile giriş / Girişi unuttum / İzinliyim sorusu; 13:30'dan sonra içerideyse ve mola yoksa mola hatırlatması. Yanıtlar Personel takibine gider. Kurucu müdür ve admin hariç. Deneme: adrese ?acilisUyari=onizle." },
   yeniOgrenciKarti: { ad: "Yeni öğrenci kartı", aciklama: "Öğrenci kartı: Kimlik/Sağlık/Acil durum kartları, kart tamamlanma ve alerji uyarısı; Veli sekmesinde sözleşmedeki veli; Kayıt sekmesinde servis seçimi ve izinler; Sözleşme ve Çıktı tek sekmede (3 adım, yazdır, imza, veli kopyası). Kapalıyken yalnız \"Yeni öğrenci kartını dene\" diyen kurucu müdürde açılır." },
   yeniAidatEkrani: { ad: "Yeni aidat ekranı", aciklama: "Öğrenci kartı › Aidat: Ücret ve Plan (4 kart + anlaşma özeti) ve Ödemeler (peşin barı, hareketler, fatura durumu, ödemeyi kalemlere bölerek tahsilat). Kapalıyken yalnız \"Yeni aidat ekranını dene\" diyen kurucu müdürde açılır." },
@@ -40675,7 +40678,7 @@ window.profilimRender = async function() {
     const m = await modulYukle("personel-dijital-ozluk");
     if (!uid || uid !== auth.currentUser?.uid || !tetik.isConnected) return;
     const profilEmail = window.PortalAPI.state.personel?.id || window.PortalAPI.state.personel?.email || email;
-    m?.pencereAc(window.PortalAPI, { tetik, email: profilEmail, kendi: true });
+    m?.pencereAc(window.PortalAPI, { tetik, email: profilEmail, kendi: true, evrakYukleme: personelEvrakYuklemeAcik() });
   });
   if (typeof devamKartiCiz === "function") devamKartiCiz(gunlukKayitlar[bugun]);
   if (typeof profilRandevulariYukle === "function") profilRandevulariYukle(email);
@@ -45744,6 +45747,19 @@ window.openAyarModal = async function(ogrenciId) {
   aidatYeniHazirla();
   ogrenciKartYeniHazirla();
 };
+
+// ============ PERSONEL BELGELERİM (bayrak: personelEvrakYukleme) ============
+// Deneme: ?belgelerim=1 bu tarayıcıda açar, ?belgelerim=0 kapatır.
+try {
+  const q = new URLSearchParams(location.search).get("belgelerim");
+  if (q === "1" || q === "0") localStorage.setItem("bcka.belgelerim", q);
+} catch {}
+function personelEvrakYuklemeAcik() {
+  let t = "";
+  try { t = localStorage.getItem("bcka.belgelerim") || ""; } catch {}
+  if (t === "0") return false;
+  return t === "1" || ((typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.personelEvrakYukleme === true);
+}
 
 // ============ PERSONEL AÇILIŞ UYARILARI (bayrak: personelAcilisUyarilari) ============
 // Deneme: ?acilisUyari=onizle (yalnız gösterir, kaydetmez) · ?acilisUyari=1 bu tarayıcıda aç · ?acilisUyari=0 kapat

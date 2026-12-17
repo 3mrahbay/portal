@@ -10,15 +10,15 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v315-acilis-kurucu-muaf";
+const CACHE_VERSION = "v316-belgelerim";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
-  "./moduller/personel-dijital-ozluk.js?v=v277-ozluk-dosyalari",
+  "./moduller/personel-dijital-ozluk.js?v=v316-belgelerim",
   "./moduller/personel-ozluk.js?v=v277-ozluk-dosyalari",
   "./moduller/personel-bordro.js?v=v277-ozluk-dosyalari",
-  "./stil/personel-dijital-ozluk.css?v=2",
-  "./js/personel-ozluk-belge-veri.mjs?v=2",
+  "./stil/personel-dijital-ozluk.css?v=3",
+  "./js/personel-ozluk-belge-veri.mjs?v=3",
   "./stil/personel-nobet.css?v=1",
   "./moduller/personel-nobet.js?v=v275-nobet",
   "./js/personel-nobet-core.mjs?v=1",
