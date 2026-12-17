@@ -13998,6 +13998,16 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
           <div id="ciktiOzet"></div>
         </div>
 
+        <div id="veliKopyaKart" class="cikti-onizleme-karti" hidden style="border-left:4px solid #B4532A;">
+          <h3>Veli ekranında (Belgelerim)</h3>
+          <p data-vk="metin" style="margin:4px 0 10px;font-size:13px;"></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-mini" data-vk="yayinla" onclick="veliKopyaYayinla(this)">Veliye göster</button>
+            <button type="button" class="btn-mini" data-vk="kaldir" onclick="veliKopyaKaldir(this)" hidden>Veliden kaldır</button>
+          </div>
+          <small style="display:block;margin-top:8px;color:#6B7390;">Veli imzasız kopyayı (sözleşme + ödeme planı) görür. İmzalı asıl nüsha okulda kalır. Kayıt değişirse kopyayı güncelleyin.</small>
+        </div>
+
         <div class="cikti-buton-grup">
           <button class="btn-cikti btn-cikti-pdf" onclick="sozlesmeCiktiPDF()">
             <div class="btn-cikti-icon"><i data-lucide="file" style="width:15px;height:15px;vertical-align:-2px;"></i></div>
@@ -14611,7 +14621,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v311-veli-ay-karti";
+window.PORTAL_SURUM = "v312-veli-belgelerim";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15966,7 +15976,8 @@ const OZELLIK_VARSAYILAN = {
   // EGP · Ebeveyn Geliştirme Programı (portal + ZEKY; js/egp/egp.mjs EGP_VARSAYILAN ile aynı)
   egp: true, egpKitapKulubu: true, egpEgitimler: true,
   egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,
-  yeniVeliOdemelerim: false, // Veli › Ödemelerim: "Ödemeniz hangi ayları karşılıyor?" kartı (ay karoları, bar, sıradaki ödemeler)
+  yeniVeliOdemelerim: false,
+  yeniVeliBelgelerim: false, // Veli › Belgelerim: okulun paylaştığı imzasız sözleşme kopyası (+ ödeme planı); faturalar/formlar sonra // Veli › Ödemelerim: "Ödemeniz hangi ayları karşılıyor?" kartı (ay karoları, bar, sıradaki ödemeler)
   yeniAidatEkrani: false,  // Öğrenci kartı › Aidat: Ücret ve Plan + Ödemeler (peşin barı, bölerek tahsilat)
   yeniOgrenciListesi: false, // Öğrenciler: yeni liste (yaş, anne-baba telefon, ödeme barı, sınıf sınıf Excel)
   okulYolu: false           // Veli ana sayfası: okula tahmini yol süresi (ZEKY ile ortak; sunucu kurulunca açılır)
@@ -15985,6 +15996,7 @@ const OZELLIK_ETIKETLERI = {
   egpAyinOnerileri: { ad: "EGP · Ayın önerileri", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. İçerik eklenince açın." },
   egpBlog: { ad: "EGP · Blog yazıları", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Yazılar eklenince açın." },
   egpPodcast: { ad: "EGP · Podcast", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Bölümler eklenince açın." },
+  yeniVeliBelgelerim: { ad: "Veli Belgelerim", aciklama: "Velinin Sözleşme sekmesi Belgelerim olur; okulun Çıktı sekmesinden “Veliye göster” ile paylaştığı imzasız sözleşme kopyasını açar. Kapalıyken yalnız ?yeniVeli=1 ile açılan tarayıcıda görünür (deneme)." },
   yeniVeliOdemelerim: { ad: "Veli Ödemelerim: ay kartı", aciklama: "Velinin Ödemelerim ekranında ödemenin hangi ayları karşıladığını gösteren kart (ay karoları, eğitim ücreti barı, sıradaki ödemeler). Kapalıyken yalnız portal adresine ?yeniVeli=1 eklenerek açılan tarayıcıda görünür (deneme)." },
   yeniAidatEkrani: { ad: "Yeni aidat ekranı", aciklama: "Öğrenci kartı › Aidat: Ücret ve Plan (4 kart + anlaşma özeti) ve Ödemeler (peşin barı, hareketler, fatura durumu, ödemeyi kalemlere bölerek tahsilat). Kapalıyken yalnız \"Yeni aidat ekranını dene\" diyen kurucu müdürde açılır." },
   yeniOgrenciListesi: { ad: "Yeni öğrenci listesi", aciklama: "Öğrenciler sayfasında yeni liste: yaş (ay), anne-baba ve telefonları, aylık ücret ve ödeme barı, sınıf sınıf Excel. Kapalıyken yalnız \"Yeni görünümü dene\" diyen kurucu müdürde açılır." },
@@ -18772,7 +18784,17 @@ window.veliSwitchTab = function(tabName) {
   }
 };
 
+function veliBelgelerimEtiketi() {
+  const acik = veliBelgelerimAcik();
+  const yaz = (el, metin) => { if (el && el.textContent !== metin) el.textContent = metin; };
+  yaz(document.querySelector('.veli-menu-item[data-veli-tab="sozlesme"] > span:last-child'), acik ? "Belgelerim" : "Sözleşme");
+  const ust = document.querySelector("#veliPanel-sozlesme .ca-topbar");
+  yaz(ust?.querySelector(".ca-tile-sub"), acik ? "BELGELER" : "SÖZLEŞME");
+  yaz(ust?.querySelector("h2"), acik ? "Belgelerim" : "MEB Kayıt Sözleşmesi");
+}
+
 function veliRenderTab(tabName) {
+  try { veliBelgelerimEtiketi(); } catch {}
   if (tabName === "dashboard") veliRenderDashboard();
   else if (tabName === "odemeler") veliRenderOdemeler();
   else if (tabName === "sozlesme") veliRenderSozlesme();
@@ -25783,6 +25805,7 @@ window.veliOdemeBildir = function() {
 function veliRenderSozlesme() {
   const el = document.getElementById("veliSozlesmeContent");
   if (!el) return;
+  if (veliBelgelerimAcik() && veliAktifDonemVeri) { veliRenderBelgelerim(el); return; }
 
   if (!veliAktifDonemVeri) {
     el.innerHTML = '<div class="ca-card" style="padding:20px; text-align:center; color:var(--c-muted);">Sözleşme bilgisi yükleniyor...</div>';
@@ -25822,6 +25845,30 @@ function veliRenderSozlesme() {
       </div>
     </div>
   `;
+}
+
+function veliRenderBelgelerim(el) {
+  const kopya = veliAktifDonemVeri?.veliBelgeleri?.sozlesme || null;
+  const ogrenciAd = veliAktifOgrenci?.ogrenciAdSoyad || "";
+  const donem = typeof AKTIF_DONEM !== "undefined" ? AKTIF_DONEM : "";
+  import("./js/veli-belgeler.js?v=1").then(m => {
+    el.innerHTML = m.belgelerimHtml({kopya, ogrenciAd, donem});
+    el.querySelectorAll("[data-vb]").forEach(b => b.addEventListener("click", async () => {
+      try {
+        const y = await import("./js/cikti/sozlesme-yazdir.js?v=1");
+        const govde = m.kopyaGovdesi(kopya, {logoOkul: LOGO_OKUL_BASE64, logoMeb: LOGO_MEB_BASE64});
+        const html = y.belgeHtml(`Sözleşme - ${ogrenciAd}`, govde);
+        if (b.dataset.vb === "yazdir") y.htmlYazdir(html);
+        else if (!y.htmlOnizle(html)) y.htmlYazdir(html);
+      } catch (e) {
+        console.error("Belge açılamadı:", e);
+        showToast("Belge açılamadı. Lütfen tekrar deneyin.", "error");
+      }
+    }));
+  }).catch(e => {
+    console.error("Belgelerim yüklenemedi:", e);
+    el.innerHTML = '<div class="ca-card" style="padding:20px; text-align:center; color:var(--c-muted);">Belgeler şu an yüklenemedi.</div>';
+  });
 }
 
 window.veliSozlesmeIndirPDF = function() {
@@ -45699,12 +45746,14 @@ try {
   const q = new URLSearchParams(location.search).get("yeniVeli");
   if (q === "1" || q === "0") localStorage.setItem("bcka.yeniVeliOdeme", q);
 } catch {}
-function veliAyKartiAcik() {
+function veliYeniEkranAcik(bayrak) {
   let t = "";
   try { t = localStorage.getItem("bcka.yeniVeliOdeme") || ""; } catch {}
   if (t === "0") return false;
-  return ((typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.yeniVeliOdemelerim === true) || t === "1";
+  return ((typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.[bayrak] === true) || t === "1";
 }
+function veliAyKartiAcik() { return veliYeniEkranAcik("yeniVeliOdemelerim"); }
+function veliBelgelerimAcik() { return veliYeniEkranAcik("yeniVeliBelgelerim"); }
 
 // ============ YENİ AİDAT EKRANI (bayrak: yeniAidatEkrani) ============
 // Bayrak kapalıyken yalnız "dene" diyen kurucu müdürde açılır (tercih bu tarayıcıda).
@@ -45814,6 +45863,7 @@ window.switchModalTab = function(tabName) {
   if (tabName === "cikti" && typeof renderCiktiOzet === "function") {
     renderCiktiOzet();
   }
+  if (tabName === "cikti") { try { veliKopyaKartiCiz(); } catch {} }
   if (tabName === "gelisim" && typeof renderGelisimSekmesi === "function") {
     renderGelisimSekmesi();
   }
@@ -47052,7 +47102,7 @@ async function odemePlaniGovdesi(y, f, logoOkul) {
   return y.odemePlaniGovdeHtml({okulAdi: 'ÖZEL BİR ÇİÇEK KOLEJİ ANAOKULU', donem: AKTIF_DONEM, ogrenciAd: o.ogrenciAdSoyad || o.adSoyad || '',
     sinif: o.sinif || '', program: a.programTuru || o.programTuru || '', veliAd, planAd, plan: f.odemePlani(kayit), logoOkul});
 }
-async function sozlesmeBelgesi({planEkle = true} = {}) {
+async function sozlesmeGovdesi({planEkle = true} = {}) {
   const veri = toplaSozlesmeVerisi();
   if (!veri) throw new Error('Veri alınamadı');
   if (!veri.sablon) throw new Error('Önce sözleşme şablonunu yükleyin');
@@ -47060,8 +47110,66 @@ async function sozlesmeBelgesi({planEkle = true} = {}) {
   const logolar = {logoOkul: typeof LOGO_OKUL_BASE64 !== 'undefined' ? LOGO_OKUL_BASE64 : '', logoMeb: typeof LOGO_MEB_BASE64 !== 'undefined' ? LOGO_MEB_BASE64 : '', formatTL, formatTarih};
   let govde = y.sozlesmeGovdeHtml(veri, olusturSozlesmeMetni(veri), logolar);
   if (planEkle) govde += await odemePlaniGovdesi(y, f, logolar.logoOkul);
+  return {y, veri, govde, logolar};
+}
+async function sozlesmeBelgesi({planEkle = true} = {}) {
+  const {y, veri, govde} = await sozlesmeGovdesi({planEkle});
   return {y, html: y.belgeHtml(`Sözleşme - ${veri.ogrenci.adSoyad || ''}`, govde)};
 }
+
+// ============ VELİYE SÖZLEŞME KOPYASI (bayrak: yeniVeliBelgelerim) ============
+// Kopya dönem belgesinde veliBelgeleri.sozlesme alanına yazılır; diğer alanlara dokunulmaz.
+function veliKopyaKartiCiz() {
+  const kart = document.getElementById("veliKopyaKart");
+  if (!kart) return;
+  const yetkili = ["admin", "kurucu_mudur", "mudur", "muhasebe"].includes(aktifKullaniciRol) || isAdmin;
+  if (!currentOgrenci || !yetkili || !veliBelgelerimAcik()) { kart.hidden = true; return; }
+  kart.hidden = false;
+  const kayit = ayarListesi[currentOgrenci.id] || {};
+  import("./js/veli-belgeler.js?v=1").then(m => {
+    const d = m.kopyaDurumu(kayit.veliBelgeleri?.sozlesme, kayit.guncellendi);
+    const renk = {yok: "#6B7390", guncel: "#15803D", eski: "#B45309"}[d.durum];
+    kart.querySelector("[data-vk=metin]").innerHTML = `<span style="color:${renk};font-weight:600">${escapeHtml(d.metin)}</span>`;
+    kart.querySelector("[data-vk=yayinla]").textContent = d.durum === "yok" ? "Veliye göster" : "Kopyayı güncelle";
+    kart.querySelector("[data-vk=kaldir]").hidden = d.durum === "yok";
+  }).catch(() => {});
+}
+window.veliKopyaYayinla = async function(btn) {
+  if (!currentOgrenci) return;
+  if (ciktiKaydedilmemisDegisiklik()) { showToast("Kaydedilmemiş değişiklik var. Önce “Kaydet”e basın; veliye kayıtlı bilgiler gider.", "error"); return; }
+  const ogrenciId = currentOgrenci.id;
+  if (btn) btn.disabled = true;
+  try {
+    const [{govde, logolar}, m] = await Promise.all([sozlesmeGovdesi({planEkle: true}), import("./js/veli-belgeler.js?v=1")]);
+    const ref = doc(db, "ogrenciler", ogrenciId, "donemler", AKTIF_DONEM);
+    const guncel = (await getDocFromServer(ref)).data() || {};
+    const kopya = m.sozlesmeKopyasi(govde, {logoOkul: logolar.logoOkul, logoMeb: logolar.logoMeb, yayinlayan: currentUser?.email || "", kaynakGuncellendi: guncel.guncellendi || ""});
+    await updateDoc(ref, {"veliBelgeleri.sozlesme": kopya});
+    ayarListesi[ogrenciId] = {...(ayarListesi[ogrenciId] || {}), veliBelgeleri: {...(ayarListesi[ogrenciId]?.veliBelgeleri || {}), sozlesme: kopya}};
+    showToast("✓ Sözleşme kopyası veli ekranında (Belgelerim)");
+  } catch (e) {
+    console.error("Veliye kopya hatası:", e);
+    showToast("Kopya paylaşılamadı: " + e.message, "error");
+  } finally {
+    if (btn) btn.disabled = false;
+    veliKopyaKartiCiz();
+  }
+};
+window.veliKopyaKaldir = async function(btn) {
+  if (!currentOgrenci) return;
+  const ogrenciId = currentOgrenci.id;
+  if (btn) btn.disabled = true;
+  try {
+    await updateDoc(doc(db, "ogrenciler", ogrenciId, "donemler", AKTIF_DONEM), {"veliBelgeleri.sozlesme": deleteField()});
+    if (ayarListesi[ogrenciId]?.veliBelgeleri) delete ayarListesi[ogrenciId].veliBelgeleri.sozlesme;
+    showToast("Sözleşme kopyası veli ekranından kaldırıldı");
+  } catch (e) {
+    showToast("Kaldırılamadı: " + e.message, "error");
+  } finally {
+    if (btn) btn.disabled = false;
+    veliKopyaKartiCiz();
+  }
+};
 window.odemePlaniPDFCiktisi = async function() {
   try {
     if (!currentOgrenci) { showToast("Önce bir öğrenci seçin", "error"); return; }
