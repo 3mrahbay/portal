@@ -14623,7 +14623,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v320-yeni-gorunum";
+window.PORTAL_SURUM = "v321-kart-tasarim";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -45951,6 +45951,19 @@ function ogrenciKartYeniBaglam() {
     veri: () => ayarListesi[id] || null,
     sozlesmeVerisi: () => toplaSozlesmeVerisi(),
     sekmeErisimi: t => (typeof modalSekmesineErisim === "function" ? modalSekmesineErisim(t) : true),
+    // Veli › Portal ve ZEKY erişimi: onaylı veli mi, son giriş (son giriş yalnız kurucu müdürde okunur)
+    veliErisimi: async email => {
+      const s = await getDoc(doc(db, "veliler", email));
+      const d = s.exists() ? s.data() || {} : {};
+      const onayli = d.onaylandi === true && (d.ogrenciIds || []).includes(id);
+      let sonGiris = "";
+      try {
+        const k = await getDoc(doc(db, "veliKatilim", email));
+        const t = k.exists() ? k.data()?.sonGorulme : null;
+        if (t?.toDate) sonGiris = t.toDate().toLocaleDateString("tr-TR", { day: "numeric", month: "short", timeZone: "Europe/Istanbul" });
+      } catch {}
+      return { onayli, sonGiris };
+    },
     denemeModu: !ogrenciKartYeniBayrak(),
     eskiSon: ESKI_GORUNUM_SON,
     eskiyeDon: () => { try { localStorage.setItem(OGRENCI_KART_TERCIH, "0"); } catch {} showToast("Eski öğrenci kartına dönülüyor…"); setTimeout(() => location.reload(), 600); }
@@ -45962,7 +45975,7 @@ function ogrenciKartYeniHazirla() {
   document.getElementById("ogrKartDeneSerit")?.remove();
   const ac = () => { if (currentOgrenci) ogrenciKartYeniModul.ogrenciKartYeniAc(ogrenciKartYeniBaglam()); };
   if (ogrenciKartYeniModul) { ac(); return; }
-  import("./js/ogrenci-kart-yeni.js?v=2")
+  import("./js/ogrenci-kart-yeni.js?v=3")
     .then(m => { ogrenciKartYeniModul = m; ac(); })
     .catch(e => { ogrenciKartYeniHata = true; console.warn("Yeni öğrenci kartı yüklenemedi, eski kart kullanılıyor:", e?.message); });
 }
