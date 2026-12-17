@@ -118,6 +118,7 @@ export function satirModeli(o, donem, { bugunIso, sinif = '', program = '', now 
   return {
     id: String(o?.id || ''),
     ad: metin(kimlik.adSoyad) || metin(o?.ogrenciAdSoyad) || '—',
+    tc: metin(kimlik.tcKimlik) || metin(o?.tcKimlik),
     ...yas, sinif: metin(sinif), program: metin(program),
     anne: v.anne, baba: v.baba,
     ucret: ucretOzeti(donem, now)

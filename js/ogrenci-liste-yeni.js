@@ -9,7 +9,7 @@
 // ══════════════════════════════════════════════════════════════
 import {
   satirModeli, telefonGorebilir, telefonYaz, telefonLinki, tl, sinifRengi, sinifKisaAd, excelSayfalari
-} from './ogrenci-liste-yeni-core.js?v=1';
+} from './ogrenci-liste-yeni-core.js?v=2';
 import { okulTakvimTarihi } from './ogrenci-liste-core.js?v=170';
 import { xlsxKitap } from './ogrenci-liste-kitap.js?v=1';
 import { rgDugme, gizliMi } from './finans/gizlilik.js?v=1';
@@ -68,6 +68,7 @@ function stil() {
 .oy-ad{display:flex;gap:12px;align-items:center}
 .oy-avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .oy-ad b{font-size:14.5px;display:block}.oy-k{font-size:12.5px;color:#6B7390}
+.oy-ad .oy-ad-y{min-width:0;display:flex;flex-direction:column}.oy-ad .oy-ad-y b{line-height:15px}.oy-ad .oy-ad-y .oy-k+.oy-k{margin-top:-1px}.oy-ad .oy-ad-y .oy-k{font-size:12px;line-height:13px}.oy-ad .oy-tc{font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .oy-etiket{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .oy-sinif{font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:999px;display:inline-block;margin-bottom:4px}
 .oy-tel{font-size:13px;color:#2B3674;text-decoration:none;font-weight:500}.oy-tel:hover{text-decoration:underline}
@@ -249,7 +250,7 @@ function satirHtml(m, ctx, telefon) {
       : '<span class="oy-k">Ücret ayarlanmadı</span>';
   return `<tr data-oy-id="${esc(m.id)}">
     <td><div class="oy-ad"><span class="oy-avatar" style="background:${r.zemin};color:${r.yazi}">${esc((m.ad || '?').charAt(0).toLocaleUpperCase('tr'))}</span>
-      <span style="min-width:0"><b>${esc(m.ad)}</b><span class="oy-k">${esc([m.yas, m.ayMetni].filter(Boolean).join(' · ') || 'Doğum tarihi yok')}</span></span>
+      <span class="oy-ad-y"><b>${esc(m.ad)}</b>${telefon ? `<span class="oy-k oy-tc">${m.tc ? 'T.C. ' + esc(m.tc) : 'T.C. kimlik no yok'}</span>` : ''}<span class="oy-k">${esc([m.yas, m.ayMetni].filter(Boolean).join(' · ') || 'Doğum tarihi yok')}</span></span>
       ${etiket ? `<span class="oy-etiket" style="background:${etiket[1]};color:${etiket[2]}">${esc(etiket[0])}</span>` : ''}</div></td>
     <td><span class="oy-sinif" style="background:${r.zemin};color:${r.yazi}">${esc(sinifKisaAd(m.sinif) || '—')}</span><div class="oy-k">${esc(m.program || '')}</div></td>
     <td>${veli(m.anne)}</td>
