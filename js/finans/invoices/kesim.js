@@ -25,11 +25,11 @@ export function kapatmaYetkili(ctx) { return !!ctx?.isAdmin || ctx?.rol === 'kur
 // Kesim yalnız kaydedilmiş, "fatura kesilecek" + "kontrol edildi" taslaktan yapılır.
 export function kesimEngeli(d) {
   const p = d?.decision || {};
-  if (!d?.saved || !d.version) return 'Önce taslağı kaydedin.';
-  if (d.unavailable || d.stale) return 'Kaynak tahsilat değişti; taslağı yeniden kontrol edip kaydedin.';
-  if (d.mevcut) return "Bu tahsilat İşbaşı'nda zaten kesildi olarak işaretli.";
-  if (p.requirement !== 'required') return '“Fatura kesilecek” seçilip kaydedilmeli.';
-  if (!p.reviewed || !p.taxApproved) return 'Hizmet/KDV ve taslak kontrolü işaretlenip kaydedilmeli.';
+  if (d?.unavailable || d?.stale) return 'Kaynak tahsilat değişti; taslağı yeniden kontrol edip kaydedin.';
+  if (d?.mevcut) return "Bu tahsilat İşbaşı'nda zaten kesildi olarak işaretli.";
+  if (!d?.saved || !d.version) return 'Taslak henüz kaydedilmedi: “Fatura kesilecek” seçili iken alttaki iki kutuyu işaretleyip “Taslağı kaydet” ile kaydedin. Kaydedince “Faturayı Kes” düğmesi burada açılır.';
+  if (p.requirement !== 'required') return '“Fatura kesilecek” seçilip alttaki iki kutu işaretlenerek “Taslağı kaydet” ile kaydedilmeli.';
+  if (!p.reviewed || !p.taxApproved) return 'Alttaki iki kutu (hizmet/KDV ve taslak kontrolü) işaretlenip “Taslağı kaydet” ile kaydedilmeli. Kaydedince “Faturayı Kes” düğmesi burada açılır.';
   return '';
 }
 
@@ -78,7 +78,7 @@ export function kisaZaman(ms) {
 const kimZaman = (zaman, kim) => [kisaZaman(zaman), kim].filter(Boolean).join(' · ');
 
 // Adım çizelgesi: her adım tamam | aktif (sıradaki iş) | isleniyor | uyari | hata | bekliyor | iptal
-export function adimlar(y) {
+export function adimlar(y, {engel = ''} = {}) {
   const durum = y?.durum || 'yok', gib = y?.gibDurumu || null;
   const no = y?.faturaNo ? `No ${y.faturaNo}` : '';
   let a1 = {hal: 'aktif', not: 'Sıradaki adım: kontrol edip “Faturayı Kes”e basın'};
@@ -88,6 +88,8 @@ export function adimlar(y) {
   else if (durum === 'kontrol_gerekli') a1 = {hal: 'uyari', not: "Kontrol gerekli · İşbaşı'nda inceleyin"};
   else if (durum === 'silindi') a1 = {hal: 'aktif', not: 'İşbaşı taslağı silindi · yeniden kesilebilir'};
   else if (durum === 'olusturuldu' || durum === 'iptal') a1 = {hal: 'tamam', not: [no, kimZaman(y?.kesimZamani, y?.kesen)].filter(Boolean).join(' · ')};
+  // Kesilebilir ama taslak hazır değil: ne yapılacağı açıkça yazılır
+  if (engel && ['aktif', 'hata'].includes(a1.hal)) a1 = {hal: 'aktif', not: engel};
   let a2 = {hal: 'bekliyor', not: 'Taslak oluşunca'};
   if (durum === 'iptal') a2 = {hal: 'tamam', not: kimZaman(y?.gibZamani, y?.gonderen)};
   else if (durum === 'olusturuldu') {
@@ -106,8 +108,8 @@ export function adimlar(y) {
   return liste;
 }
 const ADIM_ISARET = {tamam: '✓', aktif: '•', isleniyor: '', uyari: '!', hata: '✕', bekliyor: '', iptal: '⊘'};
-export function adimlarHtml(y) {
-  return `<ol class="ft-adimlar">${adimlar(y).map((a, i) => `<li data-hal="${a.hal}"><span class="ft-nokta" aria-hidden="true">${a.hal === 'isleniyor' ? '<i class="ft-don"></i>' : ADIM_ISARET[a.hal] || String(i + 1)}</span><div><b>${i + 1} · ${esc(a.ad)}</b>${a.not ? `<small>${esc(a.not)}</small>` : ''}</div></li>`).join('')}</ol>`;
+export function adimlarHtml(y, secenek = {}) {
+  return `<ol class="ft-adimlar">${adimlar(y, secenek).map((a, i) => `<li data-hal="${a.hal}"><span class="ft-nokta" aria-hidden="true">${a.hal === 'isleniyor' ? '<i class="ft-don"></i>' : ADIM_ISARET[a.hal] || String(i + 1)}</span><div><b>${i + 1} · ${esc(a.ad)}</b>${a.not ? `<small>${esc(a.not)}</small>` : ''}</div></li>`).join('')}</ol>`;
 }
 
 export function hataMetni(e) {
@@ -184,7 +186,7 @@ export async function kesimBolumu(el, ctx, d, {kirli = () => false, cagri = cagi
    <p class="bilgi" data-yavas hidden>İşbaşı yanıt vermekte gecikiyor. Sayfayı kapatmayın ve yeniden basmayın; sonuç birazdan burada görünecek.</p>
    <div data-kesim-durum role="status" aria-live="polite"><p class="bilgi">Durum okunuyor…</p></div>
    <div data-blok="kes" hidden>
-    ${engel ? `<p class="bilgi">${esc(engel)}</p>` : `
+    ${engel ? '' : `
     <h4>1 · İşbaşı'nda taslak oluştur</h4>
     <label>Fatura tarihi<input type="date" name="kesimTarihi" min="${esc(enErken)}" max="${esc(enGec)}" value="${esc(enGec)}"><small>En erken ${esc(trTarih(enErken))}, en geç bugün</small></label>
     <p class="bilgi">${esc(para(d.amountMinor / 100))} · KDV %${esc(String((d.decision.taxRateBps ?? 0) / 100))} · ${esc(d.decision.servicePeriod || '')}</p>
@@ -208,7 +210,7 @@ export async function kesimBolumu(el, ctx, d, {kirli = () => false, cagri = cagi
   const goster = y => {
     son = y;
     const s = kesimDurumu(y), e = eylemler(y, ctx);
-    $('[data-kesim-adimlar]').innerHTML = adimlarHtml(y);
+    $('[data-kesim-adimlar]').innerHTML = adimlarHtml(y, {engel: e.kes ? engel : ''});
     durumEl.innerHTML = `<p class="${s.ton}"><b>${esc(s.baslik)}${s.testMi ? ' (test)' : ''}.</b> ${esc(s.aciklama)}${s.ayrinti ? `<br><small>${esc(s.ayrinti)}</small>` : ''}</p>`;
     $('[data-blok="kes"]').hidden = !e.kes;
     $('[data-blok="gonder"]').hidden = !e.gonder;
