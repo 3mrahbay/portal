@@ -14621,7 +14621,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v312-veli-belgelerim";
+window.PORTAL_SURUM = "v313-ogrenci-karti";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15978,6 +15978,7 @@ const OZELLIK_VARSAYILAN = {
   egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,
   yeniVeliOdemelerim: false,
   yeniVeliBelgelerim: false, // Veli › Belgelerim: okulun paylaştığı imzasız sözleşme kopyası (+ ödeme planı); faturalar/formlar sonra // Veli › Ödemelerim: "Ödemeniz hangi ayları karşılıyor?" kartı (ay karoları, bar, sıradaki ödemeler)
+  yeniOgrenciKarti: false, // Öğrenci kartı: Öğrenci/Veli/Kayıt kartları, tamamlanma, alerji bandı; Sözleşme ve çıktı tek sekme
   yeniAidatEkrani: false,  // Öğrenci kartı › Aidat: Ücret ve Plan + Ödemeler (peşin barı, bölerek tahsilat)
   yeniOgrenciListesi: false, // Öğrenciler: yeni liste (yaş, anne-baba telefon, ödeme barı, sınıf sınıf Excel)
   okulYolu: false           // Veli ana sayfası: okula tahmini yol süresi (ZEKY ile ortak; sunucu kurulunca açılır)
@@ -15998,6 +15999,7 @@ const OZELLIK_ETIKETLERI = {
   egpPodcast: { ad: "EGP · Podcast", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Bölümler eklenince açın." },
   yeniVeliBelgelerim: { ad: "Veli Belgelerim", aciklama: "Velinin Sözleşme sekmesi Belgelerim olur; okulun Çıktı sekmesinden “Veliye göster” ile paylaştığı imzasız sözleşme kopyasını açar. Kapalıyken yalnız ?yeniVeli=1 ile açılan tarayıcıda görünür (deneme)." },
   yeniVeliOdemelerim: { ad: "Veli Ödemelerim: ay kartı", aciklama: "Velinin Ödemelerim ekranında ödemenin hangi ayları karşıladığını gösteren kart (ay karoları, eğitim ücreti barı, sıradaki ödemeler). Kapalıyken yalnız portal adresine ?yeniVeli=1 eklenerek açılan tarayıcıda görünür (deneme)." },
+  yeniOgrenciKarti: { ad: "Yeni öğrenci kartı", aciklama: "Öğrenci kartı: Kimlik/Sağlık/Acil durum kartları, kart tamamlanma ve alerji uyarısı; Veli sekmesinde sözleşmedeki veli; Kayıt sekmesinde servis seçimi ve izinler; Sözleşme ve Çıktı tek sekmede (3 adım, yazdır, imza, veli kopyası). Kapalıyken yalnız \"Yeni öğrenci kartını dene\" diyen kurucu müdürde açılır." },
   yeniAidatEkrani: { ad: "Yeni aidat ekranı", aciklama: "Öğrenci kartı › Aidat: Ücret ve Plan (4 kart + anlaşma özeti) ve Ödemeler (peşin barı, hareketler, fatura durumu, ödemeyi kalemlere bölerek tahsilat). Kapalıyken yalnız \"Yeni aidat ekranını dene\" diyen kurucu müdürde açılır." },
   yeniOgrenciListesi: { ad: "Yeni öğrenci listesi", aciklama: "Öğrenciler sayfasında yeni liste: yaş (ay), anne-baba ve telefonları, aylık ücret ve ödeme barı, sınıf sınıf Excel. Kapalıyken yalnız \"Yeni görünümü dene\" diyen kurucu müdürde açılır." },
   isbasiFaturaKes: { ad: "İşbaşı'nda Faturayı Kes", aciklama: "Fatura taslağı penceresinde İşbaşı'na fatura kesme düğmesi (kurucu müdür, müdür, muhasebe). Şu an İşbaşı test ortamına bağlı." }
@@ -45738,6 +45740,7 @@ window.openAyarModal = async function(ogrenciId) {
   
   document.getElementById("ayarModal").classList.add("active"); if (typeof ogrenciModalRolAyari === "function") ogrenciModalRolAyari();
   aidatYeniHazirla();
+  ogrenciKartYeniHazirla();
 };
 
 // ============ VELİ ÖDEMELERİM AY KARTI (bayrak: yeniVeliOdemelerim) ============
@@ -45841,6 +45844,64 @@ function aidatYeniHazirla() {
     .catch(e => { aidatYeniHata = true; console.warn("Yeni aidat ekranı yüklenemedi, eski ekran kullanılıyor:", e?.message); document.getElementById("aidatYeniDeneSerit")?.remove(); });
 }
 
+// ============ YENİ ÖĞRENCİ KARTI (bayrak: yeniOgrenciKarti) ============
+// Bayrak kapalıyken yalnız "dene" diyen kurucu müdürde açılır (tercih bu tarayıcıda).
+// Alanlar taşınır, kimlikleri ve saveAyarlar aynıdır. Yüklenemezse eski kart kalır.
+const OGRENCI_KART_TERCIH = "bcka.yeniOgrenciKarti";
+let ogrenciKartYeniModul = null, ogrenciKartYeniHata = false;
+function ogrenciKartYeniTercih() { try { return localStorage.getItem(OGRENCI_KART_TERCIH) || ""; } catch { return ""; } }
+function ogrenciKartYeniBayrak() { return (typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.yeniOgrenciKarti === true; }
+function ogrenciKartYeniAcikMi() {
+  if (ogrenciKartYeniHata) return false;
+  const t = ogrenciKartYeniTercih();
+  if (t === "0") return false;
+  if (ogrenciKartYeniBayrak()) return true;
+  return t === "1" && (isAdmin || aktifKullaniciRol === "kurucu_mudur");
+}
+function ogrenciKartYeniDenemeSeridi() {
+  const panel = document.getElementById("panel-ogrenci");
+  if (!panel || document.getElementById("ogrKartDeneSerit") || ogrenciKartYeniHata || !(isAdmin || aktifKullaniciRol === "kurucu_mudur")) return;
+  const d = document.createElement("div");
+  d.id = "ogrKartDeneSerit";
+  d.style.cssText = "display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#F4F5FA;border:1px solid #DCE0EE;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#4A5169;";
+  d.innerHTML = '<span><strong style="color:#2B3674;">Yeni öğrenci kartı hazır:</strong> kart tamamlanma, alerji uyarısı, sözleşmedeki veli, tek sekmede sözleşme ve çıktı.</span><button type="button" style="height:34px;padding:0 14px;border-radius:10px;border:0;background:#2B3674;color:#fff;font-weight:600;cursor:pointer;">Yeni öğrenci kartını dene</button>';
+  d.querySelector("button").onclick = () => { try { localStorage.setItem(OGRENCI_KART_TERCIH, "1"); } catch {} d.remove(); ogrenciKartYeniHazirla(); };
+  panel.prepend(d);
+}
+function ogrenciKartYeniBaglam() {
+  const id = currentOgrenci.id;
+  return {
+    ogrenciId: id,
+    veri: () => ayarListesi[id] || null,
+    sozlesmeVerisi: () => toplaSozlesmeVerisi(),
+    sekmeErisimi: t => (typeof modalSekmesineErisim === "function" ? modalSekmesineErisim(t) : true),
+    denemeModu: !ogrenciKartYeniBayrak(),
+    eskiyeDon: () => { try { localStorage.setItem(OGRENCI_KART_TERCIH, "0"); } catch {} showToast("Eski öğrenci kartına dönülüyor…"); setTimeout(() => location.reload(), 600); }
+  };
+}
+function ogrenciKartYeniHazirla() {
+  if (!currentOgrenci) return;
+  if (!ogrenciKartYeniAcikMi()) { ogrenciKartYeniDenemeSeridi(); return; }
+  document.getElementById("ogrKartDeneSerit")?.remove();
+  const ac = () => { if (currentOgrenci) ogrenciKartYeniModul.ogrenciKartYeniAc(ogrenciKartYeniBaglam()); };
+  if (ogrenciKartYeniModul) { ac(); return; }
+  import("./js/ogrenci-kart-yeni.js?v=1")
+    .then(m => { ogrenciKartYeniModul = m; ac(); })
+    .catch(e => { ogrenciKartYeniHata = true; console.warn("Yeni öğrenci kartı yüklenemedi, eski kart kullanılıyor:", e?.message); });
+}
+function ogrenciKartYeniKuruluMu() { return !!ogrenciKartYeniModul?.ogrenciKartYeniKurulu?.(); }
+// Yazdır / PDF'e basılınca kayda geçer (Sözleşme ve çıktı › 2. adım)
+async function sozlesmeCiktiKaydiTut() {
+  if (!currentOgrenci || !ogrenciKartYeniKuruluMu()) return;
+  const id = currentOgrenci.id;
+  const kayit = {tarih: new Date().toISOString(), kim: currentUser?.email || "", kimAd: currentUser?.displayName || ""};
+  try {
+    await updateDoc(doc(db, "ogrenciler", id, "donemler", AKTIF_DONEM), {sozlesmeCikti: kayit});
+    ayarListesi[id] = {...(ayarListesi[id] || {}), sozlesmeCikti: kayit};
+    ogrenciKartYeniModul?.ogrenciKartYeniYenile?.();
+  } catch (e) { console.warn("Çıktı kaydı tutulamadı:", e?.message); }
+}
+
 window.closeAyarModal = function() {
   document.getElementById("ayarModal").classList.remove("active");
   currentOgrenci = null;
@@ -45864,6 +45925,9 @@ window.switchModalTab = function(tabName) {
     renderCiktiOzet();
   }
   if (tabName === "cikti") { try { veliKopyaKartiCiz(); } catch {} }
+  if (tabName === "sozlesme" && ogrenciKartYeniKuruluMu()) {
+    try { if (typeof renderCiktiOzet === "function") renderCiktiOzet(); veliKopyaKartiCiz(); ogrenciKartYeniModul.ogrenciKartYeniYenile(); } catch {}
+  }
   if (tabName === "gelisim" && typeof renderGelisimSekmesi === "function") {
     renderGelisimSekmesi();
   }
@@ -47190,6 +47254,7 @@ window.sozlesmeCiktiPDF = async function() {
     if (ciktiKaydedilmemisDegisiklik()) { showToast("Aidat bilgilerinde kaydedilmemiş değişiklik var. Önce “Kaydet”e basın.", "error"); return; }
     const {y, html} = await sozlesmeBelgesi({planEkle: true});
     y.htmlYazdir(html);
+    sozlesmeCiktiKaydiTut();
     showToast("Yazdırma penceresi açılıyor. PDF için hedef olarak “PDF olarak kaydet”i seçin.");
   } catch (e) {
     console.error(e);
