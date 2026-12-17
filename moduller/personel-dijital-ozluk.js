@@ -182,7 +182,7 @@ export async function panelRender(hedef, api, { email, personeller = [], yonetim
       onaylandi: ['Onaylandı', 'dob-ok'], yaklasan: ['Süresi doluyor', 'dob-warn'], gecmis: ['Süresi doldu', 'dob-danger'] };
     const uyarilar = d.uyarilar.map(u => `<div class="dob-uyari">
         <strong>${esc(u.ad)} ${u.durum === 'gecmis' ? 'süresi doldu' : 'süresi doluyor'}</strong>
-        <span>${esc(tarihYaz(u.belge.bitis))}${u.durum === 'gecmis' ? "'de doldu" : "'de doluyor"}${u.yenilemeAy ? ' · ' + (u.yenilemeAy === 12 ? 'yılda bir' : u.yenilemeAy + ' ayda bir') + ' yenilenir' : ''}</span>
+        <span>${u.durum === 'gecmis' ? 'Bitiş tarihi geçti: ' : 'Bitiş: '}${esc(tarihYaz(u.belge.bitis))}${u.yenilemeAy ? ' · ' + (u.yenilemeAy === 12 ? 'yılda bir' : u.yenilemeAy + ' ayda bir') + ' yenilenir' : ''}</span>
         ${!yonetim ? `<div class="dob-actions"><button type="button" class="dob-primary" data-dob-evrak-yukle="${u.id}">Yenisini yükle</button></div>` : ''}
         ${u.nasil && !yonetim ? `<details><summary>e-Devlet'ten nasıl alınır?</summary><p>${esc(u.nasil)}</p></details>` : ''}
       </div>`).join('');
@@ -191,7 +191,7 @@ export async function panelRender(hedef, api, { email, personeller = [], yonetim
       <div class="dob-evrak-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${d.toplam}" aria-valuenow="${d.tamam}" aria-label="Gerekli evraklar"><i style="width:${d.toplam ? Math.round(d.tamam / d.toplam * 100) : 0}%"></i></div>
       <ul class="dob-evrak-liste">${d.satirlar.map(e => {
         const [metin, sinif] = !e.zorunlu && e.durum === 'eksik' ? ['Yüklenmedi', ''] : DURUM[e.durum];
-        const alt = e.durum === 'onaylandi' && e.belge?.bitis ? metin + ' · ' + tarihYaz(e.belge.bitis) + "'e kadar" : metin;
+        const alt = e.durum === 'onaylandi' && e.belge?.bitis ? metin + ' · bitiş ' + tarihYaz(e.belge.bitis) : metin;
         const yukle = !yonetim && ['eksik', 'reddedildi', 'gecmis', 'yaklasan'].includes(e.durum) && !e.bekleyen;
         return `<li><div><strong>${esc(e.ad)}${e.zorunlu ? '' : ' <small>(varsa)</small>'}</strong><span class="dob-tag ${sinif}">${esc(alt)}</span></div>
           <div class="dob-actions">${yukle ? `<button type="button" data-dob-evrak-yukle="${e.id}">${e.durum === 'eksik' ? 'Yükle' : 'Yenisini yükle'}</button>` : ''}${e.belge ? `<button type="button" data-dob-evrak-gor="${esc(e.belge.id)}">Gör</button>` : ''}${yonetim && e.bekleyen ? `<button type="button" class="dob-primary" data-dob-evrak-onay="${esc(e.bekleyen.id)}">Onayla</button><button type="button" data-dob-evrak-red="${esc(e.bekleyen.id)}">Kabul etme</button>` : ''}</div>

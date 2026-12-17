@@ -10082,6 +10082,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
       <!-- ALT SEKMELER -->
       <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
         <button class="ozluk-tab active" data-o="personel" onclick="ozlukSekme('personel')" style="padding:9px 15px; border:1.5px solid #2D5E3E; background:#2D5E3E; color:#fff; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;"><i data-lucide="users" style="width:14px;height:14px;vertical-align:-2px;"></i> Personel</button>
+        <button class="ozluk-tab" id="ozlukTakipSekmesi" data-o="takip" onclick="ozlukSekme('takip')" hidden style="padding:9px 15px; border:1.5px solid var(--c-line,#E2E8F0); background:#fff; color:#64748B; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;">Takip</button>
         <button class="ozluk-tab" data-o="durum"  onclick="ozlukSekme('durum')"  style="padding:9px 15px; border:1.5px solid var(--c-line,#E2E8F0); background:#fff; color:#64748B; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;">Anlık Durum</button>
         <button class="ozluk-tab yonetim-only" data-o="qrayar" onclick="ozlukSekme('qrayar')" style="padding:9px 15px; border:1.5px solid var(--c-line,#E2E8F0); background:#fff; color:#64748B; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;"><i data-lucide="qr-code" style="width:14px;height:14px;vertical-align:-2px;"></i> Okul QR</button>
         <button class="ozluk-tab" data-o="qrlog"  onclick="ozlukSekme('qrlog')"  style="padding:9px 15px; border:1.5px solid var(--c-line,#E2E8F0); background:#fff; color:#64748B; border-radius:20px; cursor:pointer; font-family:inherit; font-size:13px; font-weight:700;">Giriş-Çıkış Kaydı</button>
@@ -14621,7 +14622,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v317-liste-tc";
+window.PORTAL_SURUM = "v318-personel-takibi";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -14676,7 +14677,7 @@ window.modulYukle = async function(ad) {
   if (_yuklenenModuller[ad]) return _yuklenenModuller[ad];
   try {
     const surum = ad === "web-sitesi" ? "popup-20261217" : ad === "veli-katilim" ? "180"
-      : ad === "personel-dijital-ozluk" ? "v316-belgelerim"
+      : ad === "personel-dijital-ozluk" ? "v318-takip"
       : ["personel-ozluk", "personel-bordro"].includes(ad) ? "v277-ozluk-dosyalari"
       : (window.PORTAL_SURUM || Date.now());
     const m = await import(`./moduller/${ad}.js?v=${surum}`);
@@ -30507,8 +30508,9 @@ window.ozlukDosyalariniAc = async function(tetik, email, personeller, donem) {
 };
 
 window.ozlukSekme = function(sekme, yukle = true) {
-  if (["nobet", "dosyalar"].includes(sekme) && !okulQrYonetebilirMi()) return;
+  if (["nobet", "dosyalar", "takip"].includes(sekme) && !okulQrYonetebilirMi()) return;
   nobetPanelDurdur();
+  _yuklenenModuller["personel-takip"]?.panelDurdur?.();
   _yuklenenModuller["personel-puantaj"]?.panelDurdur();
   ozlukAktifSekme = sekme;
   document.querySelectorAll(".ozluk-tab").forEach(b => {
@@ -30526,6 +30528,8 @@ window.ozlukYukle = async function() {
   el.innerHTML = `<div style="text-align:center; padding:40px; color:var(--c-muted,#64748B);"><p>Yükleniyor...</p></div>`;
   const dosyalarSekmesi = document.getElementById("ozlukDosyalariSekmesi");
   if (dosyalarSekmesi) dosyalarSekmesi.hidden = !okulQrYonetebilirMi();
+  const takipSekmesi = document.getElementById("ozlukTakipSekmesi");
+  if (takipSekmesi) takipSekmesi.hidden = !okulQrYonetebilirMi();
 
   if (ozlukAktifSekme === "dosyalar") {
     document.getElementById("ozlukAraclar")?.replaceChildren();
@@ -30587,6 +30591,25 @@ window.ozlukYukle = async function() {
       ozlukPersoneller = ozlukPersoneller.filter(p => p.durum !== "arsiv" && p.durum !== "pasif");
       ozlukPersoneller.sort((a, b) => ((a.adSoyad || a.ad || a.email)).localeCompare((b.adSoyad || b.ad || b.email), "tr"));
     } catch (e) { console.warn("personeller", e); }
+  }
+
+  // Personel takibi: onay bekleyenler, bu hafta dikkat, kurallar — moduller/personel-takip.js
+  if (ozlukAktifSekme === "takip") {
+    document.getElementById("ozlukAraclar")?.replaceChildren();
+    window.personelOzluk?.panelDurdur();
+    if (!okulQrYonetebilirMi()) { el.textContent = "Bu alanı kurucu müdür ve müdür açabilir."; return; }
+    const m = await modulYukle("personel-takip");
+    if (ozlukAktifSekme !== "takip") return;
+    if (!m) { el.textContent = "Personel takibi yüklenemedi."; return; }
+    m.panelRender(el, window.PortalAPI, ozlukPersoneller, {
+      izinlereGit: () => ozlukSekme("izin"),
+      dosyaAc: async (email, tetik) => {
+        const d = await modulYukle("personel-dijital-ozluk");
+        d?.pencereAc(window.PortalAPI, { tetik, email, personeller: ozlukPersoneller });
+      }
+    });
+    if (window.lucideYenile) setTimeout(window.lucideYenile, 40);
+    return;
   }
 
   // Personel görünümü: liste + çalışana tıklayınca ayrıntı (canlı) — moduller/personel-ozluk.js

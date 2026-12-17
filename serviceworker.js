@@ -10,11 +10,11 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v317-liste-tc";
+const CACHE_VERSION = "v318-personel-takibi";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
-  "./moduller/personel-dijital-ozluk.js?v=v316-belgelerim",
+  "./moduller/personel-dijital-ozluk.js?v=v318-takip",
   "./moduller/personel-ozluk.js?v=v277-ozluk-dosyalari",
   "./moduller/personel-bordro.js?v=v277-ozluk-dosyalari",
   "./stil/personel-dijital-ozluk.css?v=3",
@@ -102,6 +102,7 @@ const PRECACHE = [
   "./js/ogrenci-kart-yeni.js?v=1",
   "./js/ogrenci-kart-yeni-core.js?v=1",
   "./js/personel-acilis-uyari.js?v=1",
+  "./js/personel-takip-core.js?v=1",
   "./js/personel-acilis-uyari-core.js?v=1",
   "./js/ogrenci-liste-disa-aktar.js?v=171",
   "./js/ogrenci-liste-pdf.js?v=170",
