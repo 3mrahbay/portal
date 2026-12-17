@@ -11,6 +11,7 @@
 // ═══════════════════════════════════════════════════════════════
 import {esc, para} from '../core.js?v=290';
 import {faturaTarihAraligi, trTarih} from './sure.js?v=258';
+import {engeller} from './core.js?v=251';
 
 export const KESIM_BAYRAGI = 'isbasiFaturaKes';
 export const KESIM_YETKILI_ROLLER = ['kurucu_mudur', 'mudur', 'muhasebe'];
@@ -27,11 +28,23 @@ export function kesimEngeli(d) {
   const p = d?.decision || {};
   if (d?.unavailable || d?.stale) return 'Kaynak tahsilat değişti; taslağı yeniden kontrol edip kaydedin.';
   if (d?.mevcut) return "Bu tahsilat İşbaşı'nda zaten kesildi olarak işaretli.";
+  // Tahsilat kaydından gelen engeller kaydetmekle çözülmez: önce bunlar söylenir.
+  const kayitEngeli = engeller(d);
+  if (kayitEngeli.length) return `Bu tahsilattan fatura kesilemez: ${kayitEngeli.map(engelAciklamasi).join(' ')}`;
   if (!d?.saved || !d.version) return 'Taslak henüz kaydedilmedi: “Fatura kesilecek” seçili iken alttaki iki kutuyu işaretleyip “Taslağı kaydet” ile kaydedin. Kaydedince “Faturayı Kes” düğmesi burada açılır.';
   if (p.requirement !== 'required') return '“Fatura kesilecek” seçilip alttaki iki kutu işaretlenerek “Taslağı kaydet” ile kaydedilmeli.';
   if (!p.reviewed || !p.taxApproved) return 'Alttaki iki kutu (hizmet/KDV ve taslak kontrolü) işaretlenip “Taslağı kaydet” ile kaydedilmeli. Kaydedince “Faturayı Kes” düğmesi burada açılır.';
   return '';
 }
+
+const ENGEL_ACIKLAMALARI = {
+  'Tekil tahsilat kimliği doğrulanmalı': "Bu ayın ödeme kaydında ayrı bir tahsilat hareketi yok (eski usulle ya da peşin ödemeden “ödendi” işaretlenmiş). Aynı para iki kez faturalanmasın diye kesim kapalı. Ödemenin faturası kesildiyse “İşbaşı'nda zaten kesildi” ya da gerekçesiyle “Fatura kesilmeyecek” seçin; kesilmediyse tahsilatı Ödemeler ekranında hareket olarak girin.",
+  'Aynı tahsilat birden fazla kez görünüyor': 'Aynı tahsilat kaydı birden fazla görünüyor; Ödemeler ekranında mükerrer hareketi düzeltin.',
+  'İade / düzeltme mutabakatı gerekli': 'Bu tahsilatta iade ya da düzeltme hareketi var; önce Ödemeler ekranında netleştirin.',
+  'Öğrenci hareket toplamları uyuşmuyor': 'Öğrencinin ödeme hareketlerinin toplamı plandaki tutarla uyuşmuyor; Ödemeler ekranında kontrol edin.',
+  'Banka hareketi ile eşleşme doğrulanmalı': 'Banka eşleştirmesi tahsilat tutarıyla uyuşmuyor; eşleştirmeyi düzeltin.'
+};
+export const engelAciklamasi = e => ENGEL_ACIKLAMALARI[e] || `${e}.`;
 
 // Sunucudaki iş durumuna göre yapılabilecekler (sunucu aynı kuralları ayrıca uygular)
 const KESILEBILIR = ['yok', 'reddedildi', 'silindi', 'iptal'];
