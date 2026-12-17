@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {EGP_VARSAYILAN, egpAyarlari, egpBagla, egpKartHtml, egpSayfaHtml, egpKitaplariSirala, egpKitapKapagi, egpEtkinlikDuzenle, egpEtkinlikleriSec, egpKayitAdresi, egpKitapKapaklariEsle, egpYazilariSec, EGP_KAYNAKLAR, egpIcerikDuzenle, egpIcerikleriBirlestir, egpIcerikleriYukle, egpIcerikOnbellek, egpAyinOnerileri} from '../js/egp/egp.mjs';
+import {egpPaylasGoster, egpBegendiMi, egpIlerleme, egpCalarListeAyarla, egpPodcastCal, egpPodcastGoster, EGP_VARSAYILAN, egpAyarlari, egpBagla, egpKartHtml, egpSayfaHtml, egpKitaplariSirala, egpKitapKapagi, egpEtkinlikDuzenle, egpEtkinlikleriSec, egpKayitAdresi, egpKitapKapaklariEsle, egpYazilariSec, EGP_KAYNAKLAR, egpIcerikDuzenle, egpIcerikleriBirlestir, egpIcerikleriYukle, egpIcerikOnbellek, egpAyinOnerileri} from '../js/egp/egp.mjs';
 
 const CSS_YOLU = '../js/egp/egp.css';
 const simdi = new Date('2026-12-11T12:00:00+03:00');
@@ -254,7 +254,8 @@ test('Tümünü gör · Blog yazıları ve Podcast: site seçimi ve büyük kart
   assert.match(f, /Kreşte ilk hafta/);
   const p = egpSayfaHtml({gorunum: 'podcast', ayar: acik, icerik: {liste}, simdi});
   assert.match(p, /EGP · PODCAST/);
-  assert.match(p, /Dinle/);
+  assert.match(p, /— dinle/);
+  assert.match(p, /class="egp-eylem acik"/, 'büyük kartta Beğen · Kaydet · Paylaş');
   assert.doesNotMatch(p, /data-egp-site=/, 'tek site varken seçim yok');
 });
 
@@ -268,4 +269,76 @@ test('Tıklamalar: yazı, podcast ve site seçimi platforma iletilir', () => {
   dinleyiciler.click({target: el('data-egp-podcast', {egpPodcast: 'https://montessoriokulu.com/s.mp3', egpKanal: 'Çocuğu İzle Podcast'})});
   dinleyiciler.click({target: el('data-egp-site', {egpSite: 'tuzlakres.com.tr'})});
   assert.deepEqual(olay, [['yazi', 'https://montessoriokulu.com/a'], ['podcast', 'https://montessoriokulu.com/s.mp3', 'Çocuğu İzle Podcast'], ['filtre', 'tuzlakres.com.tr']]);
+});
+
+test('Onaylı tasarım: Ayın önerileri büyük görselli kart, Beğen · Kaydet · Paylaş ve noktalar', () => {
+  const liste = egpIcerikleriBirlestir([
+    {site: 'montessoriokulu.com', icerikler: [yazi(), bolum()]},
+    {site: 'evdemontessori.com', icerikler: [yazi({url: 'https://www.evdemontessori.com/a/', yayin: '2026-12-05T10:00:00+03:00'})]}
+  ], simdi);
+  const etk = [egpEtkinlikDuzenle(site({id: 'e1', date: '2026-12-18'}))];
+  const h = egpSayfaHtml({ayar: acik, icerik: {liste}, kitap: {erisim: false}, etkinlik: {liste: etk}, simdi});
+  const oneri = h.slice(h.indexOf('<h3>Ayın önerileri</h3>'), h.indexOf('Kitap Kulübü'));
+  assert.equal((oneri.match(/class="egp-oneri /g) || []).length, 4, '3 içerik + ayın etkinliği');
+  assert.match(oneri, /class="egp-oneri yazi"[^>]*role="button"/, 'iç düğmeler için kart button değil');
+  assert.match(oneri, /class="egp-oneri-zemin" src="https:\/\/montessoriokulu\.com\/k\.jpg"/, 'yazının kendi görseli');
+  assert.match(oneri, /class="egp-oneri-kare" src="https:\/\/montessoriokulu\.com\/podcast\/kapak\.png"/, 'podcast kapağı kesilmeden');
+  assert.match(oneri, /Podcast · 6 dk/);
+  assert.match(oneri, /Yazı · 5 dk/);
+  assert.match(oneri, /data-egp-begen="https:\/\/montessoriokulu\.com\/rehber\/anne\/uyku"/);
+  assert.match(oneri, /data-egp-kaydet="https:\/\/montessoriokulu\.com\/podcast\/kelime"/);
+  assert.match(oneri, /data-egp-paylas="etkinlik:e1"/);
+  assert.doesNotMatch(oneri, /data-egp-kaydet="etkinlik:/, 'etkinlik telefona kaydedilmez');
+  assert.equal((oneri.match(/<i( class="on")?><\/i>/g) || []).length, 4, 'her kart için bir nokta');
+  assert.doesNotMatch(h, /Bu ay\b/, 'kartta "Bu ay" yazısı yok');
+  // Sıra: Ayın önerileri → Kitap Kulübü → Blog → Podcast → Eğitimler
+  const sira = ['Ayın önerileri', 'Kitap Kulübü', 'Blog yazıları', 'Podcast', 'Eğitimler ve etkinlikler'].map((b) => h.indexOf(`<h3>${b}</h3>`));
+  assert.deepEqual([...sira].sort((x, y) => x - y), sira);
+  // Blog, Podcast ve Eğitimler satırları küçük kart
+  const blog = h.slice(h.indexOf('<h3>Blog yazıları</h3>'), h.indexOf('<h3>Podcast</h3>'));
+  assert.match(blog, /class="egp-c egp-ic yazi"/);
+  assert.match(blog, /5 dk · Montessori Okulu/);
+  const pod = h.slice(h.indexOf('<h3>Podcast</h3>'), h.indexOf('<h3>Eğitimler'));
+  assert.match(pod, /class="egp-c egp-ic podcast"/);
+  assert.match(pod, /egp-c-oynat/);
+  assert.match(h.slice(h.indexOf('<h3>Eğitimler')), /class="egp-c etkinlik" data-egp-etkinlik="e1"/);
+  const css = readFileSync(new URL(CSS_YOLU, import.meta.url), 'utf8');
+  for (const s of ['.egp-oneri{', '.egp-noktalar', '.egp-c{', '.egp-paylas-izgara', '.egp-mini{', '.egp-calar-sayfa{', '.egp-anahtar', '.egp-ep{'])
+    assert.ok(css.includes(s), s);
+  assert.match(css, /\.egp-mini\{[^}]*bottom:var\(--egp-calar-alt/, 'küçük çalar alt menünün üstünde');
+  assert.match(css, /\.egp-calar-sayfa\{[^}]*bottom:var\(--egp-calar-alt/, 'tam ekran çalar alt menüyü kapatmaz');
+});
+
+test('Beğen, Kaydet ve Paylaş kartı açmaz; beğeni cihazda saklanır', () => {
+  const eski = globalThis.localStorage;
+  const veri = {};
+  globalThis.localStorage = {getItem: (k) => veri[k] ?? null, setItem: (k, v) => { veri[k] = String(v); }};
+  try {
+    const liste = egpIcerikleriBirlestir([{site: 'montessoriokulu.com', icerikler: [yazi()]}], simdi);
+    egpSayfaHtml({ayar: acik, icerik: {liste}, simdi});
+    const dinleyiciler = {};
+    const olay = [];
+    egpBagla({addEventListener: (t, f) => { dinleyiciler[t] = f; }}, {yazi: (u) => olay.push(['yazi', u]), paylas: (p) => olay.push(['paylas', p.url])});
+    const el = (ozellik, dataset) => ({closest: (s) => (s === `[${ozellik}]` ? {dataset} : null)});
+    let durdu = 0;
+    const url = 'https://montessoriokulu.com/rehber/anne/uyku';
+    dinleyiciler.click({target: el('data-egp-begen', {egpBegen: url}), stopPropagation: () => durdu++});
+    assert.equal(egpBegendiMi(url), true);
+    dinleyiciler.click({target: el('data-egp-paylas', {egpPaylas: url}), stopPropagation: () => durdu++});
+    assert.deepEqual(olay, [['paylas', url]], 'yazı açılmadı, paylaş açıldı');
+    assert.equal(durdu, 2);
+    dinleyiciler.click({target: el('data-egp-begen', {egpBegen: url}), stopPropagation() {}});
+    assert.equal(egpBegendiMi(url), false, 'ikinci dokunuş geri alır');
+    veri['egp:ilerleme:v1'] = JSON.stringify({'https://a/s.mp3': {t: 120, s: 480, b: false}, 'https://a/b.mp3': {t: 9, s: 9, b: true}});
+    assert.deepEqual(egpIlerleme('https://a/s.mp3'), {oran: 0.25, bitti: false, t: 120});
+    assert.equal(egpIlerleme('https://a/b.mp3').bitti, true);
+    assert.deepEqual(egpIlerleme('https://a/yok.mp3'), {oran: 0, bitti: false, t: 0});
+  } finally { globalThis.localStorage = eski; }
+});
+
+test('Çalar ve paylaş: tarayıcı dışında güvenle hiçbir şey yapmaz; eski ad yeni çalara gider', async () => {
+  assert.equal(egpPodcastGoster, egpPodcastCal);
+  egpCalarListeAyarla([{tur: 'podcast', ses: 'https://a/s.mp3'}, {tur: 'yazi'}, {tur: 'podcast', ses: 'http://a/x.mp3'}]);
+  assert.equal(await egpPodcastCal({ses: 'https://a/s.mp3'}), undefined);
+  assert.equal(egpPaylasGoster({url: 'javascript:alert(1)'}), undefined);
 });
