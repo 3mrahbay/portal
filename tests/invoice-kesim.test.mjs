@@ -131,12 +131,12 @@ test('özellik anahtarı varsayılan kapalı; pencereye kesim bölümü eklenir'
   assert.match(index, /isbasiFaturaKes: false/);
   assert.match(index, /const yonetilebilir = \["mesajResimEkleme", "isbasiFaturaKes"\];/);
   assert.match(workspace, /<section class="ft-bolum ft-kesim" data-kesim hidden><\/section>/);
-  assert.match(workspace, /import\('\.\/kesim\.js\?v=5'\)\.then\(m=>m\.kesimBolumu\(dialog\.querySelector\('\[data-kesim\]'\),ctx,d,\{kirli:\(\)=>kirli\}\)\)/);
+  assert.match(workspace, /import\('\.\/kesim\.js\?v=6'\)\.then\(m=>m\.kesimBolumu\(dialog\.querySelector\('\[data-kesim\]'\),ctx,d,\{kirli:\(\)=>kirli\}\)\)/);
   // Kesim bölümündeki alanlar "kaydedilmemiş değişiklik" sayılmaz
   assert.match(workspace, /if\(!e\.target\.closest\('\[data-kesim\]'\)\)kirli=true;/);
   // Toplu fatura düğmesi gizli başlar; yalnız bayrak açıkken görünür
   assert.match(sayfa, /data-toplu hidden>🧾 Toplu fatura</);
-  assert.match(sayfa, /import\('\.\/kesim\.js\?v=5'\)\.then\(k => k\.kesimAcikMi\(ctx\)\)/);
+  assert.match(sayfa, /import\('\.\/kesim\.js\?v=6'\)\.then\(k => k\.kesimAcikMi\(ctx\)\)/);
   assert.match(toplu, /if \(!\(await kesimAcikMi\(ctx\)\)\) return;/);
 });
 
@@ -226,4 +226,12 @@ test('Faturayı Kes görünmüyorsa nedeni ve yapılacak iş yazılır; kesime h
   assert.match(workspace, /const kesimeHazir=patch\.requirement==='required'&&patch\.reviewed&&patch\.taxApproved/);
   assert.match(workspace, /dialog\.onclose=\(\)=>\{dialog\.remove\(\);if\(bekleyenMesaj\)onSaved\?\.\(bekleyenMesaj\);\};/);
   assert.match(workspace, /Şimdi tarihi kontrol edip “Faturayı Kes”e basabilirsiniz/);
+});
+
+test('tahsilat kaydı engeli "kaydedin" yerine gerçek nedenle söylenir (peşin / eski usul kayıt)', () => {
+  const eski = hazir({blockers: ['Tekil tahsilat kimliği doğrulanmalı']});
+  assert.match(kesimEngeli(eski), /^Bu tahsilattan fatura kesilemez: .*ayrı bir tahsilat hareketi yok/);
+  assert.match(kesimEngeli({...eski, saved: undefined}), /ayrı bir tahsilat hareketi yok/, 'kaydedilmemiş olsa da önce kayıt engeli');
+  // Banka eşleştirmesi hiç yoksa engel değildir (10 Ara kararı)
+  assert.equal(kesimEngeli(hazir({blockers: ['Banka hareketi ile eşleşme doğrulanmalı'], bankaEslesmesiYok: true})), '');
 });
