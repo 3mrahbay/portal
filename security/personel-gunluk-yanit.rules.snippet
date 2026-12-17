@@ -32,8 +32,12 @@
         && pgyZaman(d.get('guncelleme', ''));
     }
     match /personelGunlukYanit/{yanitId} {
+      // Personel yalnız kendi belgesini (kimliği kendi e-postasıyla başlayan) okur;
+      // henüz yazılmamış gün için "yok" yanıtını da yalnız kendi kimliğinde alır.
       allow get: if isSignedIn() && (isAdmin() || isYonetim()
-        || resource == null || resource.data.personelEmail == userEmail());
+        || (yanitId.size() > userEmail().size() + 1
+          && yanitId[0:userEmail().size() + 1] == userEmail() + '_'
+          && (resource == null || resource.data.personelEmail == userEmail())));
       allow list: if isAdmin() || isYonetim();
       allow create: if pgyTemel(yanitId, request.resource.data)
         && (!('giris' in request.resource.data) || pgyGirisGecerli(request.resource.data.giris, true));
