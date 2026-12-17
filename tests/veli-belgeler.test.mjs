@@ -46,7 +46,7 @@ test('veli ekranı: kopya varsa aç/yazdır, yoksa bilgi; isim kaçışlı', () 
 
 test('index: bayrak, kopya yalnız veliBelgeleri.sozlesme alanına yazılır', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /yeniVeliBelgelerim: false/);
+  assert.match(html, /yeniVeliBelgelerim: true/);
   assert.match(html, /updateDoc\(ref, \{"veliBelgeleri\.sozlesme": kopya\}\)/);
   assert.match(html, /\{"veliBelgeleri\.sozlesme": deleteField\(\)\}/);
   assert.match(html, /if \(veliBelgelerimAcik\(\) && veliAktifDonemVeri\) \{ veliRenderBelgelerim\(el\); return; \}/);

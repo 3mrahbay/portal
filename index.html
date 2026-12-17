@@ -14623,7 +14623,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v319-veli-destek";
+window.PORTAL_SURUM = "v320-yeni-gorunum";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15979,13 +15979,13 @@ const OZELLIK_VARSAYILAN = {
   // EGP · Ebeveyn Geliştirme Programı (portal + ZEKY; js/egp/egp.mjs EGP_VARSAYILAN ile aynı)
   egp: true, egpKitapKulubu: true, egpEgitimler: true,
   egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,
-  yeniVeliOdemelerim: false,
-  yeniVeliBelgelerim: false, // Veli › Belgelerim: okulun paylaştığı imzasız sözleşme kopyası (+ ödeme planı); faturalar/formlar sonra // Veli › Ödemelerim: "Ödemeniz hangi ayları karşılıyor?" kartı (ay karoları, bar, sıradaki ödemeler)
-  personelEvrakYukleme: false, // Personel Belgelerim: gerekli evrak listesi, personel kendi evrakını yükler, okul onaylar, süre uyarıları
-  personelAcilisUyarilari: false, // Personel: 08:45'ten sonra giriş yoksa sor, 13:30'dan sonra mola yoksa hatırlat (açılır pencere)
-  yeniOgrenciKarti: false, // Öğrenci kartı: Öğrenci/Veli/Kayıt kartları, tamamlanma, alerji bandı; Sözleşme ve çıktı tek sekme
-  yeniAidatEkrani: false,  // Öğrenci kartı › Aidat: Ücret ve Plan + Ödemeler (peşin barı, bölerek tahsilat)
-  yeniOgrenciListesi: false, // Öğrenciler: yeni liste (yaş, anne-baba telefon, ödeme barı, sınıf sınıf Excel)
+  yeniVeliOdemelerim: true,
+  yeniVeliBelgelerim: true, // Veli › Belgelerim: okulun paylaştığı imzasız sözleşme kopyası (+ ödeme planı); faturalar/formlar sonra // Veli › Ödemelerim: "Ödemeniz hangi ayları karşılıyor?" kartı (ay karoları, bar, sıradaki ödemeler)
+  personelEvrakYukleme: true, // Personel Belgelerim: gerekli evrak listesi, personel kendi evrakını yükler, okul onaylar, süre uyarıları
+  personelAcilisUyarilari: true, // Personel: 08:45'ten sonra giriş yoksa sor, 13:30'dan sonra mola yoksa hatırlat (açılır pencere)
+  yeniOgrenciKarti: true, // Öğrenci kartı: Öğrenci/Veli/Kayıt kartları, tamamlanma, alerji bandı; Sözleşme ve çıktı tek sekme
+  yeniAidatEkrani: true,  // Öğrenci kartı › Aidat: Ücret ve Plan + Ödemeler (peşin barı, bölerek tahsilat)
+  yeniOgrenciListesi: true, // Öğrenciler: yeni liste (yaş, anne-baba telefon, ödeme barı, sınıf sınıf Excel)
   okulYolu: false           // Veli ana sayfası: okula tahmini yol süresi (ZEKY ile ortak; sunucu kurulunca açılır)
   // Gelecekte: okulZili, girisCikisOnay, anketModulu, vb.
 };
@@ -31832,7 +31832,7 @@ window.ogrYeniDene = function() {
 function ogrYeniHazirla() {
   if (ogrYeniModul || ogrYeniYukleniyor) return;
   ogrYeniYukleniyor = true;
-  import("./js/ogrenci-liste-yeni.js?v=2")
+  import("./js/ogrenci-liste-yeni.js?v=3")
     .then(m => { ogrYeniModul = m; })
     .catch(e => { ogrYeniHata = true; console.warn("Yeni öğrenci listesi yüklenemedi, eski liste gösteriliyor:", e?.message); })
     .finally(() => { ogrYeniYukleniyor = false; renderTable(); });
@@ -31852,6 +31852,7 @@ function ogrYeniBaglam() {
       && getOgrenciDurum(o, ayarListesi[o.id]) === "aktif"
       && (!sinifKisitiVarMi() || sinifGorunur(ogrenciSinifiAl(o)))),
     denemeModu: !ogrYeniBayrak(),
+    eskiSon: ESKI_GORUNUM_SON,
     yenidenCiz: () => renderTable()
   };
 }
@@ -45774,6 +45775,9 @@ window.openAyarModal = async function(ogrenciId) {
   ogrenciKartYeniHazirla();
 };
 
+// Yeni görünümler 17 Ara 2026'da varsayılan oldu; eski görünüm sorun çıkmazsa 22 Aralık'ta kaldırılacak.
+const ESKI_GORUNUM_SON = "22 Aralık'a kadar";
+
 // ============ PERSONEL BELGELERİM (bayrak: personelEvrakYukleme) ============
 // Deneme: ?belgelerim=1 bu tarayıcıda açar, ?belgelerim=0 kapatır.
 try {
@@ -45892,6 +45896,7 @@ function aidatYeniBaglam() {
       if (snap.exists()) window.aidatKaydiYenilendi(id, snap.data());
     },
     denemeModu: !aidatYeniBayrak(),
+    eskiSon: ESKI_GORUNUM_SON,
     eskiyeDon: () => { try { localStorage.setItem(AIDAT_YENI_TERCIH, "0"); } catch {} showToast("Eski aidat ekranına dönülüyor…"); setTimeout(() => location.reload(), 600); }
   };
 }
@@ -45910,7 +45915,7 @@ function aidatYeniHazirla() {
   if (!aidatYeniAcikMi()) { aidatYeniDenemeSeridi(); return; }
   const ac = () => { if (currentOgrenci) aidatYeniModul.aidatYeniAc(aidatYeniBaglam()); };
   if (aidatYeniModul) { ac(); return; }
-  import("./js/finans/aidat-yeni.js?v=2")
+  import("./js/finans/aidat-yeni.js?v=3")
     .then(m => { aidatYeniModul = m; ac(); })
     .catch(e => { aidatYeniHata = true; console.warn("Yeni aidat ekranı yüklenemedi, eski ekran kullanılıyor:", e?.message); document.getElementById("aidatYeniDeneSerit")?.remove(); });
 }
@@ -45931,7 +45936,7 @@ function ogrenciKartYeniAcikMi() {
 }
 function ogrenciKartYeniDenemeSeridi() {
   const panel = document.getElementById("panel-ogrenci");
-  if (!panel || document.getElementById("ogrKartDeneSerit") || ogrenciKartYeniHata || !(isAdmin || aktifKullaniciRol === "kurucu_mudur")) return;
+  if (!panel || document.getElementById("ogrKartDeneSerit") || ogrenciKartYeniHata || !(isAdmin || aktifKullaniciRol === "kurucu_mudur" || ogrenciKartYeniBayrak())) return;
   const d = document.createElement("div");
   d.id = "ogrKartDeneSerit";
   d.style.cssText = "display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#F4F5FA;border:1px solid #DCE0EE;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#4A5169;";
@@ -45947,6 +45952,7 @@ function ogrenciKartYeniBaglam() {
     sozlesmeVerisi: () => toplaSozlesmeVerisi(),
     sekmeErisimi: t => (typeof modalSekmesineErisim === "function" ? modalSekmesineErisim(t) : true),
     denemeModu: !ogrenciKartYeniBayrak(),
+    eskiSon: ESKI_GORUNUM_SON,
     eskiyeDon: () => { try { localStorage.setItem(OGRENCI_KART_TERCIH, "0"); } catch {} showToast("Eski öğrenci kartına dönülüyor…"); setTimeout(() => location.reload(), 600); }
   };
 }
@@ -45956,7 +45962,7 @@ function ogrenciKartYeniHazirla() {
   document.getElementById("ogrKartDeneSerit")?.remove();
   const ac = () => { if (currentOgrenci) ogrenciKartYeniModul.ogrenciKartYeniAc(ogrenciKartYeniBaglam()); };
   if (ogrenciKartYeniModul) { ac(); return; }
-  import("./js/ogrenci-kart-yeni.js?v=1")
+  import("./js/ogrenci-kart-yeni.js?v=2")
     .then(m => { ogrenciKartYeniModul = m; ac(); })
     .catch(e => { ogrenciKartYeniHata = true; console.warn("Yeni öğrenci kartı yüklenemedi, eski kart kullanılıyor:", e?.message); });
 }
@@ -49786,6 +49792,12 @@ window.yeniOgrenciAc = function() {
   ["Anne", "Baba"].forEach(rol => { document.getElementById(`yo${rol}AyniAdres`).checked = true; });
   yeniOgrenciAdresEsitle();
   yeniOgrenciOdemeOzeti();
+  if (typeof ogrenciKartYeniAcikMi === "function" && ogrenciKartYeniAcikMi()) {
+    import("./js/yeni-ogrenci-formu.js?v=1").then(m => m.yeniOgrenciFormuKur({
+      eskiSon: ESKI_GORUNUM_SON,
+      eskiyeDon: () => { try { localStorage.setItem(OGRENCI_KART_TERCIH, "0"); } catch {} showToast("Eski görünüme dönülüyor…"); setTimeout(() => location.reload(), 600); }
+    })).catch(e => console.warn("Yeni öğrenci formu görünümü yüklenemedi:", e?.message));
+  }
   document.getElementById("yeniOgrenciModal").classList.add("active");
 };
 

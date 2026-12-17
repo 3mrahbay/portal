@@ -62,7 +62,7 @@ test('haftalık molasız günler', () => {
 
 test('index: bayrak kapalı, yönetici hariç, önizleme parametresi', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /personelAcilisUyarilari: false/);
+  assert.match(html, /personelAcilisUyarilari: true/);
   assert.match(html, /function personelAcilisUyarisiMuaf\(\) \{ return isAdmin \|\| aktifKullaniciRol === "kurucu_mudur"; \}/);
   assert.match(html, /function personelAcilisUyarilariAcik\(\) \{\n  if \(personelAcilisUyarisiMuaf\(\)\) return false;/);
   assert.match(html, /q === "onizle"/);

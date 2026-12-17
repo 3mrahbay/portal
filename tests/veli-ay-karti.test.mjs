@@ -59,6 +59,6 @@ test('veli ekranı kancası ve bayrak', () => {
   const parent = readFileSync(new URL('../js/finans/parent.js', import.meta.url), 'utf8');
   assert.match(parent, /\$\{ctx\.ayKarti\?ctx\.ayKarti\(v\):''\}/);
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /yeniVeliOdemelerim: false/);
+  assert.match(html, /yeniVeliOdemelerim: true/);
   assert.match(html, /m\.portalVeli\(el,\{ayKarti:veliAyKartiAcik\(\)\}\)/);
 });

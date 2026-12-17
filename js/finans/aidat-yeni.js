@@ -454,7 +454,10 @@ export function aidatYeniAc(yeniCtx) {
   if (!kurulu) return;
   if (degisti) { faturalar = {}; acikSatirlarSet = new Set(); }
   kirli = false;
-  $('[data-ay-deneme]').hidden = !ctx.denemeModu;
+  const deneme = $('[data-ay-deneme]');
+  deneme.hidden = false;
+  deneme.firstChild.textContent = ctx.denemeModu ? 'Yeni aidat ekranı deneme aşamasında; şu an yalnız sizin hesabınızda açık. '
+    : `Yeni aidat ekranı. Sorun yaşarsanız eski görünüm ${ctx.eskiSon || ''} kullanılabilir. `;
   sekmeAc('plan');
   sekilGoster();
   ozetGuncelle();

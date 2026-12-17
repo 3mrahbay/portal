@@ -112,7 +112,7 @@ test('xlsxKitap geçerli bir zip üretir ve sayfa sayısı kadar çalışma sayf
 
 test('index.html: yeni liste bayrak arkasında, menü ortak fonksiyonda, sürüm güncel', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(html, /yeniOgrenciListesi: false/);
+  assert.match(html, /yeniOgrenciListesi: true/);
   assert.match(html, /function ogrenciDurumMenuHtml\(o, ayar\)/);
   assert.match(html, /const durumMenu = ogrenciDurumMenuHtml\(o, ayar\);/);
   assert.match(html, /import\("\.\/js\/ogrenci-liste-yeni\.js\?v=\d+"\)/);
