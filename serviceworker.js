@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v308-cikti-yazdir";
+const CACHE_VERSION = "v309-ogrenci-listesi";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -91,6 +91,9 @@ const PRECACHE = [
   "./js/ogretmen-sinif-core.js?v=173",
   "./js/ogrenci-liste-core.js?v=170",
   "./js/ogrenci-liste-xlsx.js?v=170",
+  "./js/ogrenci-liste-yeni.js?v=1",
+  "./js/ogrenci-liste-yeni-core.js?v=1",
+  "./js/ogrenci-liste-kitap.js?v=1",
   "./js/ogrenci-liste-disa-aktar.js?v=171",
   "./js/ogrenci-liste-pdf.js?v=170",
   "./js/sabah-yoklama-core.js?v=168",
