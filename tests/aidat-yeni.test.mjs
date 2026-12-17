@@ -32,8 +32,8 @@ test('anlaşma özeti: kısmi peşin, ortak plan ile aynı tutarlar', () => {
   assert.equal(o.genelToplam, 374755);
   const kalan = o.satirlar.find(s => s.etiket === 'Kalan eğitim');
   assert.equal(kalan.deger, '216.155 TL');
-  assert.match(o.notlar[0], /Ekim ve Kasım aylarını kapatır/);
-  assert.match(o.notlar[0], /Aralık–Haziran 7 aya/);
+  assert.match(o.notlar[0], /Ekim ve Kasım aylarını kapatır, Aralık ayının 28\.845 TL'sini karşılar/);
+  assert.match(o.notlar[0], /Kalan 216\.155 TL: Aralık'da 6\.155 TL, sonra Ocak–Haziran her ay 35\.000 TL/);
 });
 
 test('anlaşma özeti: ücretsiz öğrencide eğitim veliden istenmez, diğer ücretler kalır', () => {
@@ -96,6 +96,11 @@ test('ödemeler görünümü: peşin barı diğer payını ve kapanan ayları g�
   const g = odemeGorunumu({ ...veri, ...u.degisiklik }, { faturalar: { __pesin: { durum: 'kesildi', ad: 'Kesildi', no: 'REC1' } }, now: NOW });
   assert.equal(g.bar.diger, 51155);
   assert.deepEqual(g.bar.aylar.filter(a => a.durum === 'tam').map(a => a.id), ['2026-10', '2026-11']);
+  assert.equal(g.bar.aylar.find(a => a.id === '2026-12').odenen, 28845, 'Aralık peşinden kısmen karşılanır');
+  assert.match(g.bar.aciklama, /Aralık ayının 28\.845 TL'si ödendi \(6\.155 kaldı\)/);
+  const aralik = g.egitim.find(r => r.id === '2026-12');
+  assert.equal(aralik.kalan, 6155);
+  assert.match(aralik.durumAd, /Kısmi · 28\.845 peşinden/);
   assert.match(g.bar.baslik, /Kısmi peşin ödeme · 28\.09\.2026 · 150\.000 TL/);
   assert.match(g.bar.aciklama, /150\.000 TL → 51\.155 diğer ücretler \+ 98\.845 eğitim/);
   assert.match(g.bar.aciklama, /Kalan eğitim: 216\.155 TL/);

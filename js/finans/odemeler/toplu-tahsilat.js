@@ -9,7 +9,7 @@
 // yazılır: ya tamamı kaydolur ya hiçbiri. Aynı ödemenin payları "grup"
 // alanıyla birbirine bağlıdır (peşin barı bu bağla çizilir).
 // ═══════════════════════════════════════════════════════════════
-import {odemePlani, kurus} from '../core.js?v=290';
+import {odemePlani, kurus} from '../core.js?v=291';
 import {muhasebeTahsilatUygula, yeniTahsilatKimligi, TAHSILAT_YONTEMLERI} from './tahsilat.js?v=3';
 import {gecerliDonem, planSatiriImzasi} from '../payment-actions.js';
 

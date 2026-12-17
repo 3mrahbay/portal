@@ -7,7 +7,7 @@
 // ══════════════════════════════════════════════════════════════
 import {
   odemePlani, kurus, yillikAidatNet, pesinBilgisi, pesinNetTutar, kismiPlani, ucretsizBilgisi, planTuru, PLAN_TURLERI, bugun
-} from './core.js?v=290';
+} from './core.js?v=291';
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const AY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -58,10 +58,16 @@ export function anlasmaOzeti(ayar = {}, now = new Date()) {
       satirlar.push({etiket: 'Kalan eğitim', deger: tl(kp.kalan), alt: '', vurgu: true});
       const kodlar = Object.keys(kp.aylar), kapali = kodlar.filter(k => kp.aylar[k].kapsar === 'pesin');
       const acik = kodlar.filter(k => kp.aylar[k].beklenen > 0);
-      let metin = kapali.length ? `Peşin ${ayAraligi(kapali)} ${kapali.length > 1 ? 'aylarını' : 'ayını'} kapatır. ` : 'Peşin tutarı tam bir ayı kapatmıyor. ';
-      if (kp.kalan > 0) metin += kp.sekli === 'tek'
-        ? `Kalan ${tl(kp.kalan)} ${ayAdi(kp.ay)} ayında tek seferde ödenir.`
-        : `Kalan ${tl(kp.kalan)}, ${ayAraligi(acik)} ${acik.length} aya aylık ~${tl(kp.kalan / Math.max(1, acik.length))} olarak bölünür.`;
+      const kismiAy = kodlar.find(k => kp.aylar[k].pesinPay > 0);
+      let metin = kapali.length ? `Peşin ${ayAraligi(kapali)} ${kapali.length > 1 ? 'aylarını' : 'ayını'} kapatır` : 'Peşin tutarı tam bir ayı kapatmıyor';
+      metin += kp.sekli === 'aylik' && kismiAy ? `, ${ayAdi(kismiAy)} ayının ${tl(kp.aylar[kismiAy].pesinPay)}'sini karşılar. ` : '. ';
+      if (kp.kalan > 0) {
+        if (kp.sekli === 'tek') metin += `Kalan ${tl(kp.kalan)} ${ayAdi(kp.ay)} ayında tek seferde ödenir.`;
+        else if (kismiAy) {
+          const sonraki = acik.filter(k => k !== kismiAy);
+          metin += `Kalan ${tl(kp.kalan)}: ${ayAdi(kismiAy)}'da ${tl(kp.aylar[kismiAy].beklenen)}${sonraki.length ? `, sonra ${ayAraligi(sonraki)} her ay ${tl(kp.aylik)}` : ''}.`;
+        } else metin += `Kalan ${tl(kp.kalan)}: ${ayAraligi(acik)} her ay ${tl(kp.aylik)}.`;
+      }
       notlar.push(metin);
     }
   } else if (tur === 'onodemeli') {
@@ -89,6 +95,8 @@ function durumEtiketi(r) {
   if (r.ucretsiz) return [r.ucretsiz === 'mahsup' ? 'Mahsup' : 'Ücretsiz', 'notr'];
   if (r.durum === 'pesinKapsar' && kurus(r.pesindenOdenen) >= kurus(r.anlasilan) && kurus(r.anlasilan) > 0) return ['Ödendi · peşinden', 'iyi'];
   if (r.durum === 'pesinKapsar' && kurus(r.pesindenOdenen) > 0) return [`Kısmi · peşinden ${sayi(r.pesindenOdenen)}`, 'dikkat'];
+  if (!r.kapsar && kurus(r.pesindenOdenen) > 0 && kurus(r.kalan) > 0) return [`Kısmi · ${sayi(r.pesindenOdenen)} peşinden${r.vade ? ' · son ' + trTarih(r.vade).slice(0, 5) : ''}`, r.gecikmis ? 'kotu' : 'dikkat'];
+  if (!r.kapsar && kurus(r.pesindenOdenen) > 0 && kurus(r.kalan) === 0) return ['Ödendi · peşin + kalan', 'iyi'];
   const [ad, ton] = DURUM[r.durum] || [r.durum, 'notr'];
   if ((r.durum === 'gecikmis' || r.durum === 'bekliyor' || r.durum === 'kismi') && r.vade) return [`${ad} · son ${trTarih(r.vade).slice(0, 5)}`, ton];
   return [ad, ton];
@@ -140,8 +148,9 @@ export function odemeGorunumu(veri, {faturalar = {}, now = new Date()} = {}) {
   const pesinHareketi = gecerliHareketler(pesinSatiri || {}).find(h => Number(h.tutar) > 0);
   const digerPesinPayi = digerHam.reduce((s, r) => s + gecerliHareketler(r).filter(h => pesinGruplari.has(h.grup)).reduce((t, h) => t + kurus(h.tutar), 0), 0) / 100;
   const aylar = egitimHam.filter(r => AY_RE.test(r.id)).map(r => {
-    const hedef = r.kapsar ? (Number(r.anlasilan) || r.beklenen) : r.beklenen;
-    const odenen = r.kapsar === 'pesin' ? r.pesindenOdenen || 0 : r.kapsar === 'kalan' ? 0 : r.odenen;
+    const pesinPayli = !r.kapsar && Number(r.pesindenOdenen) > 0;
+    const hedef = r.kapsar || pesinPayli ? (Number(r.anlasilan) || r.beklenen) : r.beklenen;
+    const odenen = r.kapsar === 'pesin' ? (r.pesindenOdenen || 0) + r.odenen : r.kapsar === 'kalan' ? 0 : pesinPayli ? Number(r.pesindenOdenen) + Math.min(r.odenen, r.beklenen) : r.odenen;
     const oran = hedef > 0 ? Math.min(1, odenen / hedef) : r.ucretsiz ? 1 : 0;
     return {id: r.id, kisa: ayKisa(r.id), hedef, odenen, oran, durum: oran >= 1 ? 'tam' : oran > 0 ? 'kismi' : 'bos', gecikmis: !!r.gecikmis, ucretsiz: !!r.ucretsiz};
   });

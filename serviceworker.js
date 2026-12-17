@@ -116,7 +116,7 @@ const PRECACHE = [
   "./js/personel-devam-callable.js",
   "./js/personel-izin-core.js?v=2",
   "./js/okul-qr-core.js?v=1",
-  "./js/finans/core.js?v=290",
+  "./js/finans/core.js?v=291",
   "./js/finans/receipts.js",
   "./js/finans/reconciliation.js",
   "./js/finans/account.js",

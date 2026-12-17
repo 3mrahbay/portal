@@ -1,5 +1,5 @@
 import {dashboard} from './dashboard.js';
-import {esc,bugun,sirala} from './core.js?v=290';
+import {esc,bugun,sirala} from './core.js?v=291';
 import {rgDugme,rgKur} from './gizlilik.js?v=1';
 
 export const MUHASEBE_HIZLI=[

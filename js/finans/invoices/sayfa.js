@@ -4,7 +4,7 @@
 // eksik / gecikti / düzeltme / istisna). Gerçek fatura kesme kapalıdır;
 // pencere taslağı hazırlar, İşbaşı'nda kesilen fatura numarasıyla eşleştirir.
 // ═══════════════════════════════════════════════════════════════
-import {esc,para} from '../core.js?v=290';
+import {esc,para} from '../core.js?v=291';
 import {okulVerisi,ogrenciVerisi} from '../data.js?v=257';
 import {theme} from './ui.js?v=260';
 import {readDrafts,draftRows} from './drafts.js?v=259';

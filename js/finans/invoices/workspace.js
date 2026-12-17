@@ -1,4 +1,4 @@
-import {esc,para} from '../core.js?v=290';
+import {esc,para} from '../core.js?v=291';
 import {theme,header,recipient,rowTable} from './ui.js?v=260';
 import {readDrafts,draftRows,saveDraft,draftIssues,taxBreakdown,DRAFT_COLLECTION,aliciHatasi,draftDecision} from './drafts.js?v=259';
 import {kesimSuresi,sureMetni,faturaTarihAraligi,trTarih,mevcutFatura,mevcutFaturaGerekcesi,mukerrerUyarilari,kalemDonemi,sureEsasMetni,VARSAYILAN_KDV,KDV_SECENEKLERI,varsayilanUrunKodu,URUN_ADLARI,ESKI_FATURA_BASLANGIC,DUZELTME_YOLLARI,tutarCoz,tahsilatTarihiHatasi} from './sure.js?v=258';

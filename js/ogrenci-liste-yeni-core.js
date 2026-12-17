@@ -8,7 +8,7 @@
 // Yalnız aidat kalemleri sayılır; "diğer" ücretler (kırtasiye, kıyafet,
 // servis) bu listede yoktur.
 // ══════════════════════════════════════════════════════════════
-import { odemePlani } from './finans/core.js?v=290';
+import { odemePlani } from './finans/core.js?v=291';
 import { dogumTakvimi } from './ogrenci-liste-core.js?v=170';
 
 const metin = v => typeof v === 'string' ? v.trim() : typeof v === 'number' && Number.isFinite(v) ? String(v) : '';

@@ -9,7 +9,7 @@
 // Bu dosya yalnız isteği gönderir ve sonucu gösterir; Firestore'a yazmaz.
 // Açma/kapama: config/ozellikBayraklari.isbasiFaturaKes (varsayılan kapalı).
 // ═══════════════════════════════════════════════════════════════
-import {esc, para} from '../core.js?v=290';
+import {esc, para} from '../core.js?v=291';
 import {faturaTarihAraligi, trTarih} from './sure.js?v=258';
 import {engeller} from './core.js?v=251';
 

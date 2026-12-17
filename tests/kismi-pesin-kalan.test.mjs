@@ -35,11 +35,20 @@ test('İpek: kalan 133.333 Ocak ayında kapatılır', () => {
   assert.equal(planDurumu(a[0]), 'Peşinden ödendi'); assert.equal(oca.pesindenOdenen, 33333, 'Ocak ayının kendi ücreti peşinden'); assert.equal(planDurumu(a.find(r => r.id === '2027-03')), 'Kalan ödemeye dahil');
 });
 
-test('kalan aylara aylık: peşinin kapatmadığı aylar anlaşılan ücretle; artan peşin kalan aylara eşit dağılır', () => {
+test('kalan aylara aylık: artan peşin sıradaki aydan düşülür, sonraki aylar anlaşılan ücretle', () => {
   const a = aylar(odemePlani({aidatAyarlari: {...ipek, kismiKalanSekli: 'aylik'}}, now));
   assert.deepEqual(a.map(r => r.beklenen), [0, 0, 0, 0, 0, 0, 33333, 33333, 33333, 33334]);
   const b = aylar(odemePlani({aidatAyarlari: {...ipek, kismiKalanSekli: 'aylik', kismiPesinTutar: 210000}}, now));
   assert.equal(b.slice(6).reduce((t, r) => t + r.beklenen, 0), 123333);
+  assert.deepEqual(b.slice(6).map(r => r.beklenen), [23333, 33333, 33333, 33334], 'artan 10.000 Mart\'tan düşer, sonrası tam');
+  assert.equal(kismiPlani({...ipek, kismiKalanSekli: 'aylik', kismiPesinTutar: 210000}).aylar['2027-03'].pesinPay, 10000, 'sıradaki ayın peşinden karşılanan kısmı planda');
+  assert.equal(b[6].pesindenOdenen, 0, 'peşin tahsil edilmeden peşinden ödenmiş görünmez');
+  // Civan: 315.000 / 9 ay (Ekim–Haziran), peşin 98.845 → Ekim-Kasım peşinle, Aralık 6.155, sonra 35.000
+  const civan = {baslangicAyi: '2026-10', taksitSayisi: 9, gercekAySayisi: 9, aylikAidat: 35000, pesinTuru: 'kismi', pesinIndirimOrani: 0, kismiPesinTutar: 98845, kismiKalanSekli: 'aylik'};
+  const c = aylar(odemePlani({aidatAyarlari: civan, aylikOdemeler: {__pesin: {odenenTutar: 98845, hareketler: [{id: 'h', tutar: 98845, tarih: '2026-09-28'}]}}}, now));
+  assert.deepEqual(c.map(r => r.beklenen), [0, 0, 6155, 35000, 35000, 35000, 35000, 35000, 35000]);
+  assert.deepEqual(c.map(r => r.pesindenOdenen ?? null), [35000, 35000, 28845, null, null, null, null, null, null]);
+  assert.equal(kismiPlani(civan).kalan, 216155);
   const tam = kismiPlani({...ipek, kismiPesinTutar: 333333});
   assert.equal(tam.kalan, 0); assert.equal(tam.pesinAySayisi, 10); assert.equal(tam.ay, '');
 });

@@ -14,7 +14,7 @@ import {anlasmaOzeti, odemeGorunumu, tl, sayi, trTarih} from './aidat-yeni-core.
 import {tahsilatDagit, dagilimOzeti, topluTahsilatKaydet, acikSatirlar, digerKalemiMi, egitimKalemiMi} from './odemeler/toplu-tahsilat.js?v=1';
 import {TAHSILAT_YONTEMLERI} from './odemeler/tahsilat.js?v=3';
 import {planSatiriImzasi} from './payment-actions.js';
-import {kurus, bugun, odemePlani, tlCoz, esc} from './core.js?v=290';
+import {kurus, bugun, odemePlani, tlCoz, esc} from './core.js?v=291';
 
 const $ = (s, k = document) => k.querySelector(s);
 let ctx = null, kurulu = false, faturalar = {}, faturaYukleniyor = false, acikSatirlarSet = new Set(), kirli = false;

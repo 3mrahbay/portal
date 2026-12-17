@@ -6,7 +6,7 @@
 // Hesap core.kismiPlani'dedir; bu dosya yalnız seçimi doğrular ve kaydeder.
 // Portal ve ZEKY bu dosyayı birebir paylaşır.
 // ═══════════════════════════════════════════════════════════════
-import {esc, para, kismiPlani, pesinBilgisi, KISMI_KALAN_SEKILLERI} from '../core.js?v=290';
+import {esc, para, kismiPlani, pesinBilgisi, KISMI_KALAN_SEKILLERI} from '../core.js?v=291';
 import {gecerliDonem} from '../payment-actions.js';
 
 const AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
