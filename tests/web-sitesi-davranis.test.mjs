@@ -39,8 +39,9 @@ for(const email of ['other-admin@example.com',null])test(`yetkisiz istemci kayd�
 });
 test('yalnız gerçekten olmayan belgeler varsayılanı kullanır',async()=>{
   const h=harness();await h.api.yukle();assert.equal(JSON.parse(h.api.data()).duyuru.metin,'Özgün duyuru');
-  // 7 düzenlenen bölüm (genel, duyuru, slaytlar, kutular, sss, medya, rehber) + haftalik + haftalikAyar
-  assert.equal(h.reads.length,9);
+  // 8 düzenlenen bölüm (genel, duyuru, popup, slaytlar, kutular, sss, medya, rehber) + haftalik + haftalikAyar
+  assert.equal(h.reads.length,10);
+  assert.ok(h.reads.some(r=>r.id==="popup"));
 });
 test('medya kayıt hatası çağırana ulaşır ve başarı mesajı verilmez',async()=>{
   const h=harness({failWrite:true});await h.api.yukle();await assert.rejects(h.api.medyaKaydet(),/permission-denied/);
@@ -48,3 +49,13 @@ test('medya kayıt hatası çağırana ulaşır ve başarı mesajı verilmez',as
 });
 
 test("önbellekten gelen sonuç mevcut içeriği ezemez",async()=>{const h=harness({fromCache:true});await assert.rejects(h.api.yukle(),/Sunucuya/);assert.equal(await h.api.kaydet("duyuru"),false);assert.equal(h.writes.length,0);});
+
+test('Pop-up tarihleri ve güvenli eylem adresi denetlenir, boş liste kaydedilebilir',async()=>{
+  const p={baslik:"Buluşma",baslangic:"2027-01-02",bitis:"2027-01-31",gorunur:true,dugmeMetni:"Bilgi",dugmeAdresi:"/iletisim",animasyon:"buyu"};
+  for(const [liste,ok] of [[[p],true],[[],true],[[{...p,bitis:"2026-12-31"}],false],[[{...p,dugmeAdresi:"javascript:alert(1)"}],false],[[{...p,dugmeAdresi:"//example.com"}],false]]) {
+    const h=harness({saved:{popup:{liste}}});await h.api.yukle();
+    assert.equal(await h.api.kaydet("popup"),ok);
+    assert.equal(h.writes.length,Number(ok));
+    if(ok)assert.equal(JSON.stringify(h.writes[0].value.liste),JSON.stringify(liste));
+  }
+});
