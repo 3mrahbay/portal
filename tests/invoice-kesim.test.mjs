@@ -131,12 +131,12 @@ test('özellik anahtarı varsayılan kapalı; pencereye kesim bölümü eklenir'
   assert.match(index, /isbasiFaturaKes: false/);
   assert.match(index, /const yonetilebilir = \["mesajResimEkleme", "isbasiFaturaKes"\];/);
   assert.match(workspace, /<section class="ft-bolum ft-kesim" data-kesim hidden><\/section>/);
-  assert.match(workspace, /import\('\.\/kesim\.js\?v=4'\)\.then\(m=>m\.kesimBolumu\(dialog\.querySelector\('\[data-kesim\]'\),ctx,d,\{kirli:\(\)=>kirli\}\)\)/);
+  assert.match(workspace, /import\('\.\/kesim\.js\?v=5'\)\.then\(m=>m\.kesimBolumu\(dialog\.querySelector\('\[data-kesim\]'\),ctx,d,\{kirli:\(\)=>kirli\}\)\)/);
   // Kesim bölümündeki alanlar "kaydedilmemiş değişiklik" sayılmaz
   assert.match(workspace, /if\(!e\.target\.closest\('\[data-kesim\]'\)\)kirli=true;/);
   // Toplu fatura düğmesi gizli başlar; yalnız bayrak açıkken görünür
   assert.match(sayfa, /data-toplu hidden>🧾 Toplu fatura</);
-  assert.match(sayfa, /import\('\.\/kesim\.js\?v=4'\)\.then\(k => k\.kesimAcikMi\(ctx\)\)/);
+  assert.match(sayfa, /import\('\.\/kesim\.js\?v=5'\)\.then\(k => k\.kesimAcikMi\(ctx\)\)/);
   assert.match(toplu, /if \(!\(await kesimAcikMi\(ctx\)\)\) return;/);
 });
 
@@ -211,4 +211,19 @@ test('düğmeye basınca: yükleme çubuğu, dönen işaret, işlem adı; gecikm
     cagri: async () => ({durum: 'olusturuldu', gibDurumu: 'kuyrukta'})});
   assert.deepEqual(basla, [[a.id, 0], [b.id, 1]]);
   assert.deepEqual([r.basarili, r.reddedilen, r.durdu], [2, 0, false]);
+});
+
+test('Faturayı Kes görünmüyorsa nedeni ve yapılacak iş yazılır; kesime hazır kayıtta pencere açık kalır', () => {
+  assert.match(kesimEngeli(hazir({saved: undefined})), /Taslağı kaydet.*Faturayı Kes” düğmesi burada açılır/);
+  assert.match(kesimEngeli(hazir({decision: {requirement: 'required', reviewed: false, taxApproved: false}})), /iki kutu/);
+  const engel = kesimEngeli(hazir({saved: undefined}));
+  const [a1] = adimlar({durum: 'yok'}, {engel});
+  assert.equal(a1.hal, 'aktif');
+  assert.equal(a1.not, engel);
+  assert.match(adimlar({durum: 'yok'})[0].not, /Faturayı Kes/);
+  // Kesilmiş fatura için engel yazısı adımı ezmez
+  assert.equal(adimlar({durum: 'olusturuldu'}, {engel})[0].hal, 'tamam');
+  assert.match(workspace, /const kesimeHazir=patch\.requirement==='required'&&patch\.reviewed&&patch\.taxApproved/);
+  assert.match(workspace, /dialog\.onclose=\(\)=>\{dialog\.remove\(\);if\(bekleyenMesaj\)onSaved\?\.\(bekleyenMesaj\);\};/);
+  assert.match(workspace, /Şimdi tarihi kontrol edip “Faturayı Kes”e basabilirsiniz/);
 });
