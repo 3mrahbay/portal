@@ -109,3 +109,45 @@ test('modül: öğretmen yalnız kendi sınıfını görür, yetki kuralları', 
   assert.equal(m.onaylayabilirMi({ rol: 'ogretmen' }), false);
   assert.equal(m.yasMetni('2021-10-05', new Date('2026-12-18')), '5 yaş 2 ay');
 });
+
+test('galeri fotoğrafları: yalnız çocuğa özel, onaylı, dönem içi; çalışmaya ya da alana bağlanır', async () => {
+  const { galeriFotolari, fotolariBagla, secimOku, secimYaz, kartFotosu, kayitFotolari } = await import('../js/donem-raporu.mjs');
+  const veri = { montessori: programKayitlari(gel, alanlar, ak, { sinir: '2027-02-01' }) };
+  const b = bolumler(veri);
+  const BO = 'mat__Sayılar__Banka Oyunu';
+  const g = galeriFotolari([
+    { id: 'g2', ogrenciId: 'c1', durum: 'onaylandi', program: 'montessori', kazanimAnahtari: BO, gozlemDurum: 'T', url: 'https://cdn.test/g2.jpg', egitimKaydi: true, tarih: '2026-11-15' },
+    { id: 'g3', hedefOgrenciId: 'c1', durum: 'onaylandi', program: 'montessori', alanId: 'mat', albumTuru: 'egitim', url: 'https://cdn.test/g3.jpg', tarih: '2026-12-01' },
+    { id: 'g4', ogrenciId: 'c1', durum: 'beklemede', program: 'montessori', kazanimAnahtari: BO, url: 'https://cdn.test/g4.jpg', egitimKaydi: true },
+    { id: 'g5', ogrenciId: 'c1', durum: 'onaylandi', program: 'montessori', kazanimAnahtari: BO, url: 'https://cdn.test/g5.jpg', egitimKaydi: true, tarih: '2027-03-01' },
+    { id: 'g6', hedefTur: 'sinif', hedefDeger: 'Lavanta', durum: 'onaylandi', program: 'montessori', albumTuru: 'egitim', url: 'https://cdn.test/g6.jpg' },
+    { id: 'g7', ogrenciId: 'c1', durum: 'onaylandi', program: 'montessori', kazanimAnahtari: BO, dosyaTipi: 'video', url: 'https://cdn.test/v.mp4', egitimKaydi: true },
+    { id: 'g8', ogrenciId: 'baska', durum: 'onaylandi', program: 'montessori', kazanimAnahtari: BO, url: 'https://cdn.test/g8.jpg', egitimKaydi: true }
+  ], { ogrenciId: 'c1', sinir: '2027-02-01' });
+  assert.deepEqual(g.map(x => x.id), ['g2', 'g3']);
+  fotolariBagla(b, g);
+  const mat = b.find(x => x.id === 'm_mat');
+  const bo = mat.kayitlar.find(k => k.anahtar === BO);
+  assert.deepEqual(bo.fotolar.map(f => f.url).sort(), ['https://cdn.test/a.jpg', 'https://cdn.test/g2.jpg']);
+  assert.deepEqual(mat.ekFotolar.map(f => f.id), ['g3']);
+  assert.equal(b.find(x => x.id === 'm_dil').ekFotolar.length, 0, 'alanı belli fotoğraf başka alana gitmez');
+  // seçim
+  let r = { secimler: { m_mat: BO } };
+  assert.deepEqual(secimOku(r, 'm_mat'), { anahtar: BO, foto: '' });
+  r = { secimler: secimYaz(r, 'm_mat', BO, 'g2') };
+  assert.equal(kartFotosu(mat, bo, secimOku(r, 'm_mat')), 'https://cdn.test/g2.jpg');
+  r = { secimler: secimYaz(r, 'm_mat', BO, 'g3') };
+  assert.equal(kartFotosu(mat, bo, secimOku(r, 'm_mat')), 'https://cdn.test/g3.jpg');
+  assert.equal(kartFotosu(mat, bo, { anahtar: BO, foto: 'onayi-kalkmis' }), bo.fotoUrl, 'onayı kalkan fotoğraf yerine varsayılan');
+  assert.equal(secimYaz(r, 'm_mat', '').m_mat, undefined);
+  // önizlemede değiştir düğmesi var, çıktıda yok
+  const rapor = { ...varsayilanRapor({ ogrenciId: 'c1', ogrenciAd: 'Ada', sinif: 'L', donem: '2026-2027', yariyil: '1' }, b), secimler: r.secimler };
+  const on = raporSayfalariHtml({ rapor, bolumListesi: b, ayar: ayarBirlestir({}), ogrenci: { ad: 'Ada' }, duzenle: true });
+  const cikti = raporSayfalariHtml({ rapor, bolumListesi: b, ayar: ayarBirlestir({}), ogrenci: { ad: 'Ada' } });
+  assert.match(on, /data-degis="m_mat"/);
+  assert.ok(!/data-degis/.test(cikti));
+  assert.match(cikti, /cdn\.test\/g3\.jpg/);
+  // bekleyen fotoğraf sayılır
+  const { bekleyen } = kayitFotolari({ asamalar: { T: { galeriId: 'x', fotoDurum: 'beklemede' } } }, 'k');
+  assert.equal(bekleyen, 1);
+});

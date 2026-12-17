@@ -46,6 +46,7 @@ const fs = require('node:fs');
     await ok(fb.getDoc(ref(db('yrdA')))); await ok(fb.getDoc(ref(db('kurucu')))); await no(fb.getDoc(ref(db('ogrB')))); await no(fb.getDoc(ref(veli)));
     // Güncelleme
     await ok(fb.updateDoc(ref(db('yrdA')), { mektup: 'Yeni', secimler: {}, guncelleyen: eposta('yrdA'), guncellendi: fb.serverTimestamp() }));
+    await ok(fb.updateDoc(ref(db('ogrA')), { secimler: { m_mat: { anahtar: 'mat__Sayılar__Banka Oyunu', foto: 'galeri123' }, m_dil: 'dil__Okuma__Kum Harfler' }, guncelleyen: eposta('ogrA') })); // resim seçimi
     await ok(fb.updateDoc(ref(db('ogrA')), { durum: 'onayda', guncelleyen: eposta('ogrA'), guncellendi: fb.serverTimestamp() }));
     await no(fb.updateDoc(ref(db('ogrA')), { durum: 'onaylandi', guncelleyen: eposta('ogrA') }));
     await no(fb.updateDoc(ref(db('ogrA')), { olusturan: eposta('ogrB'), guncelleyen: eposta('ogrA') }));

@@ -21,6 +21,7 @@ Onaylı tasarım (etkileşimli prototip): Emrah'ın Claude artifact'i "Dönem so
 Bölüm kimlikleri: Montessori `m_{alanId}`, programlar `p_orman | p_degerler | p_ingilizce`.
 Fotoğraflar kopyalanmaz: rapor yalnız anahtarı tutar, fotoğraf `ogrenciGelisim.*.detay[anahtar].fotoUrl` üzerinden ve **yalnız galeride onaylıysa** gelir. `fotoIzinleri/{id}.izin === false` ise fotoğraf hiç gösterilmez.
 Ayarlar (isteğe bağlı): `ayarlar/donemRaporu` → `kurucuMudurAd`, `profil`, `duzeyler`, `guclu`, `destek`, `evOnerileri` (boşsa varsayılan).
+**Resim / çalışma değiştir (18 Ara 2026):** Her bölümde ve önizlemedeki her kartta "Resmi / çalışmayı değiştir" penceresi. Kaynak: gelişim belgesindeki aşama fotoğrafları + `galeri` (yalnız `durum=='onaylandi'`, çocuğa özel `ogrenciId`/`hedefOgrenciId`, eğitim kaydı, fotoğraf, dönem içi). Kazanımlı fotoğraf o çalışmaya; kazanımsız eğitim fotoğrafı aynı alanın "diğer fotoğraflar"ına (yalnız resmi değiştirir). Sınıf fotoğrafları (başka çocuklar) gelmez. Seçim: `secimler[bolumId]` metin (yalnız çalışma) ya da `{anahtar, foto}` (`foto` = galeri kimliği); onayı kalkan fotoğraf yerine çalışmanın varsayılan fotoğrafı görünür. Kural değişikliği gerekmedi (`secimler` map).
 Kayıt: yeni belge `setDoc`, var olan `updateDoc` (iç içe birleştirme olmasın diye; kaldırılan seçim gerçekten silinir). 1,5 sn gecikmeli otomatik kayıt, sıralı kuyruk.
 
 ## Roller ve akış
@@ -40,7 +41,7 @@ Kural yayınlanmadan kurucu müdür ekranı açabilir ama okuma/yazma "yetki yok
 
 ## Bilerek yapılmayanlar / 2. aşama
 
-- Bu ekranda yeni fotoğraf yükleme yok (fotoğraf gözlem akışıyla gelir ve onaydan geçer).
+- Bu ekranda yeni fotoğraf yükleme yok (fotoğraf Eğitim › gözlem akışıyla gelir ve onaydan geçer; pencerede "Listeyi yenile" ile gelir).
 - Orman/Değerler/İngilizce ayrı raporları, PDR raporu (veli/kurum nüshası), Yönetim sınıf analizi, ZEKY ekranları, veliye yayın (`yayinda` durumu + dondurulmuş PDF + veli okuma kuralı).
 - `serviceworker.js` önbellek listesine eklenmedi (sürüm numarası ChatGPT'nin sürüm işleriyle çakışmasın). Not: `tests/eksik-dersler.test.mjs` "PWA" testi main'de de kırık (sürüm uyuşmazlığı), bu dalla ilgisi yok.
 - Açık kararlar: dönem planına göre yüzde, "Nasıl öğreniyor" başlıklarının BCDM eşlemesi, S/T/U'nun veli dilindeki adları.
