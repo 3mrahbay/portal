@@ -14639,6 +14639,12 @@ import { createMessageNoticeTracker, setupMessageSound, showMessageNotice, clear
 import { clubTarget, renderClubNotices } from "./js/kitap-kulubu/notices.mjs";
 import { startNotificationCenter } from "./js/portal-bildirim-merkezi.js?v=187";
 import { bildirimZamani, enYeniBildirimOnce, canliListeOlustur } from "./js/okul-zili-liste-core.js?v=168";
+import { childTargetMatches as cocukIcerikEslesir } from "./js/portal-galeri-etkilesim.js?v=227";
+// Gizlilik: çocuğa özel (hedefTur ogrenci/cocuk) kayıt yalnız o çocuğun velisine görünür (galeriyle aynı eşleşme).
+function cocukHedefliMi(k) { return ["ogrenci", "cocuk"].includes(k?.hedefTur || k?.hedefTip || ""); }
+function cocukHedefiUygunMu(k, cocuklar) {
+  return (Array.isArray(cocuklar) ? cocuklar : []).map(c => typeof c === "string" ? c : c?.id).filter(Boolean).some(id => cocukIcerikEslesir(k, id));
+}
 
 const firebaseConfig = {
   apiKey: "AIzaSyARlqAoh-HRBC9xPwj7qRgG-IuZFSH39Uc",
@@ -14658,7 +14664,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v326-eksik-ders";
+window.PORTAL_SURUM = "v327-veli-gizlilik";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -27720,6 +27726,8 @@ async function caEtkinlikleriRender() {
       if (!sinifim || !hedef) return true;
       return String(hedef).toLocaleLowerCase("tr").trim() === String(sinifim).toLocaleLowerCase("tr").trim();
     }
+    // Gizlilik: çocuğa özel etkinlik yalnız velinin kendi çocuğunu hedefliyorsa görünür.
+    if (cocukHedefliMi(e)) return cocukHedefiUygunMu(e, (typeof veliOgrenciler !== "undefined" && veliOgrenciler) || []);
     return true;
   });
 
@@ -43397,6 +43405,8 @@ async function veliZamanCizelgesiYukle() {
       if (v.durum !== "onaylandi") return;
       const t = (v.tarih || v.olusturuldu || "").slice(0, 10);
       if (!t.startsWith(ayKod)) return;   // yedek yolda gerekli
+      // Gizlilik: tek çocuğa ait gözlem fotoğrafı sınıf eşleşse de yalnız o çocuğun akışında görünür.
+      if (cocukHedefliMi(v) && !cocukHedefiUygunMu(v, [o.id])) return;
       const sinifi = v.sinif || v.hedefDeger || "";
       if (sinifi && typeof sinifAdiResmiEsle === "function" &&
           sinifAdiResmiEsle(sinifi) !== sinifAdiResmiEsle(o.sinif || "")) return;
@@ -43412,6 +43422,8 @@ async function veliZamanCizelgesiYukle() {
     (liste || []).forEach(v => {
       if (!(v.tarih || "").startsWith(ayKod)) return;
       const tur = v.hedefTur || v.hedefTip || "tumOkul";
+      // Gizlilik: çocuğa özel etkinlik yalnız bu çocuğun akışında görünür.
+      if (cocukHedefliMi(v) && !cocukHedefiUygunMu(v, [o.id])) return;
       if (tur === "sinif" && v.hedefDeger && typeof sinifAdiResmiEsle === "function" &&
           sinifAdiResmiEsle(v.hedefDeger) !== sinifAdiResmiEsle(o.sinif || "")) return;
       etkinlikSayi++;
