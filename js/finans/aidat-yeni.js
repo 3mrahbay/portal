@@ -250,7 +250,7 @@ async function faturalariYukle() {
   faturaYukleniyor = true;
   const id = ctx.ogrenciId;
   try {
-    const m = await import('./portal-entry.js?v=273');
+    const m = await import('./portal-entry.js?v=274');
     const d = await m.portalAidatFaturaDurumlari(id);
     if (ctx?.ogrenciId === id) { faturalar = d || {}; odemelerCiz(); }
   } catch (e) { console.warn('Fatura durumları okunamadı:', e?.message); }
@@ -433,7 +433,7 @@ function tikla(e) {
   if (tahsil && !tahsil.disabled) { tahsilatPenceresi(tahsil.dataset.ayTahsil || ''); return; }
   const fat = e.target.closest('[data-ay-fatura]')?.dataset.ayFatura;
   if (fat) {
-    import('./portal-entry.js?v=273').then(m => m.portalFaturaKes({ogrenciId: ctx.ogrenciId, kalemId: fat, onSaved: mesaj => { window.showToast?.(mesaj, 'success'); faturalariYukle(); }}))
+    import('./portal-entry.js?v=274').then(m => m.portalFaturaKes({ogrenciId: ctx.ogrenciId, kalemId: fat, onSaved: mesaj => { window.showToast?.(mesaj, 'success'); faturalariYukle(); }}))
       .catch(err => window.showToast?.('Fatura penceresi açılamadı: ' + err.message, 'error'));
   }
 }

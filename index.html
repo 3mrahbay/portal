@@ -14611,7 +14611,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v310-aidat-yeni";
+window.PORTAL_SURUM = "v311-veli-ay-karti";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15966,6 +15966,7 @@ const OZELLIK_VARSAYILAN = {
   // EGP · Ebeveyn Geliştirme Programı (portal + ZEKY; js/egp/egp.mjs EGP_VARSAYILAN ile aynı)
   egp: true, egpKitapKulubu: true, egpEgitimler: true,
   egpAyinOnerileri: false, egpBlog: false, egpPodcast: false,
+  yeniVeliOdemelerim: false, // Veli › Ödemelerim: "Ödemeniz hangi ayları karşılıyor?" kartı (ay karoları, bar, sıradaki ödemeler)
   yeniAidatEkrani: false,  // Öğrenci kartı › Aidat: Ücret ve Plan + Ödemeler (peşin barı, bölerek tahsilat)
   yeniOgrenciListesi: false, // Öğrenciler: yeni liste (yaş, anne-baba telefon, ödeme barı, sınıf sınıf Excel)
   okulYolu: false           // Veli ana sayfası: okula tahmini yol süresi (ZEKY ile ortak; sunucu kurulunca açılır)
@@ -15984,6 +15985,7 @@ const OZELLIK_ETIKETLERI = {
   egpAyinOnerileri: { ad: "EGP · Ayın önerileri", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. İçerik eklenince açın." },
   egpBlog: { ad: "EGP · Blog yazıları", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Yazılar eklenince açın." },
   egpPodcast: { ad: "EGP · Podcast", aciklama: "Kapalıyken bulanık ve \"Yakında\" görünür. Bölümler eklenince açın." },
+  yeniVeliOdemelerim: { ad: "Veli Ödemelerim: ay kartı", aciklama: "Velinin Ödemelerim ekranında ödemenin hangi ayları karşıladığını gösteren kart (ay karoları, eğitim ücreti barı, sıradaki ödemeler). Kapalıyken yalnız portal adresine ?yeniVeli=1 eklenerek açılan tarayıcıda görünür (deneme)." },
   yeniAidatEkrani: { ad: "Yeni aidat ekranı", aciklama: "Öğrenci kartı › Aidat: Ücret ve Plan (4 kart + anlaşma özeti) ve Ödemeler (peşin barı, hareketler, fatura durumu, ödemeyi kalemlere bölerek tahsilat). Kapalıyken yalnız \"Yeni aidat ekranını dene\" diyen kurucu müdürde açılır." },
   yeniOgrenciListesi: { ad: "Yeni öğrenci listesi", aciklama: "Öğrenciler sayfasında yeni liste: yaş (ay), anne-baba ve telefonları, aylık ücret ve ödeme barı, sınıf sınıf Excel. Kapalıyken yalnız \"Yeni görünümü dene\" diyen kurucu müdürde açılır." },
   isbasiFaturaKes: { ad: "İşbaşı'nda Faturayı Kes", aciklama: "Fatura taslağı penceresinde İşbaşı'na fatura kesme düğmesi (kurucu müdür, müdür, muhasebe). Şu an İşbaşı test ortamına bağlı." }
@@ -22619,7 +22621,7 @@ function muhasebeHomeBaslat(root) {
   const token = String(++adminHomeRenderSurumu);
   root.dataset.financeRender = token;
   root.innerHTML = '<p>Muhasebe çalışma alanı yükleniyor…</p>';
-  import('./js/finans/portal-entry.js?v=273').then(m => {
+  import('./js/finans/portal-entry.js?v=274').then(m => {
     if (root.dataset.financeRender === token && adminHomeSekmesiAktifMi()) {
       return Promise.resolve(m.portalMuhasebeAnaSayfa(root)).then(() => {
         if (root.dataset.financeRender === token && adminHomeSekmesiAktifMi()) void nobetAnaSayfaYukle(root);
@@ -23563,7 +23565,7 @@ function ozetGelirGiderCiz() {
     .filter(o => ayarlar[o.id] && getOgrenciDurum(o, ayarlar[o.id]) === "aktif")
     .map(o => ({ id: o.id, o, v: ayarlar[o.id] }));
   // Kaydırmalı grafik slaytları: gelir-gider, aidat tahsilatı, giderler, faturalar, sınıflar
-  import("./js/finans/portal-entry.js?v=273")
+  import("./js/finans/portal-entry.js?v=274")
     .then(m => m.portalAnaGrafik(el, ogrenciler))
     .catch(e => console.warn("Gelir-gider grafiği:", e));
 }
@@ -25617,7 +25619,7 @@ window.veliOdemeBildirGonder = async function(ayKod, ayAdi, beklenen) {
 
 function veliRenderOdemeler() {
   const el=document.getElementById('veliOdemelerContent');if(!el)return;
-  import('./js/finans/portal-entry.js?v=273').then(m=>m.portalVeli(el)).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
+  import('./js/finans/portal-entry.js?v=274').then(m=>m.portalVeli(el,{ayKarti:veliAyKartiAcik()})).catch(e=>{el.textContent='Ödeme ekranı yüklenemedi: '+e.message;});
 }
 
 window.veliKopyaIBAN = function(iban) {
@@ -41552,7 +41554,7 @@ function hesaplaFinansGecikenler() {
 
 function renderFinansalOzet() {
  const el=document.getElementById('finansOzetIcerik');if(!el)return;
- import('./js/finans/portal-entry.js?v=273').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
+ import('./js/finans/portal-entry.js?v=274').then(m=>m.portalFinans(el)).catch(e=>{el.textContent='Finans ekranı yüklenemedi: '+e.message;});
 }
 
 // ============ FİNANSAL GRAFİKLER (Chart.js) ============
@@ -45330,7 +45332,7 @@ document.querySelectorAll(".tab").forEach(tab => {
       setTimeout(() => {
         const el = document.getElementById("muhasebeHubKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=273').then(m => m.portalMuhasebe(el)).catch(e => { el.textContent = 'Muhasebe yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=274').then(m => m.portalMuhasebe(el)).catch(e => { el.textContent = 'Muhasebe yüklenemedi: ' + e.message; });
       }, 50);
     }
 
@@ -45424,14 +45426,14 @@ document.querySelectorAll(".tab").forEach(tab => {
       setTimeout(() => {
         const el = document.getElementById("odemelerKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=273').then(m => m.portalOdemeler(el)).catch(e => { el.textContent = 'Ödemeler yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=274').then(m => m.portalOdemeler(el)).catch(e => { el.textContent = 'Ödemeler yüklenemedi: ' + e.message; });
       }, 50);
     }
     if (tab.dataset.tab === "faturalar") {
       setTimeout(() => {
         const el = document.getElementById("faturalarKok");
         if (!el) return;
-        import('./js/finans/portal-entry.js?v=273').then(m => m.portalFaturalar(el)).catch(e => { el.textContent = 'Faturalar yüklenemedi: ' + e.message; });
+        import('./js/finans/portal-entry.js?v=274').then(m => m.portalFaturalar(el)).catch(e => { el.textContent = 'Faturalar yüklenemedi: ' + e.message; });
       }, 50);
     }
     if (tab.dataset.tab === "eksikDers") {
@@ -45691,6 +45693,19 @@ window.openAyarModal = async function(ogrenciId) {
   aidatYeniHazirla();
 };
 
+// ============ VELİ ÖDEMELERİM AY KARTI (bayrak: yeniVeliOdemelerim) ============
+// Deneme: portal adresine ?yeniVeli=1 (kapatmak için ?yeniVeli=0) eklenen tarayıcıda açılır.
+try {
+  const q = new URLSearchParams(location.search).get("yeniVeli");
+  if (q === "1" || q === "0") localStorage.setItem("bcka.yeniVeliOdeme", q);
+} catch {}
+function veliAyKartiAcik() {
+  let t = "";
+  try { t = localStorage.getItem("bcka.yeniVeliOdeme") || ""; } catch {}
+  if (t === "0") return false;
+  return ((typeof ozellikBayraklari !== "undefined") && ozellikBayraklari?.yeniVeliOdemelerim === true) || t === "1";
+}
+
 // ============ YENİ AİDAT EKRANI (bayrak: yeniAidatEkrani) ============
 // Bayrak kapalıyken yalnız "dene" diyen kurucu müdürde açılır (tercih bu tarayıcıda).
 // Modül yüklenemezse eski ekran kalır. Form alanları ve saveAyarlar aynıdır.
@@ -45772,7 +45787,7 @@ function aidatYeniHazirla() {
   if (!aidatYeniAcikMi()) { aidatYeniDenemeSeridi(); return; }
   const ac = () => { if (currentOgrenci) aidatYeniModul.aidatYeniAc(aidatYeniBaglam()); };
   if (aidatYeniModul) { ac(); return; }
-  import("./js/finans/aidat-yeni.js?v=1")
+  import("./js/finans/aidat-yeni.js?v=2")
     .then(m => { aidatYeniModul = m; ac(); })
     .catch(e => { aidatYeniHata = true; console.warn("Yeni aidat ekranı yüklenemedi, eski ekran kullanılıyor:", e?.message); document.getElementById("aidatYeniDeneSerit")?.remove(); });
 }
@@ -47818,7 +47833,7 @@ function aylikFaturaDugmesi(ayKod, odenen) {
 window.aylikFaturaAc = function(ayKod) {
   if (!currentOgrenci) return;
   const ogrenciId = currentOgrenci.id;
-  import('./js/finans/portal-entry.js?v=273')
+  import('./js/finans/portal-entry.js?v=274')
     .then(m => m.portalFaturaKes({ ogrenciId, kalemId: ayKod, onSaved: mesaj => { showToast(mesaj, "success"); aylikFaturaRozetleri(); } }))
     .catch(e => showToast("Fatura penceresi açılamadı: " + e.message, "error"));
 };
@@ -47826,7 +47841,7 @@ let aylikFaturaRozetSira = 0;
 function aylikFaturaRozetleri() {
   if (!currentOgrenci || !document.querySelector("[data-fatura-ay]")) return;
   const sira = ++aylikFaturaRozetSira, ogrenciId = currentOgrenci.id;
-  import('./js/finans/portal-entry.js?v=273').then(m => m.portalAidatFaturaDurumlari(ogrenciId)).then(durumlar => {
+  import('./js/finans/portal-entry.js?v=274').then(m => m.portalAidatFaturaDurumlari(ogrenciId)).then(durumlar => {
     if (sira !== aylikFaturaRozetSira || currentOgrenci?.id !== ogrenciId) return;
     document.querySelectorAll("[data-fatura-ay]").forEach(el => {
       const d = durumlar[el.dataset.faturaAy];
