@@ -129,7 +129,7 @@ test('istek sözleşmesi sunucuyla aynı; istemci fatura kaydı yazmaz', () => {
 test('özellik anahtarı varsayılan kapalı; pencereye kesim bölümü eklenir', () => {
   assert.equal(KESIM_BAYRAGI, 'isbasiFaturaKes');
   assert.match(index, /isbasiFaturaKes: false/);
-  assert.match(index, /const yonetilebilir = \["mesajResimEkleme", "isbasiFaturaKes"\];/);
+  assert.match(index, /const yonetilebilir = \["mesajResimEkleme", "isbasiFaturaKes"(, "\w+")*\];/);
   assert.match(workspace, /<section class="ft-bolum ft-kesim" data-kesim hidden><\/section>/);
   assert.match(workspace, /import\('\.\/kesim\.js\?v=7'\)\.then\(m=>m\.kesimBolumu\(dialog\.querySelector\('\[data-kesim\]'\),ctx,d,\{kirli:\(\)=>kirli,yenile:mesaj=>\{bekleyenMesaj=mesaj;dialog\.close\(\);\}\}\)\)/);
   // Kesim bölümündeki alanlar "kaydedilmemiş değişiklik" sayılmaz

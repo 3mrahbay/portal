@@ -75,7 +75,12 @@ export async function veliKart(hedefId) {
       k = s.data();
       // Rendering is read-only. Reception copy runs after an acknowledged notice.
     }
-  } catch (e) { console.warn("sabah girişi:", e.code || e.message); }
+  } catch (e) {
+    console.warn("sabah girişi:", e.code || e.message);
+    el.innerHTML = '<div role="status" class="ca-tile-sub">Sabah giriş bilgisi yüklenemedi. <button class="btn-mini" data-sabah-tekrar>Yeniden dene</button></div>';
+    el.querySelector('[data-sabah-tekrar]').onclick = () => veliKart(hedefId);
+    return;
+  }
 
   const ad = (ogr.ogrenciAdSoyad || "Çocuğunuz").split(" ")[0];
   const bildirdi = !!(k && k.veliBildirdi);
