@@ -14675,7 +14675,7 @@ const _yuklenenModuller = {};
 window.modulYukle = async function(ad) {
   if (_yuklenenModuller[ad]) return _yuklenenModuller[ad];
   try {
-    const surum = ad === "veli-katilim" ? "180"
+    const surum = ad === "web-sitesi" ? "popup-20261217" : ad === "veli-katilim" ? "180"
       : ["personel-ozluk", "personel-bordro", "personel-dijital-ozluk"].includes(ad) ? "v277-ozluk-dosyalari"
       : (window.PORTAL_SURUM || Date.now());
     const m = await import(`./moduller/${ad}.js?v=${surum}`);

@@ -7,7 +7,7 @@
 //   Haftalık görseller (otomatik seçimi aç/kapa, kareyi kaldır, yüzleri düzelt) ·
 //   Görseller (yükle, düzenle, kaldır)
 //
-// Veri:   Firestore webSitesi/{genel|duyuru|slaytlar|kutular|sss|medya|rehber}
+// Veri:   Firestore webSitesi/{genel|duyuru|popup|slaytlar|kutular|sss|medya|rehber}
 //         webSitesi/haftalik     → sunucunun haftalık seçimi (panel kareyi listeden ÇIKARIR ya da düzeltilmiş
 //                                  kopyasını koyar; belge herkese açık okunur, gizlenen kare bağlantısı kalmaz)
 //         webSitesi/haftalikAyar → aç/kapa, alan başına görsel, kaldırılan kareler (haric), yeniden seçim isteği
@@ -36,6 +36,7 @@ const SITE = "https://www.bircicekkoleji.com";
 const BOLUMLER = [
   { id: "genel",    ad: "Genel bilgiler",      ikon: "contact",          aciklama: "Telefon, adres, saatler, bağlantılar" },
   { id: "duyuru",   ad: "Duyuru şeridi",       ikon: "megaphone",        aciklama: "Sitenin en üstündeki kısa duyuru" },
+  { id: "popup", ad: "Pop-up duyuruları", ikon: "panels-top-left", aciklama: "Ana sayfa, tarihler ve animasyon" },
   { id: "slaytlar", ad: "Ana sayfa slaytları", ikon: "gallery-horizontal", aciklama: "Karşılama alanındaki 10 saniyelik slaytlar" },
   { id: "kutular",  ad: "Program kutuları",    ikon: "layout-grid",      aciklama: "Slaytların altındaki küçük kutular" },
   { id: "sss",      ad: "Sık sorulan sorular", ikon: "circle-help",      aciklama: "Soru ekle, düzenle, ana sayfada göster" },
@@ -391,7 +392,7 @@ async function yukle() {
   const rvSozu = rehberVarsayilanlariAl();
   V = await varsayilanlariAl();
   await rvSozu;
-  const belgeler = ["genel", "duyuru", "slaytlar", "kutular", "sss", "medya", "rehber"];
+  const belgeler = ["genel", "duyuru", "popup", "slaytlar", "kutular", "sss", "medya", "rehber"];
   const ekBelgeler = ["haftalik", "haftalikAyar"];
   // Hata, 'belge yok' anlamına gelmez. Eski önbellekle içerik ezilmesini de önle.
   const sonuc = await Promise.all([...belgeler, ...ekBelgeler].map((id) => fb.getDoc(fb.doc(db, "webSitesi", id))));
@@ -539,6 +540,7 @@ function dogrula(id) {
       if (d[k] && !/^https:\/\//.test(d[k])) return `"${ALAN_ADLARI[k] || k}" https:// ile başlamalı.`;
     }
   }
+  if (id === "popup") return popupHata(d.liste || []);
   if (id === "duyuru" && d.aktif && !(d.metin || "").trim()) return "Duyuru açıkken metin boş olamaz.";
   if (id === "slaytlar") {
     const g = (d.liste || []).filter((s) => s.gorunur !== false);
@@ -671,7 +673,7 @@ function rehberSatirGuncelle() {
 
 function bolumHtml(id) {
   const b = BOLUMLER.find((x) => x.id === id);
-  const govde = { genel: genelHtml, duyuru: duyuruHtml, slaytlar: slaytlarHtml, kutular: kutularHtml, sss: sssHtml,
+  const govde = { genel: genelHtml, duyuru: duyuruHtml, popup: popupHtml, slaytlar: slaytlarHtml, kutular: kutularHtml, sss: sssHtml,
     rehber: rehberHtml, haftalik: haftalikHtml, medya: medyaHtml, yardim: yardimHtml }[id]();
   return `<header class="ws-baslik"><h3>${esc(b.ad)}</h3><p>${esc(b.aciklama)}</p></header>${govde}${kaydetCubugu(id)}`;
 }
@@ -688,6 +690,7 @@ function icerikYenile() {
 
 function bolumSonrasi(id) {
   if (id === "duyuru") duyuruOnizle();
+  if (id === "popup") popupOnizle(true);
   if (id === "rehber") rehberDuzenleyiciBagla();
 }
 
@@ -708,6 +711,7 @@ function alanBagla(el) {
   const sayac = el.parentElement?.querySelector(".ws-sayac");
   if (sayac && el.maxLength > 0) sayac.textContent = `${el.value.length}/${el.maxLength}`;
   if (bolum === "duyuru") duyuruOnizle();
+  if (bolum === "popup") popupOnizle(son === "animasyon");
   if (el.hasAttribute("data-yenile")) icerikYenile(); else cubuguYenile();
 }
 
@@ -779,6 +783,81 @@ function duyuruOnizle() {
 }
 
 // ───────────────────────── Slaytlar ─────────────────────────
+const hareketler = { yok: "Animasyonsuz", belir: "Yavaşça belirme", yukari: "Alttan kayma", sol: "Soldan kayma", buyu: "Büyüyerek açılma" };
+function bugunTR() { return new Date(Date.now() + 10800000).toISOString().slice(0,10); }
+
+function popupHata(liste) {
+  for (const [i,s] of liste.entries()) {
+    const ad = (i+1) + ". duyuru için ";
+    if (!s.baslik?.trim()) return ad + "başlık girin.";
+    if (!s.baslangic || !s.bitis || s.baslangic > s.bitis) return ad + "geçerli bir tarih aralığı seçin.";
+    if (!!s.dugmeMetni?.trim() !== !!s.dugmeAdresi?.trim()) return ad + "düğme yazısını ve adresini birlikte girin veya ikisini de boş bırakın.";
+    const url = s.dugmeAdresi?.trim();
+    if (url && (!/^(?:\/(?![\/\\])|https:\/\/[a-z0-9.-]+(?:[/?#]|$))/i.test(url) || /[\s\\]/.test(url))) return ad + "site içi bir sayfa veya https:// adresi girin.";
+  }
+  return "";
+}
+
+function popupHtml() {
+  const liste = listeAl("popup"), gun = bugunTR();
+  const ilk = liste.findIndex(s => s.gorunur && s.baslangic <= gun && s.bitis >= gun);
+  const kartlar = liste.map((s,i) => {
+    const acik = acikSlayt === i;
+    const durum = !s.gorunur ? "Gizli" : s.baslangic > gun ? "Planlandı" : s.bitis < gun ? "Süresi doldu" : i === ilk ? "Öncelikli" : "Sırada";
+    const btn = (is, ad, kapali=false) => `<button type="button" class="ws-btn ws-btn-ikincil" onclick="window._webSitesi.${is}" ${kapali?"disabled":""}>${ad}</button>`;
+    const bas = `<div class="ws-oge-ust"><span class="ws-sira">${i+1}</span>
+      <div class="ws-oge-ad"><b>${esc(s.baslik || "Yeni duyuru")}</b><small>${durum} · ${esc(s.baslangic)} / ${esc(s.bitis)}</small></div>
+      <div class="ws-oge-dugmeler">
+       ${btn("tasi('popup',"+i+",-1)","↑ Yukarı",!i)}
+       ${btn("tasi('popup',"+i+",1)","↓ Aşağı",i===liste.length-1)}
+       ${btn("gorunur('popup',"+i+")",s.gorunur?"Gizle":"Göster")}
+       ${btn("ac('popup',"+i+")",acik?"Kapat":"Düzenle")}
+      </div></div>`;
+    const alanP = (k,ad,opt) => alan("popup","liste."+i+"."+k,ad,s[k],opt);
+    const sec = (k,ad) => `<label class="ws-anahtar"><input type="checkbox" data-bolum="popup" data-yol="liste.${i}.${k}" onchange="window._webSitesi.alan(this)" ${s[k]?"checked":""}><span></span><b>${ad}</b></label>`;
+    const form = acik ? `<div class="ws-form">
+      ${sec("gorunur","Seçilen tarihlerde göster")}
+      <div class="ws-ikili">${alanP("baslangic","İlk gösterim",{tip:"date"})}${alanP("bitis","Son gösterim (dahil)",{tip:"date"})}</div>
+      ${sec("tarihGoster","Son günü duyuruda belirt")}
+      <div class="ws-ikili">${alanP("donem","Üst yazı",{max:40})}${alanP("etiket","Vurgulanan yazı",{max:45})}</div>
+      ${alanP("baslik","Başlık",{max:85})}
+      ${alanP("aciklama","Açıklama",{max:320,satir:4})}
+      <div class="ws-ikili">${alanP("dugmeMetni","Düğme yazısı",{max:36})}${alanP("dugmeAdresi","Bağlantı",{liste:"ws-sayfalar",max:512})}</div>
+      <div class="ws-oge-dugmeler">
+       ${btn("gorselSec('popup',"+i+",'gorsel')",s.gorsel?"Görseli değiştir":"Görsel seç veya yükle")}
+       ${s.gorsel ? btn("gorseliDuzenle('popup',"+i+",'gorsel')","Görseli düzenle")+btn("popupGorselSil("+i+")","Görseli çıkar") : ""}
+      </div>
+      ${s.gorsel ? alan("popup","liste."+i+".gorsel.alt","Görsel açıklaması",s.gorsel.alt,{max:150}) : ""}
+      <label class="ws-alan">Açılış animasyonu
+        <select data-bolum="popup" data-yol="liste.${i}.animasyon" onchange="window._webSitesi.alan(this)">
+        ${Object.entries(hareketler).map(([k,ad])=>`<option value="${k}" ${s.animasyon===k?"selected":""}>${ad}</option>`).join("")}</select>
+      </label>
+      <h5>Önizleme</h5><div id="wsPopupPreview"></div>
+      <div class="ws-oge-dugmeler">${btn("popupOynat()","Animasyonu tekrar oynat")}
+      <button type="button" class="ws-btn ws-btn-tehlike" onclick="window._webSitesi.sil('popup',${i})">Duyuruyu sil</button></div>
+    </div>` : "";
+    return `<article class="ws-oge ws-pop-oge${acik?" acik":""}">${bas}${form}</article>`;
+  }).join("");
+  return `${sayfaListesi()}<p class="ws-not">Ana sayfada her sekmede bir kez gösterilir. Tarihler çakışırsa en üstteki açık duyuru önceliklidir. Saatler Türkiye saatidir. Gizli veya planlı içeriklere özel bilgi eklemeyin. Değişiklikler “Kaydet ve yayınla” ile uygulanır.</p>
+    <div class="ws-liste">${kartlar}</div>
+    <button class="ws-btn ws-btn-ikincil ws-ekle" type="button" onclick="window._webSitesi.ekle('popup')">+ Yeni duyuru ekle</button>`;
+}
+
+function popupOnizle(oynat=false) {
+  const el = document.getElementById("wsPopupPreview"), s = D.popup?.liste?.[acikSlayt];
+  if (!s || !el) return;
+  const gun = s.bitis ? new Date(s.bitis+"T12:00:00+03:00").toLocaleDateString("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"full"}) : "";
+  el.innerHTML = `<div class="ws-popup-kart">
+    ${s.gorsel?`<img src="${esc(gorselUrl(s.gorsel))}" alt="${esc(s.gorsel.alt)}">`:""}
+    <div><small>${esc(s.donem)}<br><b>${esc(s.etiket)}</b></small><h3>${esc(s.baslik)}</h3>
+    <p>${esc(s.aciklama)}</p>${s.tarihGoster?"<b>Son gün "+esc(gun)+"</b>":""}
+    ${s.dugmeMetni?`<span>${esc(s.dugmeMetni)}</span>`:""}</div></div>`;
+  if (oynat && s.animasyon !== "yok" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const transform = {buyu:"scale(.9)",sol:"translateX(-42px)",yukari:"translateY(42px)"}[s.animasyon] || "none";
+    el.firstElementChild.animate?.([{opacity:0,transform},{opacity:1,transform:"none"}],{duration:350,easing:"ease-out"});
+  }
+}
+
 function slaytlarHtml() {
   const liste = D.slaytlar.liste || [];
   const kartlar = liste.map((s, i) => {
@@ -1315,19 +1394,26 @@ function tasi(bolum, i, yon) {
   const l = listeAl(bolum), j = i + yon;
   if (j < 0 || j >= l.length) return;
   [l[i], l[j]] = [l[j], l[i]];
-  if (bolum === "slaytlar" && acikSlayt === i) acikSlayt = j;
+  if (bolum === "slaytlar" || bolum === "popup") {
+    if (acikSlayt === i) acikSlayt = j;
+    else if (acikSlayt === j) acikSlayt = i;
+  }
   if (bolum === "kutular" && acikKutu === i) acikKutu = j;
   icerikYenile();
 }
 function gorunur(bolum, i) { const o = listeAl(bolum)[i]; o.gorunur = o.gorunur === false; icerikYenile(); }
 function ac(bolum, i) {
-  if (bolum === "slaytlar") acikSlayt = acikSlayt === i ? null : i;
+  if (bolum === "slaytlar" || bolum === "popup") acikSlayt = acikSlayt === i ? null : i;
   else acikKutu = acikKutu === i ? null : i;
   icerikYenile();
 }
 function ekle(bolum) {
   const l = listeAl(bolum);
-  if (bolum === "slaytlar") {
+  if (bolum === "popup") {
+    l.push({ anahtar:yeniId("popup"), gorunur:false, baslangic:bugunTR(), bitis:bugunTR(), tarihGoster:false,
+      donem:"", etiket:"", baslik:"", aciklama:"", gorsel:null, animasyon:"belir", dugmeMetni:"", dugmeAdresi:"" });
+    acikSlayt = l.length - 1;
+  } else if (bolum === "slaytlar") {
     l.push({ anahtar: yeniId("slayt"), gorunur: true, sekme: "Yeni slayt", baslik: "Yeni slayt başlığı", aciklama: "", notBaslik: "", notMetin: "",
       bilgiler: [{ etiket: "", deger: "" }, { etiket: "", deger: "" }, { etiket: "", deger: "" }], gorsel: null, kolaj: [],
       dugmeMetni: "Okuldan randevu al", dugmeAdresi: "/okulu-ziyaret" });
@@ -1339,7 +1425,7 @@ function ekle(bolum) {
   icerikYenile();
 }
 function sil(bolum, i) {
-  onayla(`Bu ${bolum === "slaytlar" ? "slayt" : "kutu"} silinsin mi?`, "Kaydetmeden önce “Vazgeç” ile geri alabilirsiniz.", "Sil", () => {
+  onayla(`Bu ${bolum === "popup" ? "duyuru" : bolum === "slaytlar" ? "slayt" : "kutu"} silinsin mi?`, "Kaydetmeden önce “Vazgeç” ile geri alabilirsiniz.", "Sil", () => {
     listeAl(bolum).splice(i, 1);
     acikSlayt = null; acikKutu = null;
     icerikYenile();
@@ -1470,7 +1556,7 @@ function medyaDuzenle(n) {
 
 function medyaKaldir(n) {
   const g = D.medya.liste[n];
-  const kullanimda = [...(D.slaytlar.liste || []).flatMap((s) => [s.gorsel, ...(s.kolaj || [])]), ...(D.kutular.liste || []).map((k) => k.gorsel),
+  const kullanimda = [...(D.popup?.liste || []).map(s => s.gorsel), ...(D.slaytlar.liste || []).flatMap((s) => [s.gorsel, ...(s.kolaj || [])]), ...(D.kutular.liste || []).map((k) => k.gorsel),
     ...Object.values(D.rehber?.yazilar || {}).map((o) => o && o.gorsel),
     ...Object.values(H?.alanlar || {}).flatMap((l) => Array.isArray(l) ? l.filter((o) => o && o.gizli !== true) : [])]
     .some((x) => x && x.url === g.url);
@@ -1792,6 +1878,19 @@ function stilEkle() {
   .ws-alan input:focus,.ws-alan textarea:focus{outline:3px solid rgba(47,125,69,.25);border-color:var(--ws-yaprak)}
   .ws-sayac{position:absolute;right:8px;top:0;font-size:11px;color:var(--ws-soluk)}
   .ws-ipucu{margin:0;color:var(--ws-soluk);font-size:12.5px;line-height:1.45}
+  .ws .ws-pop-oge .ws-oge-ust,.ws .ws-pop-oge .ws-oge-dugmeler{flex-wrap:wrap}
+  .ws .ws-pop-oge .ws-oge-ad{flex:1 1 200px}
+  .ws .ws-pop-oge .ws-oge-dugmeler{max-width:100%}
+  .ws .ws-pop-oge .ws-form{grid-template-columns:minmax(0,1fr)}
+  .ws .ws-pop-oge select{padding:10px;border:1px solid var(--ws-cizgi);border-radius:10px;color:var(--ws-yesil);background:white}
+  .ws-popup-kart{display:flex;background:#fffcf3;border-radius:22px;overflow:hidden;color:#1e4a31;line-height:1.45;border:1px solid var(--ws-cizgi)}
+  .ws-popup-kart img{width:40%;object-fit:cover;min-width:0;max-height:420px}
+  .ws-popup-kart>div{padding:24px;overflow-wrap:anywhere;min-width:0}
+  .ws-popup-kart small b{background:linear-gradient(transparent 67%,#ffdc76 67%);font-size:15px}
+  .ws-popup-kart h3{font-size:clamp(22px,2vw,32px);line-height:1.15;margin:12px 0}
+  .ws-popup-kart p{color:#4b5b4f;white-space:pre-line}
+  .ws-popup-kart span{display:block;width:fit-content;border-radius:30px;background:#f2b300;padding:11px 16px;margin-top:14px;font-weight:700}
+  @media(max-width:720px){.ws-popup-kart{display:block}.ws-popup-kart img{width:100%;height:160px}}
   .ws-ikili{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .ws-secenekler{display:flex;flex-wrap:wrap;gap:8px 16px}
   .ws-secenekler label{display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
@@ -1937,6 +2036,8 @@ window._webSitesi = {
     aktif = id; acikSlayt = null; acikKutu = null; ciz();
   },
   alan: alanBagla,
+  popupOynat() { popupOnizle(true); },
+  popupGorselSil(i) { D.popup.liste[i].gorsel = null; icerikYenile(); },
   async kaydet(id) { if (await kaydet(id)) icerikYenile(); },
   vazgec(id) { D[id] = JSON.parse(K[id]); if (id === "sss") D[id] = sssHazirla(D[id]); acikSlayt = null; acikKutu = null; icerikYenile(); cubuguYenile(); },
   varsayilan(id) {
