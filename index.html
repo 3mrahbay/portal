@@ -9435,7 +9435,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 <link rel="stylesheet" href="stil/personel-nobet.css?v=1">
 <link rel="stylesheet" href="stil/yonetim-takibi.css?v=2">
 <link rel="stylesheet" href="js/kitap-kulubu.css?v=2">
-<link rel="stylesheet" href="js/egp/egp.css?v=5">
+<link rel="stylesheet" href="js/egp/egp.css?v=7">
 <script src="js/kitap-kulubu.js?v=2"></script>
 <style>
 @media(pointer:coarse){#egitimMatrixContainer .matrix-stu-buton,#egitimMatrixContainer[data-boyut] .matrix-stu-buton{min-width:44px;min-height:44px}}
@@ -27477,7 +27477,7 @@ window.caEtkinlikSekmeSec = function(s) {
 // kayıtlar (tek veri girişi sitede; "Kayıt ol" sitedeki etkinliği açar).
 // Alt ekranlar: Kitaplarımız ve Eğitimler ve etkinlikler (Tümünü gör).
 // ═══════════════════════════════════════════════════════════════
-const EGP_SURUM = "6";
+const EGP_SURUM = "7";
 let egpModulVaadi = null;
 function egpModul() { return egpModulVaadi ||= import(`./js/egp/egp.mjs?v=${EGP_SURUM}`); }
 async function caEgpKartDoldur() {
@@ -27496,7 +27496,7 @@ async function caEgpYukle() {
   const kok = document.getElementById("caEgpKok");
   if (!kok) return;
   const m = await egpModul();
-  const durum = { gorunum: "ana", filtre: { tur: "tumu", donem: "yaklasan" }, ayar: m.egpAyarlari(ozellikBayraklari), kitap: { yukleniyor: true }, etkinlik: { yukleniyor: true }, geri: true };
+  const durum = { gorunum: "ana", filtre: { tur: "tumu", donem: "yaklasan", site: "tumu" }, ayar: m.egpAyarlari(ozellikBayraklari), icerik: m.egpIcerikOnbellek() || { yukleniyor: true }, kitap: { yukleniyor: true }, etkinlik: { yukleniyor: true }, geri: true };
   const ciz = () => { const k = document.getElementById("caEgpKok"); if (k) k.innerHTML = m.egpSayfaHtml(durum); };
   const gorunumAc = (g) => { durum.gorunum = m.egpGorunum(g); ciz(); window.scrollTo(0, 0); };
   m.egpBagla(kok, {
@@ -27518,8 +27518,8 @@ async function caEgpYukle() {
         () => { durum.kitap = { erisim: true, kitaplar: [] }; ciz(); });
     } catch (e) { console.warn("EGP · Kitap Kulübü:", e); durum.kitap = { erisim: false }; ciz(); }
   })();
-  // Blog yazıları (henüz yayında değil): başlıklar js/egp/egp-yazilar.json'dan (scripts/egp-yazilar.mjs)
-  fetch(`js/egp/egp-yazilar.json?v=${EGP_SURUM}`).then(r => r.ok ? r.json() : null).then(v => { if (v) { durum.yazilar = v; ciz(); } }).catch(() => {});
+  // Blog yazıları ve podcastler: beş sitenin /egp.json akışı (yalnız yayındakiler; önce cihazdaki son hali)
+  m.egpIcerikleriYukle().then(s => { durum.icerik = s; ciz(); }).catch(e => { console.warn("EGP · yazılar:", e); if (durum.icerik.yukleniyor) { durum.icerik = { liste: [], hata: true }; ciz(); } });
   try {
     const snap = await getDocs(collection(db, "etkinlikler"));
     durum.etkinlik = { liste: snap.docs.map(d => m.egpEtkinlikDuzenle(d.data(), d.id)).filter(Boolean) };

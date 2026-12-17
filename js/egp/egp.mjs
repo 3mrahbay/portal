@@ -12,10 +12,16 @@
 //     "etkinlikler" kayıtları (title, date, type, images…; status "published").
 //     Tek veri girişi sitededir; "Kayıt ol" sitedeki etkinliği açar.
 //
-// Ekranlar (gorunum): "ana" (EGP), "kitaplar" (Kitaplarımız),
-// "etkinlikler" (Eğitimler ve etkinlikler · Tümünü gör).
+//   • Blog yazıları ve Podcast: beş sitenin (Montessori Okulu, Evde Montessori,
+//     Tuzla Kreş, Tuzla Anaokulu, Tuzla Orman Okulu) /egp.json akışı; her site
+//     yalnız yayındaki yazılarını ve podcast bölümlerini yazar (egpIcerikleriYukle).
+//     Ayın önerileri bu akıştan ve etkinliklerden o ayın içerikleriyle dolar.
 //
-// Bölümler (11–13 Ara 2026 kararı): Kitap Kulübü ve Eğitimler & etkinlikler açık;
+// Ekranlar (gorunum): "ana" (EGP), "kitaplar" (Kitaplarımız),
+// "etkinlikler" (Eğitimler ve etkinlikler · Tümünü gör),
+// "yazilar" (Blog yazıları · Tümünü gör), "podcast" (Podcast · Tümünü gör).
+//
+// Bölümler (11–13 Ara 2026 kararı; 17 Ara: Blog, Podcast, Ayın önerileri canlı akışa bağlandı): Kitap Kulübü ve Eğitimler & etkinlikler açık;
 // Ayın önerileri, Blog yazıları ve Podcast içerik eklenene kadar başlığı ve
 // resimsiz boş kutularıyla görünür (bulanık değil); dokununca "Yakında yayında"
 // penceresi açılır. Yayına girince her içerik kendi görseliyle gösterilmeli. Açmak için config/ozellikBayraklari:
@@ -56,7 +62,9 @@ const IKON = {
   kitap: '<path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6.5A2.5 2.5 0 0 0 4 21.5"/><path d="M8 7h7"/>',
   kep: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
   yildiz: '<path d="m12 3 2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
-  takvim: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/>'
+  takvim: '<rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/>',
+  kulaklik: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/>',
+  oynat: '<path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/>'
 };
 const ok = (b = 14) => svg(IKON.sag, b, 'stroke-width="2.5"');
 
@@ -301,7 +309,7 @@ const podcastKartlari = () => [1, 2].flatMap((n) => [
 ]);
 const SITE_IKON = {"bircicekkoleji.com": "🌼", "montessoriokulu.com": "🧩", "evdemontessori.com": "🏡"};
 const yaziKartlari = (yazilar) => yazilar.length
-  ? yazilar.map((y) => ({ikon: SITE_IKON[y.site] || "📝", ust: y.site, baslik: y.baslik, yazi: true}))
+  ? yazilar.map((y) => ({ikon: y.ikon || SITE_IKON[y.site] || "📝", ust: y.siteAd || y.site, baslik: y.baslik, yazi: true}))
   : Object.entries(SITE_IKON).map(([site, ikon]) => ({ikon, ust: site, baslik: "Veli rehberi yazıları", alt: "Yakında"}));
 
 // Blog yazıları listesi (js/egp/egp-yazilar.json, scripts/egp-yazilar.mjs ile sitelerden toplanır).
@@ -408,41 +416,245 @@ function etkinliklerSayfasi(etkinlik, filtre, simdi) {
     <p class="egp-dipnot">Kayıtlar etkinlikler.bircicekkoleji.com üzerinden alınır.</p>`;
 }
 
+// ═══ YAZILAR VE PODCASTLER · beş sitenin /egp.json akışı ═══
+// Her site yayındaki yazılarını ve podcast bölümlerini kendi /egp.json dosyasına
+// yazar (yalnız yayınlanmış olanlar; CORS açık, 5 dk önbellek). Adresler kesin
+// yazılır: yönlendirme CORS'u bozar.
+export const EGP_KAYNAKLAR = Object.freeze([
+  {site: "montessoriokulu.com", ad: "Montessori Okulu", ikon: "🧩", renk: "#F4C2C2", adres: "https://montessoriokulu.com/egp.json"},
+  {site: "evdemontessori.com", ad: "Evde Montessori", ikon: "🏡", renk: "#C5E1B5", adres: "https://www.evdemontessori.com/egp.json"},
+  {site: "tuzlakres.com.tr", ad: "Tuzla Kreş", ikon: "🧸", renk: "#F9E5A0", adres: "https://tuzlakres.com.tr/egp.json"},
+  {site: "tuzlaanaokulu.com.tr", ad: "Tuzla Anaokulu", ikon: "🎨", renk: "#B8D4E8", adres: "https://tuzlaanaokulu.com.tr/egp.json"},
+  {site: "tuzlaormanokulu.com", ad: "Tuzla Orman Okulu", ikon: "🌳", renk: "#D4C4E8", adres: "https://tuzlaormanokulu.com/egp.json"}
+].map((k) => Object.freeze(k)));
+const KAYNAK = Object.fromEntries(EGP_KAYNAKLAR.map((k) => [k.site, k]));
+const httpsMi = (u) => typeof u === "string" && /^https:\/\/[^\s"'<>\\]+$/.test(u);
+const metin = (t, n) => (typeof t === "string" ? t.replace(/\s+/g, " ").trim().slice(0, n) : "");
+const sayi = (v) => (Number.isFinite(+v) && +v > 0 ? Math.round(+v) : 0);
+const hostu = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+// Bir /egp.json kaydını güvenli biçime getirir; uygun değilse null.
+// Yazının adresi akışın geldiği sitede olmalı; podcastin sesi https olmalı.
+export function egpIcerikDuzenle(k = {}, site = "") {
+  const kaynak = KAYNAK[site];
+  if (!kaynak || !k || typeof k !== "object") return null;
+  const tur = k.tur === "podcast" ? "podcast" : k.tur === "yazi" ? "yazi" : "";
+  const baslik = metin(k.baslik, 160);
+  if (!tur || !baslik || !httpsMi(k.url) || hostu(k.url) !== site) return null;
+  const ses = tur === "podcast" && httpsMi(k.ses_url) ? k.ses_url : "";
+  if (tur === "podcast" && !ses) return null;
+  const zaman = Date.parse(k.yayin || "");
+  return {
+    kod: metin(k.kod, 120) || k.url, tur, baslik, site, siteAd: kaynak.ad, ikon: kaynak.ikon, renk: kaynak.renk,
+    ozet: metin(k.ozet, 280), kategori: metin(k.kategori, 60), yazar: metin(k.yazar, 80),
+    yayin: Number.isFinite(zaman) ? zaman : 0, url: k.url, gorsel: httpsMi(k.gorsel) ? k.gorsel : "",
+    okuma: sayi(k.okuma_dk), ses, sure: sayi(k.sure_sn), podcast: metin(k.podcast, 80)
+  };
+}
+
+// Akışları birleştirir: yalnız yayın zamanı gelmiş olanlar, yeni önce, aynı adres bir kez.
+// akislar: [{site, icerikler}] — site, akışın okunduğu kaynaktan verilir (dosyanın içinden değil).
+export function egpIcerikleriBirlestir(akislar = [], simdi = new Date()) {
+  const an = +simdi, gorulen = new Set(), liste = [];
+  for (const a of Array.isArray(akislar) ? akislar : []) {
+    for (const k of Array.isArray(a?.icerikler) ? a.icerikler : []) {
+      const i = egpIcerikDuzenle(k, a.site);
+      if (!i || i.yayin > an || gorulen.has(i.url)) continue;
+      gorulen.add(i.url); liste.push(i);
+    }
+  }
+  return liste.sort((x, y) => y.yayin - x.yayin);
+}
+
+const ONBELLEK = "egp:icerik:v1";
+// Son okunan akışlar (cihazda). Sayfa açılınca önce bunlar gösterilir, sonra tazesi gelir.
+export function egpIcerikOnbellek(depo = globalThis.localStorage, simdi = new Date()) {
+  try {
+    const v = JSON.parse(depo?.getItem(ONBELLEK) || "null");
+    return Array.isArray(v?.akislar) && v.akislar.length ? {liste: egpIcerikleriBirlestir(v.akislar, simdi)} : null;
+  } catch { return null; }
+}
+
+// Beş akışı aynı anda okur. Okunamayan sitenin yerine önbellekteki son hali kullanılır.
+// Dönüş: {liste} veya hiçbiri okunamadıysa {liste: [], hata: true}
+export async function egpIcerikleriYukle({getir = globalThis.fetch?.bind(globalThis), depo = globalThis.localStorage, sure = 8000, simdi} = {}) {
+  let eski = [];
+  try { eski = JSON.parse(depo?.getItem(ONBELLEK) || "null")?.akislar || []; } catch { eski = []; }
+  const sonuclar = await Promise.all(EGP_KAYNAKLAR.map(async (k) => {
+    const kes = typeof AbortController === "function" ? new AbortController() : null;
+    const saat = setTimeout(() => kes?.abort(), sure);
+    try {
+      const r = await getir(k.adres, {signal: kes?.signal, cache: "no-cache", credentials: "omit"});
+      if (!r?.ok) throw new Error(`EGP akışı ${r?.status}`);
+      const v = await r.json();
+      return {site: k.site, icerikler: Array.isArray(v?.icerikler) ? v.icerikler : [], taze: true};
+    } catch {
+      const o = Array.isArray(eski) ? eski.find((a) => a?.site === k.site) : null;
+      return o ? {site: k.site, icerikler: o.icerikler} : null;
+    } finally { clearTimeout(saat); }
+  }));
+  const akislar = sonuclar.filter(Boolean).map(({site, icerikler}) => ({site, icerikler}));
+  if (sonuclar.some((s) => s?.taze)) {
+    try { depo?.setItem(ONBELLEK, JSON.stringify({zaman: Date.now(), akislar})); } catch { /* yer yoksa önbelleksiz devam */ }
+  }
+  return akislar.length ? {liste: egpIcerikleriBirlestir(akislar, simdi || new Date())} : {liste: [], hata: true};
+}
+
+// Ayın önerileri: bu ayın podcast bölümleri, her siteden bu ayın en yeni yazısı ve
+// bu ayın sıradaki etkinliği. Ay yeni başladıysa en yeni içeriklerle üçe tamamlanır.
+export function egpAyinOnerileri(liste = [], etkinlikler = [], simdi = new Date(), n = 8) {
+  const ay = egpGun(simdi).slice(0, 7);
+  const buAy = (Array.isArray(liste) ? liste : []).filter((i) => i?.yayin && egpGun(i.yayin).slice(0, 7) === ay);
+  const secim = buAy.filter((i) => i.tur === "podcast");
+  const siteler = new Set();
+  for (const i of buAy) if (i.tur === "yazi" && !siteler.has(i.site)) { siteler.add(i.site); secim.push(i); }
+  for (const i of Array.isArray(liste) ? liste : []) { if (secim.length >= 3) break; if (!secim.includes(i)) secim.push(i); }
+  const etkinlik = egpEtkinlikleriSec(etkinlikler, simdi).yaklasan.find((e) => (e.tarih || "").slice(0, 7) === ay) || null;
+  return {icerik: secim.sort((x, y) => y.yayin - x.yayin).slice(0, n), etkinlik};
+}
+
+const sureYaz = (sn) => (sn ? `${Math.max(1, Math.round(sn / 60))} dk` : "");
+function icerikGorsel(i) {
+  if (!i.gorsel) return `<span class="egp-gorsel bos" style="--c:${i.renk}" aria-hidden="true">${i.tur === "podcast" ? "🎧" : i.ikon}</span>`;
+  const src = esc(i.gorsel);
+  // Podcast kapakları kare: kesilmeden, arkası bulanık sığdırılır
+  return i.tur === "podcast"
+    ? `<span class="egp-gorsel"><img class="arka" src="${src}" alt="" aria-hidden="true" loading="lazy"><img class="sigdir" src="${src}" alt="" loading="lazy"></span>`
+    : `<span class="egp-gorsel"><img src="${src}" alt="" loading="lazy"></span>`;
+}
+const icerikRozet = (i) => `<span class="egp-rozet">${i.tur === "podcast" ? "🎧" : i.ikon} ${esc(i.tur === "podcast" ? (i.podcast || i.siteAd) : i.siteAd)}</span>`;
+const icerikAlt = (i) => [i.yayin ? gunKisa(egpGun(i.yayin)) : "", i.tur === "podcast" ? sureYaz(i.sure) : (i.okuma ? `${i.okuma} dk okuma` : "")].filter(Boolean).join(" · ");
+const icerikVeri = (i) => (i.tur === "podcast"
+  ? `data-egp-podcast="${esc(i.ses)}" data-egp-baslik="${esc(i.baslik)}" data-egp-url="${esc(i.url)}" data-egp-kanal="${esc(i.podcast || i.siteAd)}" data-egp-gorsel="${esc(i.gorsel)}"`
+  : `data-egp-yazi="${esc(i.url)}"`);
+const oynat = (i) => (i.tur === "podcast" ? `<span class="egp-oynat" aria-hidden="true">${svg(IKON.oynat, 16)}</span>` : "");
+
+// Ana ekrandaki yatay kart
+function icerikKart(i) {
+  return `<button type="button" class="egp-ec egp-ic ${i.tur}" ${icerikVeri(i)} aria-label="${esc(i.baslik)} — ${i.tur === "podcast" ? "dinle" : "oku"}">
+    <span class="egp-ec-gorsel">${icerikGorsel(i)}${icerikRozet(i)}${oynat(i)}</span>
+    <span class="egp-ec-yazi"><b>${esc(i.baslik)}</b><small>${esc(icerikAlt(i))}</small></span>
+  </button>`;
+}
+// Tümünü gör listesindeki büyük kart
+function icerikBuyukKart(i) {
+  return `<button type="button" class="egp-ev egp-ic ${i.tur}" ${icerikVeri(i)} aria-label="${esc(i.baslik)} — ${i.tur === "podcast" ? "dinle" : "oku"}">
+    <span class="egp-ev-gorsel">${icerikGorsel(i)}${icerikRozet(i)}${oynat(i)}</span>
+    <span class="egp-ev-yazi"><b>${esc(i.baslik)}</b>${i.ozet ? `<small class="egp-ozet">${esc(i.ozet)}</small>` : ""}
+      <span class="egp-ev-alt"><span class="egp-kont">${esc(icerikAlt(i))}</span><span class="egp-kb">${i.tur === "podcast" ? "Dinle" : "Oku"} ${ok(13)}</span></span></span>
+  </button>`;
+}
+
+const ICERIK_BOLUM = {
+  yazi: {baslik: "Blog yazıları", hedef: "yazilar", ikon: IKON.kitap, bos: "Yeni yazılar yakında", bosNot: "Okulumuzun sitelerinde yayınlanan yazılar burada görünecek."},
+  podcast: {baslik: "Podcast", hedef: "podcast", ikon: IKON.kulaklik, bos: "Yeni bölümler yakında", bosNot: "Yayınlanan podcast bölümlerini burada dinleyebileceksiniz."}
+};
+const YUKLENEMEDI = (b) => bilgi(b.ikon, `${b.baslik} yüklenemedi`, "Bağlantınızı kontrol edip sayfayı yenileyin.");
+function icerikBolumu(tur, icerik) {
+  const b = ICERIK_BOLUM[tur];
+  if (icerik?.yukleniyor) return `<section class="egp-bolum">${bolumBaslik(b.baslik)}${kalipSatir(2, " yukleniyor genis")}</section>`;
+  const liste = (icerik?.liste || []).filter((i) => i.tur === tur);
+  if (!liste.length) return `<section class="egp-bolum">${bolumBaslik(b.baslik)}${icerik?.hata ? YUKLENEMEDI(b) : bilgi(b.ikon, b.bos, b.bosNot)}</section>`;
+  return `<section class="egp-bolum">${bolumBaslik(b.baslik, {hedef: b.hedef})}<div class="egp-satir">${liste.slice(0, 10).map(icerikKart).join("")}</div></section>`;
+}
+function oneriBolumu(icerik, etkinlik, simdi, ay) {
+  if (icerik?.yukleniyor) return `<section class="egp-bolum">${bolumBaslik("Ayın önerileri", {sag: ay})}${kalipSatir(2, " yukleniyor genis")}</section>`;
+  const {icerik: sec, etkinlik: e} = egpAyinOnerileri(icerik?.liste || [], etkinlik?.liste || [], simdi);
+  const kartlar = sec.map(icerikKart);
+  if (e) kartlar.splice(Math.min(1, kartlar.length), 0, etkinlikKart(e, false));
+  if (!kartlar.length) return `<section class="egp-bolum">${bolumBaslik("Ayın önerileri", {sag: ay})}${bilgi(IKON.yildiz, "Bu ayın önerileri hazırlanıyor")}</section>`;
+  return `<section class="egp-bolum">${bolumBaslik("Ayın önerileri", {sag: ay})}<div class="egp-satir">${kartlar.join("")}</div></section>`;
+}
+
+// ═══ TÜMÜNÜ GÖR · BLOG YAZILARI / PODCAST ═══
+function iceriklerSayfasi(tur, icerik, filtre) {
+  const b = ICERIK_BOLUM[tur];
+  if (icerik?.yukleniyor) return `<div class="egp-c-kalip yukleniyor liste"><i></i><b></b><b class="k"></b></div>`;
+  const hepsi = (icerik?.liste || []).filter((i) => i.tur === tur);
+  if (!hepsi.length) return icerik?.hata ? YUKLENEMEDI(b) : bilgi(b.ikon, b.bos, b.bosNot);
+  const siteler = EGP_KAYNAKLAR.filter((k) => hepsi.some((i) => i.site === k.site));
+  const site = siteler.some((k) => k.site === filtre?.site) ? filtre.site : "tumu";
+  const liste = site === "tumu" ? hepsi : hepsi.filter((i) => i.site === site);
+  const cip = (s, ad) => `<button type="button" class="egp-cip${site === s ? " on" : ""}" data-egp-site="${esc(s)}" aria-pressed="${site === s}">${esc(ad)}</button>`;
+  const cipler = siteler.length > 1 ? `<div class="egp-cipler" role="group" aria-label="Site">${cip("tumu", "Tümü")}${siteler.map((k) => cip(k.site, `${k.ikon} ${k.ad}`)).join("")}</div>` : "";
+  return `${cipler}<div class="egp-ev-liste">${liste.slice(0, 60).map(icerikBuyukKart).join("")}</div>
+    <p class="egp-dipnot">${tur === "podcast" ? "Bölümler" : "Yazılar"} okulumuzun sitelerinde yayınlanır.</p>`;
+}
+
+// Yazıyı (veya bölüm sayfasını) ayrı pencerede açar; yalnız https.
+export function egpBaglantiAc(url = "") {
+  if (httpsMi(url) && typeof window !== "undefined") window.open(url, "_blank", "noopener");
+}
+
+// Podcast çalar (Portal ve ZEKY ortak). Tek pencere; Kapat'a, arka plana dokununca, Esc ile kapanır, ses durur.
+export function egpPodcastGoster({ses = "", baslik = "", url = "", kanal = "", gorsel = ""} = {}) {
+  if (typeof document === "undefined" || !httpsMi(ses)) return;
+  document.querySelector(".egp-pencere-arka")?.remove();
+  const arka = document.createElement("div");
+  arka.className = "egp-pencere-arka";
+  arka.innerHTML = `<div class="egp-pencere egp-calar" role="dialog" aria-modal="true" aria-labelledby="egpCalarBaslik">
+    ${httpsMi(gorsel) ? `<img class="egp-calar-kapak" src="${esc(gorsel)}" alt="">` : `<span class="egp-pencere-ikon" aria-hidden="true">${svg(IKON.kulaklik, 26)}</span>`}
+    <small>${esc(kanal)}</small>
+    <h4 id="egpCalarBaslik">${esc(baslik)}</h4>
+    <audio controls preload="metadata" src="${esc(ses)}"></audio>
+    ${httpsMi(url) ? `<button type="button" class="egp-calar-sayfa">Bölüm sayfasını aç ${ok(13)}</button>` : ""}
+    <button type="button" class="egp-pencere-tamam">Kapat</button>
+  </div>`;
+  const oynatici = arka.querySelector("audio");
+  const kapat = () => { oynatici.pause(); arka.remove(); document.removeEventListener("keydown", tus); };
+  const tus = (o) => { if (o.key === "Escape") kapat(); };
+  arka.addEventListener("click", (o) => {
+    if (o.target.closest(".egp-calar-sayfa")) { egpBaglantiAc(url); return; }
+    if (o.target === arka || o.target.closest(".egp-pencere-tamam")) kapat();
+  });
+  document.addEventListener("keydown", tus);
+  document.body.appendChild(arka);
+  oynatici.play?.()?.catch?.(() => {});
+  arka.querySelector(".egp-pencere-tamam").focus();
+}
+
 // ═══ EKRAN ═══
 export const EGP_GORUNUMLER = Object.freeze({
   ana: {ust: "EGP · AİLE İÇİN", baslik: "Ebeveyn Geliştirme Programı"},
   kitaplar: {ust: "EGP · KİTAP KULÜBÜ", baslik: "Kitaplarımız"},
-  etkinlikler: {ust: "EGP · ETKİNLİKLER", baslik: ETKINLIK_BASLIK}
+  etkinlikler: {ust: "EGP · ETKİNLİKLER", baslik: ETKINLIK_BASLIK},
+  yazilar: {ust: "EGP · BLOG", baslik: "Blog yazıları"},
+  podcast: {ust: "EGP · PODCAST", baslik: "Podcast"}
 });
 export const egpGorunum = (g) => (EGP_GORUNUMLER[g] ? g : "ana");
 
-// veri: {gorunum, filtre:{tur, donem}, yazilar (egp-yazilar.json), ayar, kitap:{erisim, kitaplar, yukleniyor},
-//        etkinlik:{liste (egpEtkinlikDuzenle çıktısı), hata, yukleniyor}, geri, baslik}
-export function egpSayfaHtml({gorunum = "ana", filtre = {}, yazilar = [], ayar = egpAyarlari(), kitap = {yukleniyor: true}, etkinlik = {yukleniyor: true}, geri = true, baslik = true, simdi = new Date()} = {}) {
-  const g = egpGorunum(gorunum);
+// veri: {gorunum, filtre:{tur, donem, site}, icerik:{liste (egpIcerikleriYukle), hata, yukleniyor},
+//        yazilar (eski egp-yazilar.json; icerik yoksa "Yakında" kutuları için), ayar,
+//        kitap:{erisim, kitaplar, yukleniyor}, etkinlik:{liste (egpEtkinlikDuzenle çıktısı), hata, yukleniyor}, geri, baslik}
+export function egpSayfaHtml({gorunum = "ana", filtre = {}, icerik = {yukleniyor: true}, yazilar = [], ayar = egpAyarlari(), kitap = {yukleniyor: true}, etkinlik = {yukleniyor: true}, geri = true, baslik = true, simdi = new Date()} = {}) {
+  let g = egpGorunum(gorunum);
+  if ((g === "yazilar" && !ayar.egpBlog) || (g === "podcast" && !ayar.egpPodcast)) g = "ana";
   const b = EGP_GORUNUMLER[g];
   if (kitap?.kitaplar && etkinlik?.liste) kitap = {...kitap, kitaplar: egpKitapKapaklariEsle(kitap.kitaplar, etkinlik.liste)};
   const ust = baslik ? `<header class="egp-sh">${geri ? `<button type="button" class="egp-geri" data-egp-geri aria-label="Geri">${svg(IKON.sol, 20, 'stroke-width="2.5"')}</button>` : ""}
       <div><small>${esc(b.ust)}</small><b>${esc(b.baslik)}</b></div></header>` : "";
   if (g === "kitaplar" && ayar.egpKitapKulubu) return `<div class="egp-sayfa alt" data-egp-gorunum="kitaplar">${ust}${kitaplarSayfasi(kitap, simdi)}</div>`;
   if (g === "etkinlikler" && ayar.egpEgitimler) return `<div class="egp-sayfa alt" data-egp-gorunum="etkinlikler">${ust}${etkinliklerSayfasi(etkinlik, filtre || {}, simdi)}</div>`;
+  if (g === "yazilar" || g === "podcast") return `<div class="egp-sayfa alt" data-egp-gorunum="${g}">${ust}${iceriklerSayfasi(g === "podcast" ? "podcast" : "yazi", icerik, filtre || {})}</div>`;
   const ay = AYLAR[+egpGun(simdi).slice(5, 7) - 1] || "";
+  const canliYazilar = (icerik?.liste || []).filter((i) => i.tur === "yazi").slice(0, 8);
   const oneri = ayar.egpAyinOnerileri
-    ? `<section class="egp-bolum">${bolumBaslik("Ayın önerileri", {sag: ay})}${bilgi(IKON.yildiz, "Bu ayın önerileri hazırlanıyor")}</section>`
+    ? oneriBolumu(icerik, etkinlik, simdi, ay)
     : yakindaBolum("Ayın önerileri", "Her ay seçtiğimiz yazı, podcast ve eğitimler burada olacak.", "oneri", oneriKartlari(ay));
   return `<div class="egp-sayfa" data-egp-gorunum="ana">
     ${ust}
     ${oneri}
     ${ayar.egpKitapKulubu ? kitapBolumu(kitap, simdi) : yakindaBolum("Kitap Kulübü", "Kitap buluşmaları burada olacak.", "yazi", [{ikon: "📚", ust: "Kitap Kulübü", baslik: "Aylık kitap buluşmaları", alt: "Yakında"}])}
-    ${ayar.egpBlog ? "" : yakindaBolum("Blog yazıları", "Uzman yazılarını burada okuyabileceksiniz.", "yazi", yaziKartlari(egpYazilariSec(yazilar)))}
-    ${ayar.egpPodcast ? "" : yakindaBolum("Podcast", "Podcast bölümlerini burada dinleyebileceksiniz.", "podcast", podcastKartlari())}
+    ${ayar.egpBlog ? icerikBolumu("yazi", icerik) : yakindaBolum("Blog yazıları", "Uzman yazılarını burada okuyabileceksiniz.", "yazi", yaziKartlari(canliYazilar.length ? canliYazilar : egpYazilariSec(yazilar)))}
+    ${ayar.egpPodcast ? icerikBolumu("podcast", icerik) : yakindaBolum("Podcast", "Podcast bölümlerini burada dinleyebileceksiniz.", "podcast", podcastKartlari())}
     ${ayar.egpEgitimler ? etkinlikBolumu(etkinlik, simdi) : yakindaBolum(ETKINLIK_BASLIK, "Aile eğitimleri burada olacak.", "yazi", [{ikon: "🎓", ust: "Okulumuzdan", baslik: "Aile eğitimleri ve etkinlikler", alt: "Yakında"}])}
   </div>`;
 }
 
 // ── Tıklamalar: tek dinleyici, platform kendi yönlendirmesini verir ──
-// yap: {ac(), geri(), kitapKulubu(id), etkinlik(id), tumu("kitaplar"|"etkinlikler"),
-//       filtre({tur}|{donem}), kucult(bool), yakinda(baslik, not, yazi) — yoksa ortak pencere}
+// yap: {ac(), geri(), kitapKulubu(id), etkinlik(id), tumu("kitaplar"|"etkinlikler"|"yazilar"|"podcast"),
+//       filtre({tur}|{donem}|{site}), kucult(bool), yakinda(baslik, not, yazi) — yoksa ortak pencere,
+//       yazi(url) — yoksa egpBaglantiAc, podcast({ses, baslik, url, kanal, gorsel}) — yoksa egpPodcastGoster}
 export function egpBagla(kok, yap = {}) {
   if (!kok || kok.__egpBagli) return;
   kok.__egpBagli = true;
@@ -463,6 +675,14 @@ export function egpBagla(kok, yap = {}) {
     if (kitapEl) { yap.kitapKulubu?.(kitapEl.dataset.egpKitap); return true; }
     const etk = hedef.closest("[data-egp-etkinlik]");
     if (etk) { yap.etkinlik?.(etk.dataset.egpEtkinlik); return true; }
+    const yaziEl = hedef.closest("[data-egp-yazi]");
+    if (yaziEl) { (yap.yazi || egpBaglantiAc)(yaziEl.dataset.egpYazi); return true; }
+    const pod = hedef.closest("[data-egp-podcast]");
+    if (pod) {
+      const d = pod.dataset;
+      (yap.podcast || egpPodcastGoster)({ses: d.egpPodcast, baslik: d.egpBaslik || "", url: d.egpUrl || "", kanal: d.egpKanal || "", gorsel: d.egpGorsel || ""});
+      return true;
+    }
     const yakinda = hedef.closest("[data-egp-yakinda]");
     if (yakinda) { (yap.yakinda || egpYakindaGoster)(yakinda.dataset.egpYakinda, yakinda.dataset.egpYakindaNot || "", yakinda.dataset.egpYakindaYazi || ""); return true; }
     const tumu = hedef.closest("[data-egp-tumu]");
@@ -471,6 +691,8 @@ export function egpBagla(kok, yap = {}) {
     if (tur) { yap.filtre?.({tur: tur.dataset.egpTur}); return true; }
     const donem = hedef.closest("[data-egp-donem]");
     if (donem) { yap.filtre?.({donem: donem.dataset.egpDonem}); return true; }
+    const siteEl = hedef.closest("[data-egp-site]");
+    if (siteEl) { yap.filtre?.({site: siteEl.dataset.egpSite}); return true; }
     return false;
   };
   kok.addEventListener("click", (olay) => { calistir(olay.target, olay); });
