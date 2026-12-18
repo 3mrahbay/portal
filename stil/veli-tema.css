@@ -82,7 +82,7 @@
 #veliPanel #cicekAppRoot .ca-card-green .ca-hero-gunluk { background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.18); }
 #veliPanel #cicekAppRoot .ca-card-green .ca-hg-pil { background: rgba(244,196,48,.16); }
 /* ZEKY kartın üst kenarından başını uzatır: yalnız üst yarısı görünür, kartın içine taşmaz */
-#veliPanel #cicekAppRoot .ca-hero-row.vz-satir { margin-top: 54px; }
+#veliPanel #cicekAppRoot .ca-hero-row.vz-satir { margin-top: 54px !important; }
 .vz-kart-zeky {
   position: absolute; right: 40px; top: -72px; width: 82px; height: auto; pointer-events: none;
   clip-path: inset(0 0 52% 0); filter: drop-shadow(0 -2px 6px rgba(0,0,0,.12)); z-index: 2;
@@ -95,6 +95,11 @@
 #veliPanel #cicekAppRoot .ca-pay .vkp-odeme-ipucu { color: #1E4A33; }
 .vz-odeme-zeky { position: absolute; right: 108px; bottom: -6px; width: 92px; height: auto; pointer-events: none; opacity: .98; }
 @media (max-width: 900px) { .vz-odeme-zeky { display: none; } }
+
+/* EGP kartı: bilgisayarda kitap okuyan ZEKY sağda durur */
+#veliPanel #cicekAppRoot #caHomeEgp .egp-kart { position: relative; }
+.vz-egp-zeky { position: absolute; right: 70px; top: 14px; width: 54px; height: auto; pointer-events: none; }
+@media (max-width: 760px) { .vz-egp-zeky { display: none; } }
 
 /* Hızlı işlemler */
 #veliPanel #cicekAppRoot .ca-qlabel { font-weight: 600; color: #17261D; }
@@ -121,7 +126,7 @@
   #veliPanel .vkp-karo.vz-zekyli:not(.vkp-genis) { padding-right: 14px; }
   .vz-karo-zeky { width: 42px; bottom: -20px; right: 8px; }
   .vz-kart-zeky { width: 70px; right: 54px; top: -62px; }
-  #veliPanel #cicekAppRoot .ca-hero-row.vz-satir { margin-top: 46px; }
+  #veliPanel #cicekAppRoot .ca-hero-row.vz-satir { margin-top: 46px !important; }
 }
 @media (prefers-reduced-motion: reduce) { .vz-karo-zeky { transition: none; } }
 
@@ -129,8 +134,10 @@
 .vkp-arka .vkp-sayfa { background: #F4F7F1; }
 .vkp-arka .vkp-sayfa-bas { position: relative; }
 .vkp-arka .vkp-sayfa-bas.vz-zekyli { padding-right: 12px; }
-.vz-pencere-zeky { width: 58px; height: auto; flex-shrink: 0; margin: -14px 2px -10px 0; pointer-events: none; }
-.vz-pencere-zeky.vz-araba { width: 86px; }
+.vz-pencere-zeky { width: 60px; height: 58px; flex-shrink: 0; overflow: hidden; margin: -8px 4px -8px 0; pointer-events: none; display: block; }
+.vz-pencere-zeky-resim { width: 60px; height: auto; display: block; }
+.vz-pencere-zeky.vz-araba { width: 84px; height: 62px; }
+.vz-pencere-zeky.vz-araba .vz-pencere-zeky-resim { width: 84px; }
 .vkp-arka .vkp-tamam { background: #1E4A33; }
 
 /* Boş durumlar: ZEKY kısa bir cümleyle */

@@ -75,6 +75,9 @@ function anaSayfayiGiydir() {
     }
   }
 
+  const egp = kok.querySelector('#caHomeEgp .egp-kart');
+  if (egp && !egp.querySelector(':scope > .vz-egp-zeky')) egp.appendChild(img('kitap', 'vz-egp-zeky'));
+
   const odeme = kok.querySelector('.ca-pay');
   if (odeme && !odeme.querySelector(':scope > .vz-odeme-zeky')) odeme.appendChild(img('hesap', 'vz-odeme-zeky'));
 
@@ -97,17 +100,22 @@ function bosDurumlar(kapsam) {
 }
 
 function pencereyiGiydir(arka) {
+  bosDurumlar(arka);
   const sayfa = arka.querySelector('.vkp-sayfa');
   const bas = sayfa?.querySelector('.vkp-sayfa-bas');
-  if (bas && !bas.querySelector('.vz-pencere-zeky')) {
-    const ad = PENCERE_ZEKY[sayfa.getAttribute('aria-label') || ''];
-    if (ad) {
-      const z = img(ad, 'vz-pencere-zeky');
-      bas.insertBefore(z, bas.querySelector('.vkp-x'));
-      bas.classList.add('vz-zekyli');
-    }
-  }
-  bosDurumlar(arka);
+  if (!bas) return;
+  // Pencerenin içinde boş durum ZEKY'si varsa başlıkta ikinci bir ZEKY olmasın
+  if (arka.querySelector('.vz-bos')) { bas.querySelector('.vz-pencere-zeky')?.remove(); bas.classList.remove('vz-zekyli'); return; }
+  if (bas.querySelector('.vz-pencere-zeky')) return;
+  const ad = PENCERE_ZEKY[sayfa.getAttribute('aria-label') || ''];
+  if (!ad) return;
+  // Başlıkta yalnız baş ve omuzlar görünür (kutunun altı kesilir)
+  const kutu = document.createElement('span');
+  kutu.className = 'vz-pencere-zeky' + (ad === 'araba' ? ' vz-araba' : '');
+  kutu.dataset.vzZeky = ad;
+  kutu.appendChild(img(ad, 'vz-pencere-zeky-resim'));
+  bas.insertBefore(kutu, bas.querySelector('.vkp-x'));
+  bas.classList.add('vz-zekyli');
 }
 
 let kuruldu = false;
