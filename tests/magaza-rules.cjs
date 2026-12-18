@@ -28,6 +28,12 @@ const fs = require('node:fs');
       const d = c.firestore();
       for (const [k, rol] of Object.entries(roller)) await fb.setDoc(fb.doc(d, 'personeller', eposta(k)), { rol, durum: 'aktif' });
       await fb.setDoc(fb.doc(d, 'veliler', 'veli@example.test'), { onaylandi: true, ogrenciIds: ['cocukA', 'cocukA2'] });
+      // Gerçek hesaplardaki gibi UID kimlik eşlemesi (daha pahalı kural yolu); KIMLIKSIZ=1 ile kapatılır.
+      if (!process.env.KIMLIKSIZ) {
+        for (const k of Object.keys(roller)) await fb.setDoc(fb.doc(d, 'kullaniciKimlikleri', k), { aktif: true, primaryProfile: 'personel', refEmail: eposta(k) });
+        await fb.setDoc(fb.doc(d, 'kullaniciKimlikleri', 'veli1'), { aktif: true, primaryProfile: 'veli', refEmail: 'veli@example.test' });
+        await fb.setDoc(fb.doc(d, 'kullaniciKimlikleri', 'veli2'), { aktif: true, primaryProfile: 'veli', refEmail: 'veli2@example.test' });
+      }
       await fb.setDoc(fb.doc(d, 'veliler', 'veli2@example.test'), { onaylandi: true, ogrenciIds: ['cocukB'] });
       await fb.setDoc(fb.doc(d, 'magazaUrunleri', 'kk'), { tur: 'kiyafet', ad: 'Kısa kollu tişört', fiyat: 390, stok: { '110': 3 }, aktif: true });
       await fb.setDoc(fb.doc(d, 'magazaAyar', 'genel'), { talep: true, reyon: { kiyafet: true } });
@@ -87,6 +93,10 @@ const fs = require('node:fs');
     await no(fb.updateDoc(T(db('dan'), 'T-261218-AAAD'), { durum: 'teslim' }), 'danışma bu aşamada yetkisiz');
     await ok(fb.updateDoc(T(db('kurucu'), 'T-261218-AAAD'), { durum: 'red', redNeden: 'Talep dönemi kapandı' }), 'kurucu kapatır');
     await no(fb.deleteDoc(T(db('mudur'), 'T-261218-AAAD')), 'talep silinmez');
+    await no(fb.deleteDoc(T(db('kurucu'), 'T-261218-AAAD')), 'kurucu da talep silemez (yalnız admin)');
+    await no(fb.updateDoc(T(db('kurucu'), 'T-261218-AAAD'), { satirlar: [] }), 'genel kural mağazayı atlatamaz');
+    const admin = env.authenticatedContext('admin', { email: 'emrahby@gmail.com' }).firestore();
+    await ok(fb.deleteDoc(T(admin, 'T-261218-AAAD')), 'admin siler');
     console.log(`Mağaza kuralları: ${n} deneme beklendiği gibi sonuçlandı.`);
   } finally { await env.cleanup(); }
 })().catch(e => { console.error(e.message || e); process.exit(1); });
