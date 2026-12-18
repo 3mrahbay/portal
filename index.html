@@ -9433,7 +9433,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 <!-- Öğretmen hesabı: sol menü açılır/kapanır çekmece — stil/ogretmen-menu.css + moduller/ogretmen-menu.js -->
 <link rel="stylesheet" href="stil/ogretmen-menu.css?v=1">
 <!-- Açılış (giriş) sayfası: stil/giris-sayfasi.css + js/giris-sayfasi.js -->
-<link rel="stylesheet" href="stil/giris-sayfasi.css?v=1">
+<link rel="stylesheet" href="stil/giris-sayfasi.css?v=2">
 <link rel="stylesheet" href="stil/yonetim-gundemi.css?v=5">
 <link rel="stylesheet" href="stil/personel-sure.css?v=1">
 <link rel="stylesheet" href="stil/personel-nobet.css?v=1">
@@ -9581,7 +9581,6 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
           <li><i data-lucide="book-open"></i> Kitap Kulübü</li>
           <li><i data-lucide="calendar-heart"></i> Etkinlikler</li>
         </ul>
-        <div class="gs-hava" id="gsHava" hidden></div>
       </div>
 
       <div class="gs-kapi-alani">
@@ -9607,92 +9606,208 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
     </div>
   </section>
 
-  <!-- PORTALDA NELER VAR -->
-  <section class="gs-bolum" id="gs-portalda" aria-labelledby="gsPortaldaBaslik">
+  <!-- PORTALDA NELER VAR — evden okula, okulda bir gün, veliler için: tek bir yol boyunca
+       Yol çizgisi js/giris-sayfasi.js içinde durak noktalarından çizilir; ZEKY'nin arabası kaydırdıkça ilerler. -->
+  <section class="gs-yolculuk" id="gs-portalda" aria-labelledby="gsPortaldaBaslik">
     <div class="gs-ic">
       <h2 class="gs-bolum-baslik" id="gsPortaldaBaslik">Portalda neler var?</h2>
-      <p class="gs-bolum-alt">Dört alanda, çocuğunuzun okul hayatının tamamı. Her alanda ZEKY de işinin kıyafetini giydi.</p>
+      <p class="gs-bolum-alt">Bir okul gününü evden çıkıştan akşama kadar izleyin. Yol boyunca her durakta portalın bir bölümü var; ZEKY de her durakta işinin kıyafetini giydi.</p>
+    </div>
 
-      <!-- 1. Eğitim ve gelişim -->
-      <article class="gs-alan gs-alan--egitim">
-        <div class="gs-alan-bas">
-          <img src="img/giris/zeky-orman.webp" alt="ZEKY yağmurluğuyla büyüteçten bir meşe palamuduna bakıyor" width="251" height="480" loading="lazy">
-          <div>
-            <h3>Eğitim ve gelişim</h3>
-            <p>Öğretmenin gözlemleri, çocuğunuzun hangi çalışmalarda ilerlediği ve ormandaki keşifleri.</p>
+    <div class="gs-ic gs-yol-sahne" id="gsYolSahne">
+      <svg class="gs-yol-svg" id="gsYolSvg" aria-hidden="true" focusable="false"></svg>
+      <img class="gs-araba" id="gsAraba" src="img/giris/zeky-araba.webp" alt="" width="763" height="560" aria-hidden="true">
+
+      <!-- ===== Okul yolu ===== -->
+      <div class="gs-durak gs-durak--yer gs-sol" data-yol="okul">
+        <div class="gs-nokta gs-nokta--ev" aria-hidden="true">
+          <svg viewBox="0 0 64 64"><path d="M8 30 32 10l24 20" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 27v27h34V27" fill="#fff" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><rect x="27" y="38" width="10" height="16" rx="2" fill="currentColor"/></svg>
+        </div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" id="gsHavaZeky" src="img/giris/zeky-semsiye.webp" alt="ZEKY sarı şemsiyesiyle" width="426" height="720" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Sabah, evden çıkmadan</p>
+            <h3>Bugün ne giysin?</h3>
+            <p>Portal okul saatlerinin havasına bakar, ne giyileceğini söyler. Orman günü yağmur varsa yağmurluk ve yedek çorap unutulmaz.</p>
+            <div class="gs-hava gs-hava--durak" id="gsHava" hidden></div>
           </div>
         </div>
-        <ul class="gs-karolar">
-          <li><i data-lucide="sprout"></i><b>Montessori gelişim takibi</b><span>Alan alan aldığı sunumlar ve aşaması</span></li>
-          <li><i data-lucide="trees"></i><b>Orman okulu</b><span>Neşe Ormanı günleri ve beceri rozetleri</span></li>
-          <li><i data-lucide="heart-handshake"></i><b>Değerler ve İngilizce</b><span>Aylık değer ve İngilizce çalışmaları</span></li>
-          <li><i data-lucide="images"></i><b>Galeri ve anı videoları</b><span>Yalnız kendi çocuğunuzun fotoğrafları</span></li>
-          <li><i data-lucide="notebook-pen"></i><b>Günlük</b><span>Gün içinde neler yaptı, nasıl geçti</span></li>
-          <li><i data-lucide="file-chart-column"></i><b>Dönem sonu raporu</b><span>Dönem sonunda açılır, PDF olarak indirilir</span></li>
-        </ul>
-      </article>
+      </div>
 
-      <!-- 2. Okul günü -->
-      <article class="gs-alan gs-alan--gun">
-        <div class="gs-alan-bas">
-          <img src="img/giris/zeky-asci.webp" alt="ZEKY aşçı şapkası ve önlüğüyle elma yiyor" width="280" height="452" loading="lazy">
-          <div>
-            <h3>Okul günü</h3>
-            <p>Sabah evden çıkmadan bilmeniz gerekenler: ne yenecek, ne giyilecek, yol ne kadar sürecek.</p>
+      <div class="gs-durak gs-sag" data-yol="okul">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="route"></i></div>
+        <div class="gs-durak-icerik gs-durak-icerik--araba">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Yolda</p>
+            <h3>Okul Yolu</h3>
+            <p>Bulunduğunuz yerden okula kaç dakika sürer, haritada görün: yürüyerek, arabayla ya da otobüsle, o anki trafikle.</p>
+            <p class="gs-dakika" aria-hidden="true"><i data-lucide="car"></i> <b>20 dk</b> <span>trafik akıcı</span></p>
           </div>
         </div>
-        <ul class="gs-karolar">
-          <li><i data-lucide="utensils"></i><b>Yemek listesi</b><span>Aylık menü, PDF olarak da</span></li>
-          <li><i data-lucide="cloud-sun"></i><b>Hava ve kıyafet</b><span>Okul saatlerinin havası, giyim önerisi</span></li>
-          <li><i data-lucide="route"></i><b>Okul Yolu</b><span>Bulunduğunuz yerden okula kaç dakika</span></li>
-          <li><i data-lucide="bell-ring"></i><b>Okul zili</b><span>Teslim alırken okula haber verin</span></li>
-          <li><i data-lucide="megaphone"></i><b>Duyurular</b><span>Okulun ve sınıfın duyuruları, bildirimler</span></li>
-          <li><i data-lucide="calendar-clock"></i><b>Randevu</b><span>Öğretmen ve yönetimle görüşme</span></li>
-        </ul>
-      </article>
+      </div>
 
-      <!-- 3. Ödemeler ve belgeler -->
-      <article class="gs-alan gs-alan--odeme">
-        <div class="gs-alan-bas">
-          <div class="gs-odeme-ornek" aria-hidden="true">
-            <div class="gs-odeme-satir"><span>Ekim</span><em class="ok">Ödendi</em></div>
-            <div class="gs-odeme-satir"><span>Kasım</span><em class="ok">Ödendi</em></div>
-            <div class="gs-odeme-satir"><span>Aralık</span><em>₺ ••••</em><i data-lucide="eye"></i></div>
-          </div>
-          <div>
-            <h3>Ödemeler ve belgeler</h3>
-            <p>Hangi ayın ödendiğini, sözleşmenizi ve faturalarınızı görün. Tutarlar siz göz simgesine basana kadar gizli kalır.</p>
+      <div class="gs-durak gs-sol" data-yol="okul">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="bell-ring"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-zil.webp" alt="ZEKY okul zilini çalıyor" width="488" height="720" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Okula yaklaşırken</p>
+            <h3>Okul zili</h3>
+            <p>Çocuğunuzu almaya gelirken zile dokunun; okul haber alır, çocuğunuz hazırlanır.</p>
           </div>
         </div>
-        <ul class="gs-karolar">
-          <li><i data-lucide="wallet"></i><b>Ödeme planı</b><span>Aylar, ödenen ve kalan</span></li>
-          <li><i data-lucide="receipt-text"></i><b>Ödeme bildir</b><span>Havale yaptığınızı okula iletin</span></li>
-          <li><i data-lucide="folder-lock"></i><b>Belgelerim</b><span>Sözleşme, faturalar ve formlar</span></li>
-          <li><i data-lucide="shirt"></i><b>Okul mağazası</b><span>Okul kıyafeti stokları ve talepleriniz</span></li>
-        </ul>
-      </article>
+      </div>
 
-      <!-- 4. Ebeveyn Geliştirme Programı -->
-      <article class="gs-alan gs-alan--egp">
-        <div class="gs-alan-bas">
-          <img src="img/giris/zeky-kitap.webp" alt="ZEKY hırkasıyla bir hikâye kitabı okuyor" width="252" height="480" loading="lazy">
-          <div>
+      <div class="gs-durak gs-durak--okul" data-yol="okul" data-son="okul" data-bas="gun">
+        <div class="gs-nokta gs-nokta--okul" aria-hidden="true">
+          <svg viewBox="0 0 220 170">
+            <path d="M18 70 110 14l92 56" fill="#F4C430" stroke="#17261D" stroke-width="5" stroke-linejoin="round"/>
+            <rect x="30" y="66" width="160" height="96" rx="6" fill="#fff" stroke="#17261D" stroke-width="5"/>
+            <path d="M86 162v-46a24 24 0 0 1 48 0v46" fill="#F4C430" stroke="#17261D" stroke-width="5"/>
+            <rect x="46" y="86" width="26" height="22" rx="4" fill="#CFE6F5" stroke="#17261D" stroke-width="4"/>
+            <rect x="148" y="86" width="26" height="22" rx="4" fill="#CFE6F5" stroke="#17261D" stroke-width="4"/>
+            <circle cx="110" cy="48" r="14" fill="#2F7A4A" stroke="#17261D" stroke-width="4"/>
+            <text x="110" y="55" text-anchor="middle" font-family="Quicksand, sans-serif" font-weight="800" font-size="20" fill="#fff">1</text>
+          </svg>
+        </div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-karsilama.webp" alt="ZEKY kollarını açmış, okul kapısında karşılıyor" width="419" height="720" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Okul kapısında</p>
+            <h3>Günaydın!</h3>
+            <p>Okulun ve sınıfın duyuruları, öğretmenle ya da yönetimle görüşme randevuları portalda; yeni duyuru gelince bildirim alırsınız.</p>
+            <ul class="gs-ozellikler"><li><i data-lucide="megaphone"></i>Duyurular</li><li><i data-lucide="calendar-clock"></i>Randevu</li><li><i data-lucide="message-circle"></i>Mesajlar</li></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Okulda bir gün ===== -->
+      <div class="gs-durak gs-sag" data-yol="gun">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="utensils"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-asci.webp" alt="ZEKY aşçı şapkasıyla elma yiyor" width="280" height="452" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Kahvaltı 08.30 · Öğle 12.05 · İkindi 15.00</p>
+            <h3>Yemek listesi</h3>
+            <p>Ayın menüsü gün gün portalda; isterseniz PDF olarak indirip buzdolabına asın.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="gs-durak gs-sol" data-yol="gun">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="sprout"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-materyal.webp" alt="ZEKY iki eliyle silindir bloklarını taşıyor" width="394" height="720" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Sınıfta</p>
+            <h3>Gelişim takibi</h3>
+            <p>Montessori alanlarında hangi sunumları aldığı, hangi aşamada olduğu; değerler ve İngilizce çalışmaları.</p>
+            <ul class="gs-ozellikler"><li><i data-lucide="sprout"></i>Montessori</li><li><i data-lucide="heart-handshake"></i>Değerler</li><li><i data-lucide="languages"></i>İngilizce</li></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="gs-durak gs-sag" data-yol="gun">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="trees"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-orman.webp" alt="ZEKY yağmurluğuyla büyüteçten bir meşe palamuduna bakıyor" width="251" height="480" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Ormanda</p>
+            <h3>Orman okulu</h3>
+            <p>Neşe Ormanı günleri, Bilge Ağaç'ın altında yapılanlar ve kazanılan orman beceri rozetleri.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="gs-durak gs-sol" data-yol="gun">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="hammer"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-ahsap.webp" alt="ZEKY atölye önlüğüyle yaptığı tahta arabayı gösteriyor" width="411" height="720" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Atölyede</p>
+            <h3>Ahşap atölyesi ve branşlar</h3>
+            <p>Ahşap atölyesi, drama, jimnastik ve robotik kodlama günlerinde neler yapıldığı günlükte ve galeride.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="gs-durak gs-sag" data-yol="gun">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="camera"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-kamera.webp" alt="ZEKY fotoğraf makinesiyle göz kırpıyor" width="376" height="720" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Gün boyu</p>
+            <h3>Galeri ve günlük</h3>
+            <p>Yalnızca kendi çocuğunuzun fotoğrafları ve haftalık anı videoları; günün nasıl geçtiği; dönem sonunda açılan gelişim raporu.</p>
+            <ul class="gs-ozellikler"><li><i data-lucide="images"></i>Galeri</li><li><i data-lucide="notebook-pen"></i>Günlük</li><li><i data-lucide="file-chart-column"></i>Dönem sonu raporu</li></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== Veliler için ===== -->
+      <div class="gs-durak gs-durak--gecis gs-sol" data-yol="gun" data-son="gun" data-bas="veli">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="sunset"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-kitap.webp" alt="ZEKY hırkasıyla bir hikâye kitabı okuyor" width="252" height="480" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Akşam, anne ve babalar için</p>
             <h3>Ebeveyn Geliştirme Programı</h3>
-            <p>Okul yalnız çocuklar için değil. Anne ve babalar için buluşmalar, eğitimler ve okumalar.</p>
+            <p>Her ay bir kitabın konuşulduğu Kitap Kulübü, anne eğitimleri ve seminerler, anne-çocuk ve baba-çocuk buluşmaları. Kayıtlar etkinlikler sitemizden yapılır.</p>
+            <a class="gs-durak-bag" href="https://etkinlikler.bircicekkoleji.com" target="_blank" rel="noopener"><i data-lucide="calendar-heart"></i> Yaklaşan etkinlikleri görün</a>
           </div>
         </div>
-        <ul class="gs-karolar">
-          <li><i data-lucide="book-heart"></i><b>Kitap Kulübü</b><span>Her ay bir kitap, okulun lobisinde</span></li>
-          <li><i data-lucide="presentation"></i><b>Veli eğitimleri</b><span>Seminerler ve anne eğitimleri</span></li>
-          <li><i data-lucide="calendar-heart"></i><b>Etkinlikler</b><span>Anne-çocuk, baba-çocuk buluşmaları</span></li>
-          <li><i data-lucide="headphones"></i><b>Podcast</b><span>Çocuğu İzle Podcast, yakında</span></li>
-          <li><i data-lucide="message-square-heart"></i><b>Anketler</b><span>Görüşünüz okulu birlikte geliştirir</span></li>
-        </ul>
-      </article>
+      </div>
 
-      <div class="gs-ara-giris">
-        <p>Hepsini görmek için Google hesabınızla girin.</p>
-        <button type="button" class="gs-buton-sari" onclick="showLoginModal()"><i data-lucide="log-in"></i> Portala giriş yap</button>
+      <div class="gs-durak gs-sag" data-yol="veli">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="headphones"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-podcast.webp" alt="ZEKY kulaklık takmış, mikrofona konuşuyor" width="385" height="720" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Yolda dinlemelik</p>
+            <h3>Çocuğu İzle Podcast</h3>
+            <p>Montessori, orman okulu ve ebeveynlik üzerine bölümler çok yakında portalda. Anketlerle de okulumuzu birlikte geliştiriyoruz.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="gs-durak gs-sol" data-yol="veli">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="wallet"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-hesap.webp" alt="ZEKY gözlüğü ve hesap makinesiyle" width="434" height="720" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Ay sonunda</p>
+            <h3>Ödemeler ve belgeler</h3>
+            <p>Hangi ayın ödendiği, ödeme bildirimi, sözleşmeniz, faturalarınız ve formlarınız. Tutarlar siz göz simgesine basana kadar gizli kalır.</p>
+            <div class="gs-odeme-ornek" aria-hidden="true">
+              <div class="gs-odeme-satir"><span>Kasım</span><em class="ok">Ödendi</em></div>
+              <div class="gs-odeme-satir"><span>Aralık</span><em>₺ ••••</em><i data-lucide="eye"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="gs-durak gs-sag" data-yol="veli">
+        <div class="gs-nokta" aria-hidden="true"><i data-lucide="shirt"></i></div>
+        <div class="gs-durak-icerik">
+          <img class="gs-durak-zeky" src="img/giris/zeky-yonetici.webp" alt="ZEKY ceketi ve tabletiyle başparmağını kaldırıyor" width="379" height="720" loading="lazy">
+          <div class="gs-durak-metin">
+            <p class="gs-durak-ne">Ne zaman isterseniz</p>
+            <h3>Okul mağazası</h3>
+            <p>Okul kıyafetlerinin hangi bedenlerinin okulda olduğunu görün, çocuğunuzun adına talep gönderin. Ödeme ve teslim okulda.</p>
+            <a class="gs-durak-bag" href="https://store.bircicekkoleji.com" target="_blank" rel="noopener"><i data-lucide="shirt"></i> Mağazaya göz atın</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="gs-durak gs-durak--son" data-yol="veli" data-son="veli">
+        <div class="gs-nokta gs-nokta--son" aria-hidden="true"><i data-lucide="log-in"></i></div>
+        <div class="gs-durak-icerik">
+          <div class="gs-durak-metin">
+            <h3>Yol portalın kapısında bitiyor</h3>
+            <p>Hepsini çocuğunuzun bilgileriyle görmek için okulun onayladığı Google hesabınızla girin.</p>
+            <button type="button" class="gs-buton-sari" onclick="showLoginModal()"><i data-lucide="log-in"></i> Portala giriş yap</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -50887,6 +51002,6 @@ window.mufredatEditorAc = async function() {
   };
 </script>
 <script type="module" src="js/kitap-kulubu/gate.mjs?v=3"></script>
-<script type="module" src="js/giris-sayfasi.js?v=1"></script>
+<script type="module" src="js/giris-sayfasi.js?v=2"></script>
 </body>
 </html>

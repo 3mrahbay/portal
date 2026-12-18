@@ -298,3 +298,110 @@ a.gs-magaza:hover { border-color: var(--gs-mimoza); }
   .gs-yapiskan { transition: none; }
 }
 /* Giriş yapıldığında #landing gizlenir; çubuk da onunla gider. */
+
+/* ============================================================
+   YOLCULUK — "Portalda neler var" tek bir yol boyunca
+   Yol çizgisi (SVG) ve ZEKY'nin arabası js/giris-sayfasi.js ile
+   durak noktalarından hesaplanır. JS yoksa duraklar düz liste olarak okunur.
+   ============================================================ */
+.gs-yolculuk { padding: 72px 0 40px; }
+.gs-yol-sahne {
+  --yol-okul: #3A4A40; --yol-okul-yazi: #fff;
+  --yol-gun: #E7C98C;  --yol-gun-yazi: #5A3E0E;
+  --yol-veli: #9CC9A6; --yol-veli-yazi: #1B4A2E;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr);
+  row-gap: 26px; padding: 30px 0 10px;
+}
+.gs-yol-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 0; }
+.gs-yol-svg .yol-zemin { fill: none; stroke-linecap: round; stroke-width: 38; }
+.gs-yol-svg .yol-kenar { fill: none; stroke-linecap: round; stroke-width: 46; stroke: rgba(23,38,29,.08); }
+.gs-yol-svg .yol-yazi { font: 700 13px/1 var(--gs-govde-font); letter-spacing: .04em; dominant-baseline: middle; }
+
+.gs-durak { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; position: relative; z-index: 1; min-height: 150px; }
+.gs-nokta {
+  grid-column: 2; justify-self: center; width: 58px; height: 58px; border-radius: 50%;
+  background: #fff; border: 4px solid var(--gs-orman); color: var(--gs-orman);
+  display: grid; place-items: center; box-shadow: 0 6px 14px -6px rgba(23,38,29,.4); position: relative; z-index: 2;
+}
+.gs-nokta svg.lucide, .gs-nokta [data-lucide] { width: 26px; height: 26px; }
+.gs-durak[data-yol="gun"] .gs-nokta { border-color: #B8883A; color: #8A5E12; }
+.gs-durak[data-yol="veli"] .gs-nokta { border-color: #4E8F5E; color: #2F6B45; }
+.gs-nokta--ev { width: 86px; height: 86px; color: var(--gs-orman); }
+.gs-nokta--ev svg { width: 50px; height: 50px; }
+.gs-nokta--okul { width: 220px; height: 170px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.gs-nokta--okul svg { width: 220px; height: 170px; filter: drop-shadow(0 10px 14px rgba(23,38,29,.22)); }
+.gs-nokta--son { width: 76px; height: 76px; background: var(--gs-mimoza); border-color: var(--gs-orman); }
+
+.gs-durak-icerik { display: flex; align-items: center; gap: 18px; }
+.gs-sol .gs-durak-icerik { grid-column: 1; grid-row: 1; flex-direction: row-reverse; justify-content: flex-start; text-align: right; padding-right: 8px; }
+.gs-sag .gs-durak-icerik { grid-column: 3; grid-row: 1; padding-left: 8px; }
+.gs-sol .gs-nokta, .gs-sag .gs-nokta { grid-row: 1; }
+.gs-durak-zeky { width: 150px; height: auto; flex: none; filter: drop-shadow(0 8px 10px rgba(23,38,29,.15)); }
+.gs-durak-metin { max-width: 380px; }
+.gs-durak-ne { margin: 0 0 4px; font-size: 13.5px; font-weight: 700; color: var(--gs-yaprak); }
+.gs-durak[data-yol="gun"] .gs-durak-ne { color: #8A5E12; }
+.gs-durak[data-yol="veli"] .gs-durak-ne { color: #2F6B45; }
+.gs-durak-metin h3 { font-family: var(--gs-baslik-font); font-weight: 700; font-size: 26px; line-height: 1.15; margin: 0 0 6px; color: var(--gs-murekkep); }
+.gs-durak-metin > p { margin: 0; font-size: 15.5px; color: #3E4B42; }
+.gs-ozellikler { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; font-weight: 600; color: var(--gs-murekkep); }
+.gs-sol .gs-ozellikler { justify-content: flex-end; }
+.gs-ozellikler li { display: inline-flex; align-items: center; gap: 6px; }
+.gs-ozellikler svg, .gs-ozellikler [data-lucide] { color: var(--gs-yaprak); width: 17px; height: 17px; }
+.gs-durak-bag { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-weight: 700; font-size: 15px; color: var(--gs-orman) !important; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Okul Yolu durağı: araba buradan geçer; dakika rozeti uygulamadaki karttaki gibi */
+.gs-durak-icerik--araba { min-height: 170px; }
+.gs-dakika { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px !important; background: #fff; border-radius: 999px; padding: 6px 14px 6px 10px; border: 1px solid var(--gs-cizgi); font-size: 14px; }
+.gs-dakika b { font-size: 17px; color: var(--gs-orman); }
+.gs-dakika span { color: var(--gs-gri); }
+.gs-dakika svg { color: var(--gs-orman); }
+
+.gs-durak--okul { min-height: 230px; }
+.gs-durak--okul .gs-durak-icerik { grid-column: 3; grid-row: 1; padding-left: 26px; }
+.gs-durak--son .gs-durak-icerik { grid-column: 3; grid-row: 1; padding-left: 8px; }
+.gs-durak--son .gs-buton-sari { margin-top: 14px; }
+
+.gs-araba {
+  position: absolute; left: 0; top: 0; width: 190px; height: auto; z-index: 3; pointer-events: none;
+  transform: translate(-50%, -78%); filter: drop-shadow(0 10px 10px rgba(0,0,0,.2)); opacity: 0;
+}
+.gs-araba.hazir { opacity: 1; }
+
+.gs-hava--durak { margin-top: 14px; max-width: 360px; border: 1px solid var(--gs-cizgi); }
+.gs-sol .gs-hava--durak { margin-left: auto; text-align: left; }
+.gs-durak .gs-odeme-ornek { width: 180px; margin-top: 12px; display: inline-block; text-align: left; }
+
+/* Tablet ve telefon: yol solda, duraklar sağında */
+@media (max-width: 900px) {
+  .gs-yol-sahne { grid-template-columns: 64px minmax(0, 1fr); row-gap: 18px; }
+  .gs-durak { grid-template-columns: subgrid; min-height: 0; }
+  .gs-nokta { grid-column: 1; width: 46px; height: 46px; border-width: 3px; }
+  .gs-nokta svg.lucide, .gs-nokta [data-lucide] { width: 21px; height: 21px; }
+  .gs-nokta--ev { width: 58px; height: 58px; }
+  .gs-nokta--ev svg { width: 34px; height: 34px; }
+  .gs-nokta--okul { width: 96px; height: 76px; justify-self: start; margin-left: -2px; }
+  .gs-nokta--okul svg { width: 96px; height: 76px; }
+  .gs-nokta--son { width: 54px; height: 54px; }
+  .gs-sol .gs-durak-icerik, .gs-sag .gs-durak-icerik, .gs-durak--okul .gs-durak-icerik, .gs-durak--son .gs-durak-icerik {
+    grid-column: 2; flex-direction: row; text-align: left; padding: 0 0 0 6px; align-items: flex-start;
+  }
+  .gs-durak--okul .gs-durak-icerik { padding-left: 46px; }
+  .gs-sol .gs-ozellikler { justify-content: flex-start; }
+  .gs-sol .gs-hava--durak { margin-left: 0; }
+  .gs-sol .gs-durak-icerik, .gs-sag .gs-durak-icerik, .gs-durak--okul .gs-durak-icerik, .gs-durak--son .gs-durak-icerik { display: block; }
+  .gs-durak-zeky { width: 84px; float: right; margin: 0 0 6px 10px; }
+  .gs-durak-metin { max-width: none; }
+  .gs-hava--durak { clear: both; max-width: none; }
+  .gs-durak-metin h3 { font-size: 21px; }
+  .gs-durak-metin > p { font-size: 14.5px; }
+  .gs-durak-icerik--araba { min-height: 150px; padding-top: 70px !important; }
+  .gs-araba { width: 132px; }
+  .gs-yol-svg .yol-zemin { stroke-width: 26; }
+  .gs-yol-svg .yol-kenar { stroke-width: 32; }
+  .gs-yol-svg .yol-yazi { font-size: 10.5px; }
+}
+@media (max-width: 420px) {
+  .gs-yol-sahne { grid-template-columns: 52px minmax(0, 1fr); }
+  .gs-durak-zeky { width: 70px; }
+  .gs-durak--okul .gs-durak-icerik { padding-left: 52px; }
+}
