@@ -223,7 +223,10 @@ function grup2Kur() {
   const izgara = document.createElement("section");
   izgara.className = "vkp-bolum";
   izgara.innerHTML = `<div class="vkp-baslik">Okul ve iletişim</div><div class="vkp-izgara vkp-izgara-3" role="list"></div><div class="vkp-hazne" hidden></div>`;
-  dash.parentNode.insertBefore(izgara, dash);
+  // Ana sayfa takvimi dash'in hemen önündeyse (Günlük Akış'tan önce) karolar takvimin üstünde kalır
+  const takvim = document.getElementById("caHomeAyTakvim");
+  const yer = takvim && takvim.nextElementSibling === dash ? takvim : dash;
+  yer.parentNode.insertBefore(izgara, yer);
   const liste = izgara.querySelector(".vkp-izgara"), hazne = izgara.querySelector(".vkp-hazne");
   for (const { k, kart, sarici } of bulunan) {
     const karo = karoOlustur(k, liste);

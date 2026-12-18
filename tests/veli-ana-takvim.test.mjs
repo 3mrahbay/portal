@@ -54,13 +54,17 @@ test('plan yalnız bugün ve sonrası, okul günlerinde yapılabilir', () => {
   for (const t of Object.values(TURLER)) assert.match(t.renk, /^#[0-9A-F]{6}$/i);
 });
 
-test('takvim ana sayfada hızlı işlemlerden sonra, günlük işlemlerden önce durur', () => {
+test('takvim ana sayfada Günlük Akış\'tan hemen önce durur', () => {
   const html = oku('index.html');
   const bas = html.indexOf('function caHomeHTML');
-  const hizli = html.indexOf('Hızlı işlemler</h3>', bas);
+  const egp = html.indexOf('<div id="caHomeEgp"></div>', bas);
   const takvim = html.indexOf('<div id="caHomeAyTakvim"></div>', bas);
-  const hava = html.indexOf('id="veliHavaKart"', bas);
-  assert.ok(hizli > 0 && takvim > hizli && hava > takvim);
+  const dash = html.indexOf('<div class="ca-dash">', bas);
+  assert.ok(egp > 0 && takvim > egp && dash > takvim);
+  assert.ok(!/<div id="caHomeAyTakvim"><\/div>[\s\S]*?<!--[^>]*-->\s*<div id="veliHavaKart"/.test(html.slice(takvim, takvim + 400)));
+  // Günlük Akış dash'in ilk kartı olarak eklenir; "Okul ve iletişim" karoları takvimin üstüne girer
+  assert.match(oku('js/zeky-veli-ogrenme-deneyimi.js'), /akis\.id='zekyHomeGunlukAkisBolum';dash\.insertBefore\(akis,dash\.firstChild\)/);
+  assert.match(oku('moduller/veli-kompakt.js'), /takvim && takvim\.nextElementSibling === dash \? takvim : dash/);
   assert.ok(html.includes('modulYukle("veli-ana-takvim").then(m => m && m.ciz("caHomeAyTakvim"))'));
   assert.match(html, /takvim: \{\s*yukle: \(zorla\) => takvimEtkinlikleriYukle/);
   assert.ok(html.includes('veliEtkinlikleri: () => takvimTumEtkinlikler().filter(e => takvimVeliyeUygunMu(e))'));
