@@ -12023,8 +12023,18 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         </div>
       </div>
       <div>        <div id="icerikAlt-yemek"  >
+          <!-- Görünüm seçici (Aralık 2026): Aylık düzenleme moduller/yemek-aylik.js -->
+          <style>
+            .yemek-gorunum-sec{display:inline-flex;background:#ECEEF6;border-radius:12px;padding:3px;margin-bottom:12px}
+            .yemek-gorunum-sec button{border:0;background:none;border-radius:9px;padding:8px 16px;font:inherit;font-size:13px;font-weight:700;color:var(--gray-500);cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+            .yemek-gorunum-sec button.aktif{background:#fff;color:#BE185D;box-shadow:0 1px 3px rgba(30,41,90,.1)}
+          </style>
+          <div class="yemek-gorunum-sec" role="tablist">
+            <button data-yemek-gorunum="ay" onclick="yemekGorunumSec('ay')"><i data-lucide="calendar-days" style="width:15px;height:15px;"></i> Aylık</button>
+            <button data-yemek-gorunum="hafta" onclick="yemekGorunumSec('hafta')"><i data-lucide="calendar-range" style="width:15px;height:15px;"></i> Haftalık</button>
+          </div>
           <!-- Üst bar: hafta seçici + yeni menü -->
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap; background:white; border:1px solid var(--gray-300); border-radius:12px; padding:14px 18px;">
+          <div id="yemekHaftaBar" style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:16px; flex-wrap:wrap; background:white; border:1px solid var(--gray-300); border-radius:12px; padding:14px 18px;">
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
               <button class="btn-mini" onclick="yemekHaftaDegistir(-1)">← Önceki Hafta</button>
               <div id="yemekHaftaEtiketi" style="padding:8px 14px; background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; font-weight:600; color:#9a3412; font-size:13px; min-width:220px; text-align:center;">Hafta yükleniyor...</div>
@@ -12372,6 +12382,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
               <div id="veliYemekHaftaEtiketi" style="padding:6px 12px; background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; font-weight:600; color:#9a3412; font-size:12px; min-width:180px; text-align:center;">...</div>
               <button class="btn-mini" onclick="veliYemekHaftaDegistir(1)">→</button>
               <button class="btn-mini" onclick="veliYemekBuHaftaGit()" title="Bu haftaya git"><i data-lucide="calendar" style="width:15px;height:15px;vertical-align:-2px;"></i></button>
+              <button class="btn-mini" onclick="veliYemekAylikPdf(this)" title="Bu ayın menüsünü PDF olarak indir"><i data-lucide="file-down" style="width:15px;height:15px;vertical-align:-2px;"></i> Aylık PDF</button>
             </div>
           </div>
           <div id="veliYemekMenusuGorunum">
@@ -18902,7 +18913,11 @@ function veliRenderYeniApp() {
   if (caEkran === "randevular") { try { caRandevulariYukle(); } catch(e) { console.warn(e); } }
   if (caEkran === "etkinlikler") { try { caEtkinlikleriRender(); } catch(e) { console.warn(e); } }
   if (caEkran === "takvim") { try { veliTakvimRender(); randevuSlotlariYukle().then(() => veliRandevuSayaclariniGuncelle()); } catch(e) { console.warn(e); } }
-  if (caEkran === "yemek") { try { caYemekYukle(); } catch(e) { console.warn(e); } }
+  if (caEkran === "yemek") { try { caYemekYukle(); } catch(e) { console.warn(e); }
+    modulYukle("yemek-aylik").then(m => m && m.veliAracKur("caYemekAyArac", {
+      haftaBolumleri: ["caYemekHaftaNav", "caYemekGunler"], ayKokId: "caYemekAyBolum",
+      haftaBas: () => caYemekHaftaBas || haftaBaslangic(new Date())
+    })).catch(e => console.warn(e)); }
   if (caEkran === "egp") { caEgpYukle(); }
   if (caEkran === "profil") { setTimeout(() => { try { caProfilDoldur(); } catch(e) { console.warn(e); } }, 60); }
   if (caEkran === "home" || !caEkran) caEgpKartDoldur();
@@ -27430,8 +27445,11 @@ function caYemekHTML() {
         <span class="ca-pill" style="background:#dcfce7; color:#166534; font-size:11px;">🚫 Paketli gıda yok</span>
       </div>
 
+      <!-- Haftalık / Aylık + Aylık PDF (moduller/yemek-aylik.js doldurur) -->
+      <div id="caYemekAyArac" style="margin-top:4px;"></div>
+
       <!-- Hafta navigasyonu -->
-      <div class="ca-card" style="display:flex; align-items:center; justify-content:space-between; padding:10px 14px; margin-top:4px;">
+      <div class="ca-card" id="caYemekHaftaNav" style="display:flex; align-items:center; justify-content:space-between; padding:10px 14px; margin-top:4px;">
         <button class="ca-bell" style="width:36px; height:36px; font-size:18px;" onclick="caYemekHaftaGec(-1)">‹</button>
         <div style="text-align:center;">
           <div id="caYemekHaftaEtiket" style="font-weight:700; color:var(--c-ink); font-size:14px;">—</div>
@@ -27444,6 +27462,7 @@ function caYemekHTML() {
       <div id="caYemekGunler">
         <div class="ca-card" style="padding:30px; text-align:center; color:var(--c-muted); font-size:13px;">Yükleniyor…</div>
       </div>
+      <div id="caYemekAyBolum" style="display:none;"></div>
 
       <!-- İçecekler bilgi kartı -->
       <div class="ca-card" style="background:${m.arka}; border-color:${m.renk1}33;">
@@ -27504,6 +27523,7 @@ async function caYemekYukle() {
     const bugunMu = isoTarih(t) === isoTarih(new Date());
     const gunData = veri.gunler?.[gunIdx] || {};
     const doluMu = YEMEK_OGUNLER.some(o => (gunData[o.key]?.yemek || "").trim() !== "");
+    const tatil = String(gunData.tatil || "").trim();
 
     html += `
       <div class="ca-card" style="padding:0; overflow:hidden; ${bugunMu ? `border:2px solid ${m.renk1};` : ''}">
@@ -27515,7 +27535,9 @@ async function caYemekYukle() {
           <div style="font-size:12px; ${bugunMu ? 'opacity:0.9;' : 'color:var(--c-muted);'}">${t.toLocaleDateString("tr-TR", { day: "numeric", month: "long" })}</div>
         </div>`;
 
-    if (!doluMu) {
+    if (tatil) {
+      html += `<div style="padding:16px; text-align:center; color:#92400E; font-size:13px; font-weight:700; background:#FFFBEB;">🎉 ${escapeHtmlGelisim(tatil)}</div>`;
+    } else if (!doluMu) {
       html += `<div style="padding:18px; text-align:center; color:var(--c-muted); font-size:12px; font-style:italic;">— menü girilmemiş —</div>`;
     } else {
       html += `<div style="padding:8px 14px 12px;">`;
@@ -33929,6 +33951,9 @@ window.kaydetYemekMenusu = async function() {
         alerjen: (document.getElementById(`y_${i}_${ogun.key}_alerjen`).value || "").trim()
       };
     }
+    // Aylık ekranda işaretlenen tatil günü haftalık kayıtta kaybolmasın
+    const eskiTatil = aktifYemekVerisi?.gunler?.[i]?.tatil;
+    if (eskiTatil) gun.tatil = eskiTatil;
     gunler.push(gun);
   }
 
@@ -33941,13 +33966,37 @@ window.kaydetYemekMenusu = async function() {
   };
 
   try {
-    await setDoc(doc(db, "yemekMenuleri", kod), data);
+    await setDoc(doc(db, "yemekMenuleri", kod), data, { merge: true });
     showToast("✓ Menü kaydedildi");
     closeYemekModal();
     renderYemekMenusu();
   } catch (e) {
     showToast("Kaydedilemedi: " + e.message, "error");
   }
+};
+
+// ============ AYLIK YEMEK MENÜSÜ (Aralık 2026) ============
+// Aylık düzenleme, veli aylık görünümü ve aylık PDF: moduller/yemek-aylik.js
+// Veri yapısı değişmedi (yemekMenuleri/{haftaPazartesi}); ZEKY aynı veriyi okur.
+function yemekGorunumOku() {
+  try { return localStorage.getItem("yemekGorunum") || "ay"; } catch (_) { return "ay"; }
+}
+window.yemekGorunumSec = async function(mod) {
+  if (mod === "hafta" && window.yemekAylik?.kaydedilmemisVarMi?.() &&
+      !confirm("Aylık menüde kaydedilmemiş değişiklikler var. Haftalık görünüme geçilsin mi?")) return;
+  try { localStorage.setItem("yemekGorunum", mod); } catch (_) {}
+  await window.yemekPanelGoster();
+};
+window.yemekPanelGoster = async function() {
+  const mod = yemekGorunumOku();
+  document.querySelectorAll("[data-yemek-gorunum]").forEach(b => b.classList.toggle("aktif", b.dataset.yemekGorunum === mod));
+  const bar = document.getElementById("yemekHaftaBar");
+  if (bar) bar.style.display = mod === "ay" ? "none" : "flex";
+  if (mod === "ay") {
+    const m = await modulYukle("yemek-aylik");
+    if (m) { await m.yonetimKur("yemekMenusuGorunum"); return; }
+  }
+  renderYemekMenusu();
 };
 
 // ============ ETKİNLİK TAKVİMİ (Tur 3) ============
@@ -43484,6 +43533,13 @@ window.veliYemekHaftaDegistir = function(hafta) {
   veliRenderYemekMenusu();
 };
 
+window.veliYemekAylikPdf = async function(btn) {
+  const ortasi = new Date(veliYemekHaftaBaslangic || haftaBaslangic(new Date()));
+  ortasi.setDate(ortasi.getDate() + 2);
+  const m = await modulYukle("yemek-aylik");
+  if (m) await m.ayPdfIndir(ortasi.getFullYear(), ortasi.getMonth(), null, btn);
+};
+
 window.veliYemekBuHaftaGit = function() {
   veliYemekHaftaBaslangic = haftaBaslangic(new Date());
   veliRenderYemekMenusu();
@@ -45593,7 +45649,7 @@ document.querySelectorAll(".tab").forEach(tab => {
 
     // Yemek Menüsü bağımsız sekmesi açıldı
     if (tab.dataset.tab === "yemek") {
-      setTimeout(() => { if (typeof renderYemekMenusu === "function") renderYemekMenusu(); }, 50);
+      setTimeout(() => { if (typeof window.yemekPanelGoster === "function") window.yemekPanelGoster(); else if (typeof renderYemekMenusu === "function") renderYemekMenusu(); }, 50);
     }
 
     // Devamsızlık bağımsız sekmesi açıldı
