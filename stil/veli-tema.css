@@ -81,9 +81,10 @@
 #veliPanel #cicekAppRoot .ca-pay.vkp-odeme { background: linear-gradient(135deg, #FFF6D6, #FFEDB0) !important; border: 1px solid #F1DC94; overflow: hidden; }
 #veliPanel #cicekAppRoot .ca-pay .ca-head { color: #17261D; }
 #veliPanel #cicekAppRoot .ca-pay .vkp-odeme-ipucu { color: #1E4A33; }
-.vz-odeme-zeky { position: absolute; right: 22px; top: 12px; width: 58px; height: auto; pointer-events: none; }
-#veliPanel #cicekAppRoot .ca-pay.vkp-odeme > .ca-head { padding-right: 70px; }
-@media (max-width: 900px) { .vz-odeme-zeky { display: none; } #veliPanel #cicekAppRoot .ca-pay.vkp-odeme > .ca-head { padding-right: 0; } }
+/* Hesap makineli ZEKY kartın altından başını uzatır (yalnız geniş ekranda; kart taşanı keser) */
+.vz-odeme-zeky { position: absolute; right: 118px; bottom: -58px; width: 78px; height: auto; pointer-events: none; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
+#veliPanel #cicekAppRoot .ca-pay.vkp-odeme:hover .vz-odeme-zeky { transform: translateY(-14px); }
+@media (max-width: 900px) { .vz-odeme-zeky { display: none; } }
 
 /* Ödeme kartında aylık şerit: hangi ay ödendi, bekliyor, gecikti (tutar yok) */
 .vz-aylar { display: grid; grid-template-columns: repeat(var(--ay-sayisi, 10), minmax(0, 1fr)); gap: 4px; margin-top: 14px; }
@@ -119,9 +120,12 @@
 #veliPanel .vkp-ikon.vz-ikon, .vkp-arka .vkp-ikon.vz-ikon { position: relative; width: 66px; height: 66px; border-radius: 20px; overflow: visible; margin-bottom: 4px; }
 .vz-bust { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .vz-karo-zeky {
-  position: absolute; left: 50%; top: 6%; width: 112%; height: auto; max-width: none; pointer-events: none;
+  position: absolute; left: 50%; top: 2%; width: 104%; height: auto; max-width: none; pointer-events: none;
   transform: translateX(-50%); transform-origin: 50% 20%; transition: transform .25s cubic-bezier(.2,.8,.2,1);
 }
+/* Elindeki eşya göğüs hizasında olan hallerde kutu biraz aşağıyı gösterir */
+.vz-karo-zeky[data-vz-zeky="takvim"] { top: -30%; }
+.vz-karo-zeky[data-vz-zeky="rehberlik"], .vz-karo-zeky[data-vz-zeky="teslim"], .vz-karo-zeky[data-vz-zeky="materyal"] { top: -20%; }
 /* Arabalı ZEKY geniş bir resim: kutuda araba ve ZEKY'nin başı görünsün */
 .vz-karo-zeky.vz-araba { width: 175%; top: 2%; left: 58%; }
 .vz-rozet {
