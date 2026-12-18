@@ -472,3 +472,149 @@ td.n, th.n { text-align: center; }
 @keyframes don { to { transform: rotate(360deg); } }
 .btn[disabled] { opacity: .6; cursor: progress; }
 .pimg img, .pd-img img, .mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ═════════════════════════════════════════════════════════════════
+   TASARIM 2 · Aralık 2026 — "okul dolabı"
+   Orman yeşili çerçeve, okul sweatshirt'ünün sarısı tek vurgu rengi,
+   ürün türüne göre pastel zeminler. İmza öğesi: kıyafete dikilen isim
+   etiketi (çocuklar) ve askı etiketi (bedenler).
+   ═════════════════════════════════════════════════════════════════ */
+:root {
+  --orman: #1E4A33;
+  --orman-2: #2D5E3E;
+  --yaprak: #4A7C59;
+  --sari: #F4C430;
+  --sari-koyu: #D9A80F;
+  --sari-acik: #FFF3C4;
+  --nane: #DCEBDD;
+  --pudra: #F7E4DA;
+  --gok: #DDE9F3;
+  --bg: #EEF3EB;
+  --surface: #FFFFFF;
+  --surface-2: #F3F7F1;
+  --tile: #E4EEE1;
+  --ink: #17261D;
+  --muted: #55665B;
+  --line: #D6E1D2;
+  --brand: #1E4A33;
+  --brand-2: #3E7350;
+  --btn: #1E4A33;
+  --btn-hover: #163926;
+  --shadow: 0 1px 2px rgb(23 38 29 / .06), 0 10px 28px rgb(23 38 29 / .08);
+}
+body { background: var(--bg); }
+h1 { font-size: clamp(1.7rem, 1.25rem + 1.6vw, 2.5rem); letter-spacing: -0.02em; }
+.eyebrow { letter-spacing: .04em; text-transform: none; font-size: .82rem; font-weight: 700; }
+
+/* Başlık çubuğu: orman yeşili */
+.top { background: var(--orman); border-bottom: 0; color: #fff; }
+body::before { background: var(--orman); }
+.top .brand-name { color: #fff; }
+.top .brand-sub { color: #CFE3D3; }
+.top .nav-btn { color: #E7F1E9; }
+.top .nav-btn:hover { background: rgb(255 255 255 / .1); }
+.top .nav-btn[aria-current="page"] { background: rgb(255 255 255 / .16); color: #fff; }
+.top .nav-btn .count { background: var(--sari); color: var(--ink); }
+.top .avatar { background: var(--sari); color: var(--ink); }
+.top .icon-btn { color: #E7F1E9; }
+.mark.logo { box-shadow: 0 0 0 2px rgb(255 255 255 / .85); background: #fff; }
+
+/* Karşılama bandı: başlıkla bütünleşen tam genişlik yeşil alan */
+.hello { position: relative; background: var(--orman); color: #fff; box-shadow: 0 0 0 100vmax var(--orman); clip-path: inset(0 -100vmax); margin-top: -24px; padding: 26px 0 30px; margin-bottom: 0; align-items: center; }
+.hello .eyebrow { color: var(--sari); }
+.hello h1 { color: #fff; }
+.hello .muted { color: #CFE3D3; max-width: 52ch; }
+.notice { background: var(--sari); color: var(--ink); border-radius: 0 0 18px 18px; margin: 0 0 22px; padding: 12px 18px; font-weight: 500; }
+.notice svg.lucide { color: var(--ink); }
+.notice + .notice { border-radius: 18px; background: var(--sari-acik); margin-top: -10px; }
+
+/* İsim etiketi: beyaz dokuma şerit, kenarında dikiş */
+.kid.isim-etiketi { display: grid; gap: 0; background: #FFFDF6; color: var(--ink); border: 0; border-radius: 4px; padding: 7px 16px 8px; position: relative; box-shadow: 0 2px 0 rgb(0 0 0 / .15); transform: rotate(-1.2deg); }
+.kid.isim-etiketi:nth-child(even) { transform: rotate(1deg); }
+.kid.isim-etiketi::before { content: ""; position: absolute; inset: 3px; border: 1.5px dashed #C9473A; border-radius: 2px; pointer-events: none; opacity: .75; }
+.kid.isim-etiketi strong { font-family: var(--f-head); font-size: 1.05rem; color: #B23B2F; letter-spacing: .02em; }
+.kid.isim-etiketi span { font-size: .78rem; color: var(--muted); }
+
+/* Bölüm düğmeleri ve alt kategoriler */
+.cat, .subcat { border: 1.5px solid var(--line); background: #fff; }
+.cat[aria-pressed="true"], .subcat[aria-pressed="true"] { background: var(--orman); color: #fff; border-color: var(--orman); box-shadow: none; }
+.sec-head h2 { font-size: 1.5rem; }
+
+/* Paket: okul sweatshirt'ünün sarısı */
+.bundle { background: var(--sari); border: 0; box-shadow: 0 14px 30px rgb(217 168 15 / .28); padding: 20px; gap: 24px; }
+.bundle .pimg { background: #FFF8DC; }
+.bundle .eyebrow { color: var(--orman); }
+.bundle h2 { font-size: 1.6rem; }
+.bundle .parts li { background: rgb(255 255 255 / .65); }
+.bundle .strike { color: #6B5A1E; }
+.bundle .save { background: var(--orman); color: #fff; padding: 2px 10px; border-radius: 999px; }
+
+/* Ürün kartları: türe göre pastel zemin */
+.pcard { border: 0; box-shadow: 0 1px 2px rgb(23 38 29 / .06); border-radius: 18px; }
+.pcard:hover { box-shadow: var(--shadow); }
+.pcard .pimg, .pd-img { background: var(--sari-acik); }
+.pcard[data-alt="dis"] .pimg, .pd-img[data-alt="dis"] { background: var(--nane); }
+.pcard[data-alt="aksesuar"] .pimg, .pd-img[data-alt="aksesuar"] { background: var(--pudra); }
+.pcard[data-tur="materyal"] .pimg { background: var(--gok); }
+.pcard[data-tur="kitap"] .pimg { background: #EFE6F5; }
+.pbody { padding: 14px 16px 16px; gap: 4px; }
+.pbody h3 { font-size: 1.02rem; }
+.pbody .price { font-family: var(--f-head); font-size: 1.15rem; color: var(--orman); }
+.tag { background: var(--orman); color: #fff; }
+
+/* Bedenler: askı etiketi */
+.size { border-radius: 8px 8px 14px 14px; border: 1.5px solid var(--line); padding: 16px 6px 8px; background: #fff; }
+.size::before { content: ""; position: absolute; top: 6px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--bg); }
+.size[aria-pressed="true"] { background: var(--sari); border-color: var(--sari-koyu); box-shadow: none; }
+.size[aria-pressed="true"] small { color: var(--ink); }
+.size[aria-pressed="true"]::before { border-color: var(--sari-koyu); background: #fff; }
+.opt[aria-pressed="true"] { background: var(--sari-acik); border-color: var(--sari-koyu); box-shadow: inset 0 0 0 1px var(--sari-koyu); }
+.pd-info h1 { font-size: clamp(1.6rem, 1.3rem + 1.2vw, 2.2rem); }
+.pd-info .price.big { color: var(--orman); }
+
+/* Düğmeler: ana eylem sarı zemin üstünde yeşil, sayfada yeşil */
+.btn { background: var(--orman); }
+.btn:hover { background: var(--btn-hover); }
+#btn-ekle, #btn-gonder { background: var(--sari); color: var(--ink); font-weight: 700; }
+#btn-ekle:hover, #btn-gonder:hover { background: var(--sari-koyu); }
+
+/* Talep süreci adımları */
+.flow { background: #fff; border: 0; box-shadow: var(--shadow); }
+.steps li::before { background: var(--sari); color: var(--ink); }
+
+/* Giriş sayfası: yeşil zemin, kıyafet askısı */
+.login { background: var(--orman); box-shadow: 0 0 0 100vmax var(--orman); clip-path: inset(0 -100vmax); margin-top: -24px; margin-bottom: -64px; padding: 34px 0 64px; gap: 0; }
+.login-card { border: 0; box-shadow: 0 24px 60px rgb(0 0 0 / .28); position: relative; z-index: 1; }
+.btn-google { background: var(--sari); border: 0; color: var(--ink); font-weight: 700; }
+.btn-google:hover { background: var(--sari-koyu); }
+.aski { position: relative; width: min(460px, 100%); height: 96px; display: flex; justify-content: space-around; align-items: flex-start; }
+.aski::before { content: ""; position: absolute; left: 4%; right: 4%; top: 10px; height: 4px; border-radius: 4px; background: #C9D9CD; opacity: .7; }
+.askida { position: relative; width: 62px; height: 70px; margin-top: 18px; display: grid; place-items: center; transform-origin: 50% -8px; }
+.askida::before { content: ""; position: absolute; top: -10px; left: 50%; width: 22px; height: 12px; margin-left: -11px; border: 2px solid #C9D9CD; border-bottom: 0; border-radius: 12px 12px 0 0; }
+.askida:nth-child(odd) { transform: rotate(-3deg); }
+.askida:nth-child(even) { transform: rotate(2.5deg); }
+.askida svg.ill { width: 62px; height: 62px; --ill-1: #F4C430; --ill-2: #D9A80F; --ill-3: #1E4A33; }
+.askida:nth-child(2) svg.ill { --ill-1: #7CB97C; --ill-2: #9CCB9C; }
+.askida:nth-child(4) svg.ill { --ill-2: #E7B8A4; --ill-1: #F7E4DA; }
+@media (max-width: 420px) { .askida:nth-child(5) { display: none; } }
+
+/* Alt bilgi */
+.alt { background: var(--orman); color: #CFE3D3; padding: 28px 0 calc(28px + env(safe-area-inset-bottom, 0px)); font-size: .9rem; }
+.alt .wrap { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 18px 28px; align-items: center; }
+.alt-marka { display: flex; gap: 12px; align-items: center; }
+.alt-marka img { border-radius: 50%; background: #fff; }
+.alt-marka strong { display: block; color: #fff; font-family: var(--f-head); }
+.alt-marka span { font-size: .8rem; }
+.alt-not { max-width: 52ch; }
+.alt-link { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.alt-link a { color: #fff; text-decoration: none; border-bottom: 1px solid rgb(255 255 255 / .35); }
+.alt-link a:hover { border-bottom-color: var(--sari); }
+@media (max-width: 760px) { .alt .wrap { grid-template-columns: 1fr; } }
+main { min-height: 60vh; }
+@media (prefers-reduced-motion: reduce) { .kid.isim-etiketi, .askida { transform: none !important; } }
+@media (max-width: 480px) {
+  .buy-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+  .buy-row .btn { padding-inline: 12px; font-size: .92rem; white-space: nowrap; }
+  .kids { width: 100%; }
+}
+.items li > .num, .line-right .price { white-space: nowrap; }
