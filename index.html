@@ -9434,6 +9434,8 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 <link rel="stylesheet" href="stil/ogretmen-menu.css?v=1">
 <!-- Açılış (giriş) sayfası: stil/giris-sayfasi.css + js/giris-sayfasi.js -->
 <link rel="stylesheet" href="stil/giris-sayfasi.css?v=5">
+<!-- Veli teması: giriş penceresi + veli ana sayfası, giriş sayfasıyla aynı dil — stil/veli-tema.css + moduller/veli-zeky.js -->
+<link rel="stylesheet" href="stil/veli-tema.css?v=1">
 <link rel="stylesheet" href="stil/yonetim-gundemi.css?v=5">
 <link rel="stylesheet" href="stil/personel-sure.css?v=1">
 <link rel="stylesheet" href="stil/personel-nobet.css?v=1">
@@ -9928,11 +9930,13 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
 
 <!-- ============ LOGIN MODAL ============ -->
 <div id="loginModal" class="modal-overlay">
-  <div class="modal">
+  <div class="modal gp-kapi" role="dialog" aria-modal="true" aria-labelledby="gpBaslik">
+    <img class="gp-zeky" src="img/giris/zeky-anahtar.webp?v=2" alt="" aria-hidden="true" width="446" height="720">
+    <button type="button" class="gp-kapat" aria-label="Kapat" onclick="document.getElementById('loginModal').classList.remove('active')">×</button>
     <div class="modal-logo">
       <img src="logo-daire.png" alt="Bir Çiçek Koleji">
     </div>
-    <h2>Veli Portalına Giriş</h2>
+    <h2 id="gpBaslik">Veli Portalına Giriş</h2>
     <p class="subtitle">Google hesabınızla güvenli giriş yapın</p>
 
     <button id="googleSignInButton" class="btn-google" onclick="signInWithGoogle()">
@@ -18513,6 +18517,8 @@ async function loadVeliPanel(user) {
     });
     // Ana sayfa kartları: kompakt karo + dokununca açılan sayfa — moduller/veli-kompakt.js
     modulYukle("veli-kompakt").then(m => m && m.baslat());
+    // ZEKY ve saate göre selam — moduller/veli-zeky.js (görsel; veriye dokunmaz)
+    modulYukle("veli-zeky").then(m => m && m.baslat());
 
     // Öğrenci seçici göster (kardeşler varsa)
     renderVeliOgrenciSecici(bulunan);
