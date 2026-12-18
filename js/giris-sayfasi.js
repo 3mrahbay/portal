@@ -7,8 +7,8 @@
 // 2) Telefonda kapı kartı ekrandan çıkınca altta "Portala giriş yap" çubuğu belirir.
 // 3) "Portalda neler var" yolu: durak noktalarından üç parçalı bir yol çizilir
 //    (Okul yolu → Okulda bir gün → Veliler için), yazı yol boyunca akar.
-//    ZEKY'nin arabası bilgisayarda kaydırdıkça okul yolunda ilerler, okulda durur;
-//    telefonda ve "hareketi azalt" açıkken "Yolda" durağında park halinde bekler.
+//    ZEKY'nin arabası kaydırdıkça yolun tamamında ilerler, sonda portalın kapısında durur;
+//    "hareketi azalt" açıkken "Yolda" durağında park halinde bekler.
 // Firebase'e dokunmaz; giriş butonları index.html'deki showLoginModal()'ı çağırır.
 // ─────────────────────────────────────────────────────────────────────
 
@@ -110,7 +110,7 @@ function yolKur() {
   const duraklar = [...sahne.querySelectorAll('.gs-durak')];
   const dar = () => window.matchMedia('(max-width: 900px)').matches;
   const azHareket = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let okulYolu = null, ornekler = [], cizim = 0;
+  let ornekler = [], cizim = 0;
 
   const merkez = (el) => {
     const s = sahne.getBoundingClientRect(), r = el.getBoundingClientRect();
@@ -122,6 +122,7 @@ function yolKur() {
     const stil = getComputedStyle(sahne);
     svg.setAttribute('viewBox', `0 0 ${sahne.clientWidth} ${sahne.clientHeight}`);
     svg.textContent = '';
+    ornekler = [];
     let yon = 1;
     for (const ad of ['okul', 'gun', 'veli']) {
       const parca = duraklar.filter(d => d.dataset.bas === ad || d.dataset.yol === ad && d.dataset.bas !== ad);
@@ -148,13 +149,11 @@ function yolKur() {
       tp.textContent = etiket.repeat(Math.max(1, Math.ceil(uzunluk / (etiket.length * 7.2))));
       yazi.append(tp);
       svg.append(yazi);
-      if (ad === 'okul') {
-        okulYolu = zemin;
-        ornekler = [];
-        for (let i = 0; i <= 240; i++) {
-          const pt = zemin.getPointAtLength(uzunluk * i / 240);
-          ornekler.push({ x: pt.x, y: pt.y });
-        }
+      // Arabanın izleyeceği noktalar: üç parçanın tamamı, evden portalın kapısına kadar.
+      const adim = Math.max(60, Math.round(uzunluk / 12));
+      for (let i = 0; i <= adim; i++) {
+        const pt = zemin.getPointAtLength(uzunluk * i / adim);
+        ornekler.push({ x: pt.x, y: pt.y });
       }
     }
     arabaYerlestir();
@@ -162,23 +161,25 @@ function yolKur() {
 
   function arabaYerlestir() {
     if (!araba || !ornekler.length) return;
-    let hedef;
-    if (dar() || azHareket()) {
-      const kutu = sahne.querySelector('.gs-durak-icerik--araba');
-      if (dar() && kutu) {
-        const k = merkez(kutu), r = kutu.getBoundingClientRect();
-        hedef = { x: k.x - r.width / 2 + 70, y: k.y - r.height / 2 + 46 };
-      } else {
-        hedef = merkez(sahne.querySelector('.gs-durak-icerik--araba')?.closest('.gs-durak')?.querySelector('.gs-nokta') || sahne);
-      }
+    let hedef, egim = 0;
+    if (azHareket()) {
+      // Hareket istemeyenlerde araba "Yolda" durağında park halinde bekler.
+      hedef = merkez(sahne.querySelector('.gs-durak-icerik--araba')?.closest('.gs-durak')?.querySelector('.gs-nokta') || sahne);
     } else {
       const s = sahne.getBoundingClientRect();
-      const cizgi = window.innerHeight * 0.5 - s.top;   // ekranın ortası, sahne koordinatında
-      hedef = ornekler.find(o => o.y >= cizgi) || ornekler[ornekler.length - 1];
-      if (cizgi < ornekler[0].y) hedef = ornekler[0];
+      const cizgi = window.innerHeight * (dar() ? 0.6 : 0.5) - s.top;   // ekrandaki izleme çizgisi, sahne koordinatında
+      const i = ornekler.findIndex(o => o.y >= cizgi);
+      const j = i < 0 ? ornekler.length - 1 : Math.max(0, i);
+      hedef = cizgi < ornekler[0].y ? ornekler[0] : ornekler[j];
+      // Yolun kıvrımına göre araba hafifçe yana yatar.
+      const once = ornekler[Math.max(0, j - 2)], sonra = ornekler[Math.min(ornekler.length - 1, j + 2)];
+      const dy = sonra.y - once.y;
+      if (dy > 0) egim = Math.max(-12, Math.min(12, -Math.atan2(sonra.x - once.x, dy) * 180 / Math.PI * 0.5));
     }
-    araba.style.left = hedef.x + 'px';
+    const yarim = araba.offsetWidth / 2;
+    araba.style.left = Math.max(hedef.x, yarim + 2) + 'px';   // telefonda ekrandan taşmasın
     araba.style.top = hedef.y + 'px';
+    araba.style.setProperty('--egim', egim.toFixed(1) + 'deg');
     araba.classList.add('hazir');
   }
 

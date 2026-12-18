@@ -295,7 +295,7 @@ a.gs-magaza:hover { border-color: var(--gs-mimoza); }
   .gs-kapi-buton { font-size: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .gs-yapiskan { transition: none; }
+  .gs-yapiskan, .gs-araba { transition: none; }
 }
 /* Giriş yapıldığında #landing gizlenir; çubuk da onunla gider. */
 
@@ -363,7 +363,8 @@ a.gs-magaza:hover { border-color: var(--gs-mimoza); }
 
 .gs-araba {
   position: absolute; left: 0; top: 0; width: 190px; height: auto; z-index: 3; pointer-events: none;
-  transform: translate(-50%, -78%); filter: drop-shadow(0 10px 10px rgba(0,0,0,.2)); opacity: 0;
+  transform: translate(-50%, -78%) rotate(var(--egim, 0deg)); transform-origin: 50% 90%; filter: drop-shadow(0 10px 10px rgba(0,0,0,.2)); opacity: 0;
+  transition: transform .25s ease-out;
 }
 .gs-araba.hazir { opacity: 1; }
 
@@ -394,8 +395,7 @@ a.gs-magaza:hover { border-color: var(--gs-mimoza); }
   .gs-hava--durak { clear: both; max-width: none; }
   .gs-durak-metin h3 { font-size: 21px; }
   .gs-durak-metin > p { font-size: 14.5px; }
-  .gs-durak-icerik--araba { min-height: 150px; padding-top: 70px !important; }
-  .gs-araba { width: 132px; }
+  .gs-araba { width: 80px; }
   .gs-yol-svg .yol-zemin { stroke-width: 26; }
   .gs-yol-svg .yol-kenar { stroke-width: 32; }
   .gs-yol-svg .yol-yazi { font-size: 10.5px; }

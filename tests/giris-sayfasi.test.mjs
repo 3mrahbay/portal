@@ -37,8 +37,8 @@ test('giriş sayfası: kapı kartı ve tüm giriş düğmeleri giriş penceresin
     assert.ok(sayfa.includes(`img/giris/${resim}.webp`), resim);
     assert.ok(readFileSync(new URL(`../img/giris/${resim}.webp`, import.meta.url)).length > 1000, resim);
   }
-  assert.ok(html.includes('<link rel="stylesheet" href="stil/giris-sayfasi.css?v=2">'));
-  assert.ok(html.includes('<script type="module" src="js/giris-sayfasi.js?v=2"></script>'));
+  assert.ok(html.includes('<link rel="stylesheet" href="stil/giris-sayfasi.css?v=3">'));
+  assert.ok(html.includes('<script type="module" src="js/giris-sayfasi.js?v=3"></script>'));
 });
 
 test('yol eğrisi verilen noktalardan geçer, ara kıvrımlar sağa-sola döner', async () => {
