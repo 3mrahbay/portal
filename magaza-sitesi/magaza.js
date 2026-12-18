@@ -116,7 +116,8 @@ function navBtn(v, ikon, ad, sayi) {
 // ── Giriş: dışarıdan bakan bilgilendirme sayfası ──────────────────
 function vGiris() {
   const hata = S.girisHata ? '<p class="alert danger"><i data-lucide="circle-alert"></i><span>' + esc(S.girisHata) + "</span></p>" : "";
-  return '<section class="login"><div class="login-card">' + LOGO_BUYUK +
+  const aski = '<div class="aski" aria-hidden="true">' + ["tshirt", "jacket", "vest", "pants", "hat"].map(a => '<span class="askida">' + ill(a) + "</span>").join("") + "</div>";
+  return '<section class="login">' + aski + '<div class="login-card">' + LOGO_BUYUK +
     '<div class="stack" style="gap:8px"><p class="eyebrow">Bir Çiçek Koleji · Okul mağazası</p><h1>Bu sayfa yalnızca Bir Çiçek Koleji ailelerine açıktır</h1>' +
     '<p class="muted">Velilerimiz burada okul kıyafetlerinin hangi bedenlerde okulda bulunduğunu ve fiyatlarını görür, ihtiyaç duyduğu ürün için okula talep gönderir. Burada satış yapılmaz; ödeme ve teslim okulda gerçekleşir.</p></div>' +
     '<button type="button" class="btn btn-google" data-act="giris" id="btn-google"><i data-lucide="log-in"></i>Velimizseniz portal hesabınızla giriş yapın</button>' + hata +
@@ -151,7 +152,7 @@ function kartEtiket(u) {
   return u.kulup ? '<span class="tag"><i data-lucide="book-heart"></i>Kitap Kulübü</span>' : "";
 }
 function kart(u) {
-  return '<button type="button" class="pcard" data-act="urunAc" data-id="' + esc(u.id) + '"><div class="pimg">' + gorsel(u) + kartEtiket(u) + '</div><div class="pbody"><h3>' + esc(u.ad) + '</h3><p class="price">' + TL(u.fiyat) + '</p><p class="stock">' + kartMeta(u) + "</p></div></button>";
+  return '<button type="button" class="pcard" data-act="urunAc" data-id="' + esc(u.id) + '" data-alt="' + esc(u.alt || "") + '" data-tur="' + esc(u.tur) + '"><div class="pimg">' + gorsel(u) + kartEtiket(u) + '</div><div class="pbody"><h3>' + esc(u.ad) + '</h3><p class="price">' + TL(u.fiyat) + '</p><p class="stock">' + kartMeta(u) + "</p></div></button>";
 }
 function izgara(ls) {
   const n = ls.length, cols = n >= 4 ? (n % 4 === 0 ? 4 : n % 3 === 0 ? 3 : 4) : 3;
@@ -185,7 +186,8 @@ function vMagaza() {
   if (!S.veriHazir.urun || !S.veriHazir.ayar) return vYukleniyor("Ürünler yükleniyor…");
   const akt = aktifTurler().filter(t => turUrun(t).length);
   if (S.reyon !== "tumu" && !akt.includes(S.reyon)) S.reyon = "tumu";
-  const kids = S.cocuklar.map(c => '<span class="kid"><span class="avatar" aria-hidden="true">' + esc(c.ad.charAt(0)) + '</span><span><strong>' + esc(c.ad) + "</strong><span>" + esc(c.sinif || "") + (c.sonBeden ? " · son talep " + c.sonBeden + " beden" : "") + "</span></span></span>").join("");
+  // Çocuklar, kıyafete dikilen isim etiketi gibi
+  const kids = S.cocuklar.map(c => '<span class="kid isim-etiketi"><strong>' + esc(c.ad) + "</strong><span>" + esc(c.sinif || "") + (c.sonBeden ? " · son talep " + c.sonBeden + " beden" : "") + "</span></span>").join("");
   const merhaba = S.onizleme ? "Mağaza önizlemesi" : "Merhaba " + esc(ilkAd(S.veli.ad) || "");
   let html = '<section class="hello"><div><p class="eyebrow">Hoş geldiniz</p><h1>' + merhaba + '</h1><p class="muted">' + (akt.length === 1 && akt[0] === "kiyafet" ? "Okul kıyafetlerinde hangi bedenlerin okulda olduğunu buradan görebilirsiniz." : "Okuldaki ürünleri ve fiyatlarını buradan görebilirsiniz.") + '</p></div><div class="kids">' + kids + "</div></section>" + ustNot();
   if (!akt.length) return html + '<div class="empty"><i data-lucide="store"></i><h2>Şu an listelenen ürün yok</h2><p class="muted">Okul ürünleri yeniden açtığında burada göreceksiniz.</p></div>';
@@ -254,7 +256,7 @@ function vKiyafet(u) {
     return '<button type="button" class="size" data-act="fBeden" data-b="' + esc(b) + '" aria-pressed="' + (f.beden === b) + '"' + (kapali ? " disabled" : "") + "><b>" + esc(b) + "</b><small>" + esc(K.bedenEtiket(u, b)) + "</small>" + ek + "</button>";
   }).join("");
   const tedarik = f.beden && !(K.stokSay(u, f.beden) > 0);
-  return geri() + '<div class="pd"><div class="pd-img">' + gorsel(u) + '</div><div class="pd-info">' +
+  return geri() + '<div class="pd"><div class="pd-img" data-alt="' + esc(u.alt || "") + '">' + gorsel(u) + '</div><div class="pd-info">' +
     '<div><p class="eyebrow">Okul kıyafeti · ' + esc(altAd("kiyafet", u.alt)) + "</p><h1>" + esc(u.ad) + '</h1><p class="price big">' + TL(u.fiyat) + '</p><p class="muted">' + esc(u.aciklama) + "</p></div>" +
     (u.bagimsiz ? '<p class="indep"><i data-lucide="hand"></i><span><strong>Kendi giyebilir.</strong> ' + esc(u.bagimsiz) + "</span></p>" : "") +
     (talepAcik() ? '<div class="field"><span class="label">Kimin için?</span><div class="seg">' + kidOpts() + "</div></div>" : "") +
