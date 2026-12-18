@@ -17,7 +17,7 @@
 //
 // YUKLEME
 //   index.html icinde </body> oncesine:
-//   <script type="module" src="./js/zeky-randevu-modal-koprusu.js?v=227"></script>
+//   <script type="module" src="./js/zeky-randevu-modal-koprusu.js?v=228"></script>
 //
 //   Modul yuklenince window.zekyRandevuApi hazir olur ve eski
 //   caRandevuTalepAc / caRandevuTalepGonder fonksiyonlarinin yerine
@@ -63,7 +63,24 @@ let odemeKartIstekNo = 0;
 let odemeKartDinleyici = null;
 let odemeKartGuncellemePlanli = false;
 
-function odemeKartiniYaz(kart, ozet) {
+// Ödeme kartının altına aylık şerit (js/finans/veli-ay-seridi.js): ödendi / bekliyor / gecikti.
+let aySeridiModulu = null;
+async function aySeridiEkle(kart, veri) {
+  if (!veri) return;
+  try {
+    aySeridiModulu = aySeridiModulu || import('./finans/veli-ay-seridi.js?v=1');
+    const m = await aySeridiModulu;
+    const html = m.aySeridiHtml(m.aySeridiVerisi(veri, new Date()));
+    if (!html || !kart.isConnected || kart.querySelector('.vz-aylar')) return;
+    const kap = document.createElement('div');
+    kap.className = 'vz-ay-kap';
+    kap.innerHTML = html;
+    const baslik = kart.querySelector('.ca-head');
+    baslik ? baslik.after(kap) : kart.prepend(kap);
+  } catch (e) { console.warn('[Veli ödeme şeridi]', e?.message || e); }
+}
+
+function odemeKartiniYaz(kart, ozet, veri) {
  const color=ozet.renk==='turuncu'?'#fff0df':ozet.renk==='yesil'?'#e4f5e9':'#fff';
  kart.style.background=color;
  kart.innerHTML=`<div class="ca-head" style="font-size:18px">${kacar(ozet.baslik)}</div>
@@ -71,6 +88,7 @@ function odemeKartiniYaz(kart, ozet) {
  <button type="button" class="ca-btn" data-zeky-odeme-detay style="margin-top:12px">${ozet.secilen?.kalan>0?'Ödeme Bildir':'Ödemeleri Gör'}</button>`;
  kart.querySelector('[data-zeky-odeme-detay]')?.addEventListener('click',()=>window.veliSwitchTab?.('odemeler'));
  kart.dataset.zekyOdemeDurum='hazir';
+ aySeridiEkle(kart, veri);
 }
 
 async function veliOdemeKartiniGuncelle() {
@@ -100,14 +118,14 @@ async function veliOdemeKartiniGuncelle() {
     const referans = portal.fb.doc(portal.db, 'ogrenciler', ogrenciId, 'donemler', donem);
     const yaz = (belge) => {
       if(istekNo!==odemeKartIstekNo || !kart.isConnected || window.PortalAPI?.state?.veliAktifOgrenci?.id!==ogrenciId)return;
-      odemeKartiniYaz(kart,kartOzeti(belge.exists()?belge.data():null,new Date()));
+      {const veri=belge.exists()?belge.data():null;odemeKartiniYaz(kart,kartOzeti(veri,new Date()),veri);}
     };
     if(portal.fb.onSnapshot){odemeKartDinleyici=portal.fb.onSnapshot(referans,yaz,()=>odemeKartiniYaz(kart,{baslik:'Ödeme bilgileri okunamadı. Ödemelerim ekranından yeniden deneyin.'}));return;}
     const belge = await portal.fb.getDoc(referans);
     const guncelKart = document.querySelector('.ca-page .ca-pay');
     const guncelOgrenciId = String(window.PortalAPI?.state?.veliAktifOgrenci?.id || '');
     if (istekNo !== odemeKartIstekNo || guncelKart !== kart || guncelOgrenciId !== ogrenciId) return;
-    odemeKartiniYaz(kart, kartOzeti(belge.exists() ? belge.data() : null, new Date()));
+    { const veri = belge.exists() ? belge.data() : null; odemeKartiniYaz(kart, kartOzeti(veri, new Date()), veri); }
   } catch (error) {
     console.warn('[Veli ödeme özeti]', error?.code || error?.message || error);
     if (istekNo !== odemeKartIstekNo || !kart.isConnected) return;

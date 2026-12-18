@@ -25,23 +25,19 @@ export function selamMetni(saat) {
   if (saat >= 17 && saat < 22) return 'İyi akşamlar';
   return 'İyi geceler';
 }
-// Çocuk kartındaki ZEKY: sabah kapıda karşılar, öğlen aşçı, öğleden sonra fotoğraf, akşam kitap
-export function selamZekysi(saat) {
-  if (saat >= 5 && saat < 11) return 'karsilama';
-  if (saat >= 11 && saat < 14) return 'asci';
-  if (saat >= 14 && saat < 17) return 'kamera';
-  return 'kitap';
-}
-
+// Karo anahtarı (data-vkp-karo) → ZEKY hali
 export const KARO_ZEKY = Object.freeze({
   veliHavaKart: 'semsiye', veliYolKart: 'araba', veliSabahGirisiKart: 'yuruyen',
-  veliOkulZiliKart: 'zil', egitim: 'materyal'
+  veliOkulZiliKart: 'zil', veliIzinKart: 'izin', veliPickupYetkiKart: 'teslim',
+  duyuru: 'megafon', takvim: 'takvim', mesaj: 'mesaj', randevu: 'randevu',
+  egitim: 'materyal', pdr: 'rehberlik'
 });
+// Açılan pencerenin başlığı → ZEKY hali (karolarla aynı)
 export const PENCERE_ZEKY = Object.freeze({
   'Hava ve kıyafet': 'semsiye', 'Okul Yolu': 'araba', 'Sabah girişi': 'yuruyen', 'Okul zili': 'zil',
-  'İzin ve bildirim': 'yonetici', 'Teslim alacaklar': 'karsilama', 'Duyurular': 'podcast',
-  'Takvim': 'yonetici', 'Mesajlar': 'karsilama', 'Randevular': 'yonetici',
-  'Eğitim gelişimi': 'materyal', 'Rehberlik': 'kitap'
+  'İzin ve bildirim': 'izin', 'Teslim alacaklar': 'teslim', 'Duyurular': 'megafon',
+  'Takvim': 'takvim', 'Mesajlar': 'mesaj', 'Randevular': 'randevu',
+  'Eğitim gelişimi': 'materyal', 'Rehberlik': 'rehberlik'
 });
 
 function img(ad, sinif) {
@@ -63,18 +59,6 @@ function anaSayfayiGiydir() {
     selam.classList.add('vz-selam');
   }
 
-  const kart = kok.querySelector('.ca-hero-row .ca-card-green');
-  if (kart) {
-    const ad = selamZekysi(saat);
-    const var_ = kart.querySelector(':scope > .vz-kart-zeky');
-    if (!var_ || var_.dataset.vzZeky !== ad) {
-      var_?.remove();
-      kart.appendChild(img(ad, 'vz-kart-zeky'));
-    }
-    kart.classList.add('vz-zekyli');
-    kart.closest('.ca-hero-row')?.classList.add('vz-satir');
-  }
-
   const egp = kok.querySelector('#caHomeEgp .egp-kart');
   if (egp && !egp.querySelector(':scope > .vz-egp-zeky')) egp.appendChild(img('kitap', 'vz-egp-zeky'));
 
@@ -83,11 +67,8 @@ function anaSayfayiGiydir() {
 
   for (const [anahtar, ad] of Object.entries(KARO_ZEKY)) {
     const karo = kok.querySelector(`.vkp-karo[data-vkp-karo="${anahtar}"]`);
-    if (!karo || karo.querySelector('.vz-karo-zeky')) continue;
-    const z = img(ad, 'vz-karo-zeky');
-    const deger = karo.querySelector('.vkp-deger');
-    if (karo.classList.contains('vkp-genis') && deger) karo.insertBefore(z, deger); else karo.appendChild(z);
-    karo.classList.add('vz-zekyli');
+    // veli-kompakt hava karosunda simgeyi yeniden yazabilir; ZEKY eksilirse yeniden konur
+    if (kutuyuGiydir(karo?.querySelector('.vkp-ikon'), ad)) karo.classList.add('vz-zekyli');
   }
   bosDurumlar(kok);
 }
@@ -99,23 +80,29 @@ function bosDurumlar(kapsam) {
   });
 }
 
+// Simge kutusunu ZEKY'nin baş-omuz görünümüne çevirir; simge köşede rozet olur.
+function kutuyuGiydir(kutu, ad) {
+  if (!kutu || kutu.querySelector('.vz-karo-zeky')) return false;
+  const rozet = document.createElement('span');
+  rozet.className = 'vz-rozet';
+  while (kutu.firstChild) rozet.appendChild(kutu.firstChild);
+  const bust = document.createElement('span');
+  bust.className = 'vz-bust';
+  bust.appendChild(img(ad, 'vz-karo-zeky'));
+  kutu.append(bust, rozet);
+  kutu.classList.add('vz-ikon');
+  return true;
+}
+
 function pencereyiGiydir(arka) {
   bosDurumlar(arka);
   const sayfa = arka.querySelector('.vkp-sayfa');
-  const bas = sayfa?.querySelector('.vkp-sayfa-bas');
-  if (!bas) return;
+  const kutu = sayfa?.querySelector('.vkp-sayfa-bas .vkp-ikon');
+  if (!kutu) return;
   // Pencerenin içinde boş durum ZEKY'si varsa başlıkta ikinci bir ZEKY olmasın
-  if (arka.querySelector('.vz-bos')) { bas.querySelector('.vz-pencere-zeky')?.remove(); bas.classList.remove('vz-zekyli'); return; }
-  if (bas.querySelector('.vz-pencere-zeky')) return;
+  if (arka.querySelector('.vz-bos')) return;
   const ad = PENCERE_ZEKY[sayfa.getAttribute('aria-label') || ''];
-  if (!ad) return;
-  // Başlıkta yalnız baş ve omuzlar görünür (kutunun altı kesilir)
-  const kutu = document.createElement('span');
-  kutu.className = 'vz-pencere-zeky' + (ad === 'araba' ? ' vz-araba' : '');
-  kutu.dataset.vzZeky = ad;
-  kutu.appendChild(img(ad, 'vz-pencere-zeky-resim'));
-  bas.insertBefore(kutu, bas.querySelector('.vkp-x'));
-  bas.classList.add('vz-zekyli');
+  if (ad) kutuyuGiydir(kutu, ad);
 }
 
 let kuruldu = false;
