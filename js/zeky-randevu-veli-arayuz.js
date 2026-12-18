@@ -103,6 +103,12 @@ function mesaj(metin, hata = true) {
   ikonCiz();
 }
 
+// 'YYYY-AA-GG' → "24 Aralık Perşembe" (öğlen saatiyle: saat dilimi kayması olmasın)
+function tercihGunYazi(gun) {
+  const d = new Date(`${gun}T12:00:00+03:00`);
+  return Number.isNaN(d.getTime()) ? gun : new Intl.DateTimeFormat('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', weekday: 'long' }).format(d);
+}
+
 function adimlar() {
   const n = S.bitti ? 4 : S.slotKodu ? 3 : S.hedefKodu ? 2 : 1;
   return `<ol class="zrv-adimlar" aria-label="Adımlar">${['Kiminle', 'Ne zaman', 'Gönder'].map((a, i) =>
@@ -117,7 +123,8 @@ function govdeCiz() {
   const gunler = new Map();
   for (const s of (S.saatler || [])) { const k = gunAnahtari(s.ms); if (!gunler.has(k)) gunler.set(k, { ms: s.ms, saatler: [] }); gunler.get(k).saatler.push(s); }
   if (S.gun && !gunler.has(S.gun)) S.gun = '';
-  if (!S.gun && gunler.size) S.gun = [...gunler.keys()][0];
+  if (!S.gun && gunler.size) S.gun = S.istenenGun && gunler.has(S.istenenGun) ? S.istenenGun : [...gunler.keys()][0];
+  const tercihYok = S.istenenGun && S.saatler?.length && !gunler.has(S.istenenGun);
   const secilen = (S.saatler || []).find(s => s.slotKodu === S.slotKodu);
   const hedef = (S.hedefler || []).find(h => h.kod === S.hedefKodu);
   const tur = turBul(S.tip);
@@ -136,7 +143,7 @@ function govdeCiz() {
     ${S.hedefKodu ? `<div class="zrv-bolum"><div class="zrv-etiket">Gün ve saat</div>
       ${S.saatler === null ? `<div class="zrv-yukleniyor"><span class="zrv-donen"></span>Uygun saatler getiriliyor</div>`
         : !S.saatler.length ? `<div class="zrv-bos">${ikon('calendar-off', 18)}<span>${kacar(hedef?.ad || 'Bu kişi')} için şu anda açık saat yok. Okul yeni saat açtığında burada görünecek.</span></div>`
-        : `<div class="zrv-gunler" role="tablist">${[...gunler.entries()].map(([k, g]) => `<button type="button" role="tab" aria-selected="${k === S.gun}" class="zrv-gun${k === S.gun ? ' zrv-secili' : ''}" data-zrv-gun="${k}">
+        : `${tercihYok ? `<div class="zrv-mesaj zrv-bilgi">${ikon('info', 16)}<span>${kacar(tercihGunYazi(S.istenenGun))} için açık saat yok. Size en yakın uygun günler aşağıda.</span></div>` : ''}<div class="zrv-gunler" role="tablist">${[...gunler.entries()].map(([k, g]) => `<button type="button" role="tab" aria-selected="${k === S.gun}" class="zrv-gun${k === S.gun ? ' zrv-secili' : ''}" data-zrv-gun="${k}">
             <span class="zrv-gun-ad">${kacar(fGunKisa.format(new Date(g.ms)))}</span><span class="zrv-gun-no">${kacar(fGunNo.format(new Date(g.ms)))}</span><span class="zrv-gun-ay">${kacar(fAyKisa.format(new Date(g.ms)))}</span><span class="zrv-gun-say">${g.saatler.length} saat</span></button>`).join('')}</div>
           <div class="zrv-saatler">${(gunler.get(S.gun)?.saatler || []).map(s => `<button type="button" class="zrv-saat${s.slotKodu === S.slotKodu ? ' zrv-secili' : ''}" data-zrv-slot="${kacar(s.slotKodu)}">${kacar(saatYazi(s.ms))}</button>`).join('')}</div>`}</div>` : ''}
     <div class="zrv-bolum"><label class="zrv-etiket" for="zrvNot">Görüşme konusu <span>isteğe bağlı</span></label>
@@ -233,14 +240,16 @@ function baglaBasari() {
   document.querySelector('[data-zrv-liste]')?.addEventListener('click', () => { kapat(); try { window.caGo?.('randevular'); } catch (_) {} });
 }
 
-export async function modalAc(ogrenciId) {
+// secenek.gun: 'YYYY-AA-GG' — ana sayfa takviminde dokunulan gün; açık saati varsa önce o gün seçilir.
+export async function modalAc(ogrenciId, secenek = {}) {
   kapat(); stilEkle();
-  Object.assign(S, { ogrenciId: '', cocuklar: [], tip: '', hedefler: [], hedefKodu: '', saatler: [], gun: '', slotKodu: '', mesgul: false, bitti: false, not: '', sonuc: null });
+  const istenenGun = /^\d{4}-\d{2}-\d{2}$/.test(String(secenek?.gun || '')) ? secenek.gun : '';
+  Object.assign(S, { ogrenciId: '', cocuklar: [], tip: '', hedefler: [], hedefKodu: '', saatler: [], gun: '', slotKodu: '', mesgul: false, bitti: false, not: '', sonuc: null, istenenGun });
   const div = document.createElement('div');
   div.id = 'caRandevuArka'; div.className = 'zrv-arka';
   div.innerHTML = `<div class="zrv-pencere" role="dialog" aria-modal="true" aria-labelledby="zrvBaslik">
     <header class="zrv-bas"><span class="zrv-bas-ikon">${ikon('calendar-plus', 20)}</span>
-      <div><h3 id="zrvBaslik">Randevu talebi</h3><p>Okulun açtığı saatlerden size uygun olanı seçin.</p></div>
+      <div><h3 id="zrvBaslik">Randevu talebi</h3><p>${istenenGun ? `Tercih ettiğiniz gün: ${kacar(tercihGunYazi(istenenGun))}` : 'Okulun açtığı saatlerden size uygun olanı seçin.'}</p></div>
       <button type="button" class="zrv-kapat" aria-label="Kapat">${ikon('x', 20)}</button></header>
     <div class="zrv-govde" id="zrvGovde"><div class="zrv-yukleniyor"><span class="zrv-donen"></span>Randevu bilgileri hazırlanıyor</div></div></div>`;
   document.body.appendChild(div);
@@ -467,12 +476,12 @@ function listeleriYenile() {
 }
 
 // ═════════════════════════ PORTAL BAĞLANTILARI ═════════════════════════
-window.zekyRandevuApi = Object.freeze({ api, modalAc });
+window.zekyRandevuApi = Object.freeze({ api, modalAc, randevularim, acikMi: () => callableCutoverAcikMi() });
 window.zekyRandevuListe = listeCiz;
 window.zekyRandevuYaklasan = yaklasanCiz;
-window.caRandevuTalepAc = async function () {
+window.caRandevuTalepAc = async function (secenek) {
   if (!callableCutoverAcikMi()) { toast('Randevu sistemi şu anda kapalı', 'error'); return; }
-  modalAc(guvenliId(portal().veliAktifOgrenci?.id));
+  modalAc(guvenliId(portal().veliAktifOgrenci?.id), secenek && typeof secenek === 'object' ? secenek : {});
 };
 window.caRandevuIptal = function () { try { window.caGo?.('randevular'); } catch (_) {} };
 

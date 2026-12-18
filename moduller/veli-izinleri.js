@@ -138,15 +138,25 @@ function formAc() {
 }
 
 async function gonder() {
-  const { fb, db, state, toast } = P();
-  const ogr = state.veliAktifOgrenci || state.veliOgrenciler[0];
-  if (!ogr) return;
   const sebep = document.querySelector('input[name="vzSebep"]:checked')?.value || "diger";
   const bas = document.getElementById("vzBas")?.value;
   const bit = document.getElementById("vzBit")?.value || bas;
   const not = (document.getElementById("vzNot")?.value || "").trim();
-  if (!bas) { toast("Tarih seçin", "error"); return; }
-  if (bit < bas) { toast("Bitiş, başlangıçtan önce olamaz", "error"); return; }
+  await izinBildir({ sebep, baslangic: bas, bitis: bit, aciklama: not });
+}
+
+// Ana sayfa takvimi de kullanır (moduller/veli-ana-takvim.js): seçilen gün için hızlı bildirim.
+// Başarılıysa true döner; hata mesajını kendisi gösterir.
+export async function izinBildir({ sebep = "diger", baslangic, bitis, aciklama = "" } = {}) {
+  const { fb, db, state, toast } = P();
+  const ogr = state.veliAktifOgrenci || state.veliOgrenciler[0];
+  if (!ogr) return false;
+  const bas = baslangic;
+  const bit = bitis || bas;
+  const not = String(aciklama || "").trim().slice(0, 300);
+  if (!SEBEPLER.some(s => s.k === sebep)) sebep = "diger";
+  if (!bas) { toast("Tarih seçin", "error"); return false; }
+  if (bit < bas) { toast("Bitiş, başlangıçtan önce olamaz", "error"); return false; }
   try {
     await fb.addDoc(fb.collection(db, "veliIzinleri"), {
       ogrenciId: ogr.id,
@@ -159,12 +169,28 @@ async function gonder() {
       olusturuldu: new Date().toISOString()
     });
     toast("✓ Bildiriminiz iletildi, onay bekleniyor");
-    veliKart("veliIzinKart");
+    if (document.getElementById("veliIzinKart")) veliKart("veliIzinKart");
+    return true;
   } catch (e) {
     console.error("izin bildir:", e);
     toast("Gönderilemedi: " + e.message, "error");
+    return false;
   }
 }
+
+// Aktif çocuğun bu velinin açtığı izin bildirimleri (ana sayfa takvimi için)
+export async function izinlerim() {
+  const { fb, db, state } = P();
+  const ogr = state.veliAktifOgrenci || state.veliOgrenciler[0];
+  if (!ogr) return [];
+  const veliEmail = (state.currentUser?.email || "").toLowerCase();
+  const snap = await fb.getDocs(fb.query(fb.collection(db, "veliIzinleri"), fb.where("ogrenciId", "==", ogr.id), fb.where("veliEmail", "==", veliEmail)));
+  const liste = [];
+  snap.forEach(d => liste.push({ id: d.id, ...d.data() }));
+  return liste;
+}
+
+export function izinSebepleri() { return SEBEPLER.map(s => ({ k: s.k, ad: s.ad })); }
 
 // ───────────────────────────────────────────────────────────────────
 // ÖĞRETMEN / YÖNETİM — bekleyen onaylar + bugün izinli olanlar

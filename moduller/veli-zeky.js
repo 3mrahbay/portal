@@ -47,6 +47,8 @@ export const SAYFA_ZEKY = Object.freeze({
   'Çocuk Profili': 'yuruyen', 'MEB Kayıt Sözleşmesi': 'yonetici'
 });
 
+const BILINEN_HALLER = new Set([...Object.values(PENCERE_ZEKY), ...Object.values(SAYFA_ZEKY)]);
+
 // Ödeme kartının ana sayfada kalma süresi (oturum başına)
 export const ODEME_KARTI_SURE_MS = 18000;
 const ODEME_ANAHTAR = 'vzOdemeKartiBaslangic';
@@ -145,7 +147,9 @@ function pencereyiGiydir(arka) {
   bosDurumlar(arka);
   const sayfa = arka.querySelector('.vkp-sayfa');
   if (!sayfa) return;
-  const ad = PENCERE_ZEKY[sayfa.getAttribute('aria-label') || ''];
+  // Pencere kendi hâlini data-vz-zeky ile de bildirebilir (ör. ana sayfa takviminin gün penceresi)
+  const istenen = sayfa.dataset.vzZeky || '';
+  const ad = PENCERE_ZEKY[sayfa.getAttribute('aria-label') || ''] || (BILINEN_HALLER.has(istenen) ? istenen : '');
   const bas = sayfa.querySelector('.vkp-sayfa-bas');
   // Ödeme penceresinin başlığı yok: ZEKY'li küçük bir başlık konur
   if (!bas) {
