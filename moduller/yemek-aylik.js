@@ -293,10 +293,10 @@ export function oneriListesi(...veriler) {
 }
 
 /** Ayı Excel'e yapıştırılabilir metne çevirir. */
-export function ayTsv(veri, yil, ay) {
+export function ayTsv(veri, yil, ay, gunListesi = null) {
   const temiz = s => String(s || "").replace(/\t/g, " ").replace(/\n/g, ", ");
   const satirlar = [["Tarih", "Gün", ...OGUNLER.map(o => o.ad)].join("\t")];
-  for (const g of ayGunleri(yil, ay)) {
+  for (const g of (gunListesi || ayGunleri(yil, ay))) {
     const d = veri[g.iso] || bosGun();
     satirlar.push([g.tarih.toLocaleDateString("tr-TR"), GUNLER[g.gunIdx],
       ...(d.tatil ? [`Tatil: ${temiz(d.tatil)}`, "", ""] : OGUNLER.map(o => temiz(d[o.key].yemek)))].join("\t"));
@@ -502,7 +502,7 @@ export { stilEkle };
 // YÖNETİM AYLIK EKRANI
 // ═══════════════════════════════════════════════════════════════════
 const D = {
-  kok: null, yil: 0, ay: 0, veri: {}, orijinal: {}, doclar: {},
+  kok: null, kapsam: "ay", haftaBas: null, yil: 0, ay: 0, veri: {}, orijinal: {}, doclar: {},
   duzenle: false, ayrinti: false, secili: new Set(), pano: null,
   geriAl: [], onerilar: {}, oncekiVeri: null, yukleniyor: false, aktif: null, yapistirmaOnce: null
 };
@@ -519,6 +519,18 @@ export async function yonetimKur(kokId, opts = {}) {
   if (!D.yil) {
     const b = opts.tarih ? new Date(opts.tarih) : new Date();
     D.yil = b.getFullYear(); D.ay = b.getMonth();
+  }
+  if (!D.haftaBas) D.haftaBas = pazartesi(opts.tarih ? new Date(opts.tarih) : new Date());
+  if (opts.kapsam && opts.kapsam !== D.kapsam) {
+    // Görünüm değişince aynı dönemde kal: ay → ayın (ya da bugünün) haftası, hafta → haftanın ayı
+    if (opts.kapsam === "hafta") {
+      const b = new Date();
+      D.haftaBas = pazartesi(b.getFullYear() === D.yil && b.getMonth() === D.ay ? b : ayGunleri(D.yil, D.ay)[0].tarih);
+    } else {
+      const ortasi = new Date(D.haftaBas); ortasi.setDate(ortasi.getDate() + 2);
+      D.yil = ortasi.getFullYear(); D.ay = ortasi.getMonth();
+    }
+    D.kapsam = opts.kapsam;
   }
   if (!yonetimKur._olaylar) {
     yonetimKur._olaylar = true;
@@ -542,7 +554,7 @@ export function kaydedilmemisVarMi() { return degisenGunler().length > 0; }
 async function ayYukle() {
   D.yukleniyor = true;
   D.kok.innerHTML = `<div class="ya"><div class="ya-yukleniyor">Menü yükleniyor…</div></div>`;
-  const { doclar, veri } = await ayOku(D.yil, D.ay);
+  const { doclar, veri } = await donemOku();
   D.doclar = doclar;
   D.veri = veri;
   D.orijinal = JSON.parse(JSON.stringify(veri));
@@ -552,12 +564,46 @@ async function ayYukle() {
   D.yukleniyor = false;
   D.onerilar = oneriListesi(D.veri);
   ciz();
-  // Öneriler için önceki iki ayı arka planda oku
-  const [y1, a1] = ayKaydir(D.yil, D.ay, -1), [y2, a2] = ayKaydir(D.yil, D.ay, -2);
-  Promise.all([ayOku(y1, a1), ayOku(y2, a2)]).then(([o1, o2]) => {
-    D.oncekiVeri = o1.veri;
-    D.onerilar = oneriListesi(D.veri, o1.veri, o2.veri);
+  // Öneriler için önceki ayları arka planda oku (hafta görünümünde haftanın ayı da)
+  const [by, ba] = D.kapsam === "hafta" ? [haftaOrtasi().getFullYear(), haftaOrtasi().getMonth()] : [D.yil, D.ay];
+  const [y1, a1] = ayKaydir(by, ba, -1), [y2, a2] = ayKaydir(by, ba, -2);
+  const ekler = [ayOku(y1, a1), ayOku(y2, a2)];
+  if (D.kapsam === "hafta") ekler.push(ayOku(by, ba));
+  Promise.all(ekler).then(([o1, o2, o3]) => {
+    D.oncekiVeri = D.kapsam === "hafta" ? null : o1.veri;
+    D.onerilar = oneriListesi(D.veri, o3?.veri, o1.veri, o2.veri);
   }).catch(() => {});
+}
+
+// Ekrandaki dönem: ay görünümünde ayın haftaları, hafta görünümünde tek hafta
+function aktifHaftalar() {
+  if (D.kapsam !== "hafta") return ayHaftalari(D.yil, D.ay);
+  const gunler = [];
+  for (let i = 0; i < 5; i++) {
+    const t = new Date(D.haftaBas); t.setDate(t.getDate() + i);
+    gunler.push({ iso: iso(t), tarih: t, gunIdx: i, ayIcinde: true });
+  }
+  return [{ kod: iso(D.haftaBas), gunler }];
+}
+function aktifGunler() {
+  return aktifHaftalar().flatMap((h, hIdx) => h.gunler.filter(g => g.ayIcinde)
+    .map(g => ({ ...g, haftaKodu: h.kod, haftaSira: hIdx })));
+}
+function haftaOrtasi(bas = D.haftaBas) { const d = new Date(bas); d.setDate(d.getDate() + 2); return d; }
+function donemEtiketi() {
+  if (D.kapsam !== "hafta") return `${AYLAR[D.ay]} ${D.yil}`;
+  const g = aktifGunler(), ilk = g[0].tarih, son = g[4].tarih;
+  return ilk.getMonth() === son.getMonth()
+    ? `${ilk.getDate()}–${son.getDate()} ${AYLAR[son.getMonth()]} ${son.getFullYear()}`
+    : `${ilk.getDate()} ${AYLAR[ilk.getMonth()]} – ${son.getDate()} ${AYLAR[son.getMonth()]} ${son.getFullYear()}`;
+}
+async function donemOku() {
+  if (D.kapsam !== "hafta") return ayOku(D.yil, D.ay);
+  const gunler = aktifGunler();
+  const doclar = await haftaDoclariniOku([gunler[0].haftaKodu]);
+  const veri = {};
+  for (const g of gunler) veri[g.iso] = gunNormalize(doclar[g.haftaKodu]?.gunler?.[g.gunIdx]);
+  return { doclar, veri };
 }
 
 function ayKaydir(yil, ay, fark) {
@@ -572,9 +618,10 @@ function degisenGunler() {
 function anlik() { D.geriAl.push(JSON.stringify(D.veri)); if (D.geriAl.length > 30) D.geriAl.shift(); }
 
 function ciz() {
-  const gunler = ayGunleri(D.yil, D.ay);
+  const gunler = aktifGunler();
   const dolu = gunler.filter(g => !gunBosMu(D.veri[g.iso])).length;
-  const haftalar = ayHaftalari(D.yil, D.ay);
+  const haftalar = aktifHaftalar();
+  const hafta = D.kapsam === "hafta";
   const bugun = BUGUN_ISO();
   const ro = D.duzenle ? "" : "readonly";
   let ipucuGizli = false;
@@ -583,15 +630,16 @@ function ciz() {
   let html = `<div class="ya ${D.ayrinti ? "ayrintili" : ""}">
     <div class="ya-arac">
       <div class="ya-ay">
-        <button class="ya-yuvarlak" data-is="ayGeri" title="Önceki ay">‹</button>
-        <div class="ya-ay-ad"><b>${AYLAR[D.ay]} ${D.yil}</b><small>${gunler.length} iş günü · ${dolu} gün dolu</small></div>
-        <button class="ya-yuvarlak" data-is="ayIleri" title="Sonraki ay">›</button>
-        <button class="ya-btn kucuk" data-is="buAy">Bu ay</button>
+        <button class="ya-yuvarlak" data-is="ayGeri" title="${hafta ? "Önceki hafta" : "Önceki ay"}">‹</button>
+        <div class="ya-ay-ad"><b>${donemEtiketi()}</b><small>${gunler.length} iş günü · ${dolu} gün dolu</small></div>
+        <button class="ya-yuvarlak" data-is="ayIleri" title="${hafta ? "Sonraki hafta" : "Sonraki ay"}">›</button>
+        <button class="ya-btn kucuk" data-is="buAy">${hafta ? "Bu hafta" : "Bu ay"}</button>
       </div>
       <div class="ya-sag">
         ${D.duzenle ? `<label class="ya-anahtar" title="Her öğün için kalori ve alerjen alanlarını göster"><input type="checkbox" data-is="ayrinti" ${D.ayrinti ? "checked" : ""}> Kalori & alerjen</label>
-        <button class="ya-btn" data-is="gecenAy" title="Geçen ayın menüsünü aynı hafta ve gün sırasıyla bu aya kopyalar"><i data-lucide="copy-plus"></i> Geçen aydan kopyala</button>` : ""}
-        <button class="ya-btn" data-is="tsv" title="Ayı Excel / Word'e yapıştırılabilir biçimde kopyalar"><i data-lucide="clipboard-copy"></i> Tabloyu kopyala</button>
+        ${hafta ? `<button class="ya-btn" data-is="gecenHafta" title="Geçen haftanın menüsünü bu haftaya kopyalar"><i data-lucide="copy-plus"></i> Geçen haftadan kopyala</button>`
+          : `<button class="ya-btn" data-is="gecenAy" title="Geçen ayın menüsünü aynı hafta ve gün sırasıyla bu aya kopyalar"><i data-lucide="copy-plus"></i> Geçen aydan kopyala</button>`}` : ""}
+        <button class="ya-btn" data-is="tsv" title="Tabloyu Excel / Word'e yapıştırılabilir biçimde kopyalar"><i data-lucide="clipboard-copy"></i> Tabloyu kopyala</button>
         ${D.duzenle ? `<button class="ya-btn" data-is="pdfAyar" title="PDF'teki öğün saatleri ve notlar"><i data-lucide="settings-2"></i></button>` : ""}
         <button class="ya-btn ana" data-is="pdf"><i data-lucide="file-down"></i> Aylık PDF</button>
       </div>
@@ -611,6 +659,7 @@ function ciz() {
   haftalar.forEach((h, hIdx) => {
     const ayGunleriBu = h.gunler.filter(g => g.ayIcinde);
     const ilk = ayGunleriBu[0].tarih, son = ayGunleriBu[ayGunleriBu.length - 1].tarih;
+    if (hafta) { for (const g of ayGunleriBu) html += satirHtml(g, bugun, ro); return; }
     html += `<div class="ya-hafta"><div>${hIdx + 1}. Hafta<span>${ilk.getDate()}${ilk.getDate() !== son.getDate() ? "–" + son.getDate() : ""} ${AYLAR[D.ay]}</span></div>
       ${D.duzenle && hIdx > 0 ? `<button class="ya-btn kucuk" data-is="oncekiHafta" data-hafta="${hIdx}" title="Bir önceki haftanın menüsünü bu haftaya kopyalar"><i data-lucide="arrow-down-to-line"></i> Önceki haftayı kopyala</button>` : ""}</div>`;
     for (const g of ayGunleriBu) html += satirHtml(g, bugun, ro);
@@ -657,7 +706,7 @@ function satirHtml(g, bugun, ro) {
 function satirYenile(isoK) {
   const eski = D.kok.querySelector(`.ya-sat[data-iso="${isoK}"]`);
   if (!eski) return;
-  const g = ayGunleri(D.yil, D.ay).find(x => x.iso === isoK);
+  const g = aktifGunler().find(x => x.iso === isoK);
   const tmp = document.createElement("div");
   tmp.innerHTML = satirHtml(g, BUGUN_ISO(), D.duzenle ? "" : "readonly");
   const yeni = tmp.firstElementChild;
@@ -704,7 +753,7 @@ function barlariGuncelle() {
   }
   const sayac = D.kok.querySelector(".ya-ay-ad small");
   if (sayac) {
-    const gunler = ayGunleri(D.yil, D.ay);
+    const gunler = aktifGunler();
     sayac.textContent = `${gunler.length} iş günü · ${gunler.filter(g => !gunBosMu(D.veri[g.iso])).length} gün dolu`;
   }
   ikonlar();
@@ -798,8 +847,9 @@ function tiklama(e) {
   const is = b.dataset.is;
   const islemler = {
     ayGeri: () => ayDegistir(-1), ayIleri: () => ayDegistir(1),
-    buAy: () => { const b2 = new Date(); ayGit(b2.getFullYear(), b2.getMonth()); },
-    gecenAy: gecenAydanKopyala, tsv: tsvKopyala, pdf: () => ayPdfIndir(D.yil, D.ay, D.veri, b),
+    buAy: () => { const b2 = new Date(); D.kapsam === "hafta" ? haftaGit(pazartesi(b2)) : ayGit(b2.getFullYear(), b2.getMonth()); },
+    gecenAy: gecenAydanKopyala, gecenHafta: gecenHaftadanKopyala, tsv: tsvKopyala,
+    pdf: () => D.kapsam === "hafta" ? ayPdfIndir(haftaOrtasi().getFullYear(), haftaOrtasi().getMonth(), null, b) : ayPdfIndir(D.yil, D.ay, D.veri, b),
     pdfAyar: pdfAyarModal, kaydet, vazgec, geriAl,
     ipucuKapat: () => { try { localStorage.setItem("yemekAylikIpucu", "gizli"); } catch (_) {} b.closest(".ya-ipucu").remove(); },
     oncekiHafta: () => oncekiHaftayiKopyala(Number(b.dataset.hafta)),
@@ -818,7 +868,17 @@ function seciliBitir() {
   tumunuYenile(liste);
 }
 
-async function ayDegistir(fark) { const [y, a] = ayKaydir(D.yil, D.ay, fark); await ayGit(y, a); }
+async function ayDegistir(fark) {
+  if (D.kapsam === "hafta") { const d = new Date(D.haftaBas); d.setDate(d.getDate() + 7 * fark); return haftaGit(d); }
+  const [y, a] = ayKaydir(D.yil, D.ay, fark); await ayGit(y, a);
+}
+
+async function haftaGit(pzt) {
+  if (degisenGunler().length && !confirm("Kaydedilmemiş değişiklikler var. Kaydetmeden başka haftaya geçilsin mi?")) return;
+  D.haftaBas = pazartesi(pzt);
+  popKapat();
+  await ayYukle();
+}
 
 async function ayGit(y, a) {
   if (degisenGunler().length && !confirm("Kaydedilmemiş değişiklikler var. Kaydetmeden başka aya geçilsin mi?")) return;
@@ -849,7 +909,7 @@ function popAc(t) {
   const yazilan = turkceKucuk(t.value.trim());
   const liste = (D.onerilar[ogun.key] || []).filter(m => turkceKucuk(m) !== yazilan &&
     (!yazilan || turkceKucuk(m).includes(yazilan))).slice(0, 6);
-  const g = ayGunleri(D.yil, D.ay).find(x => x.iso === t.dataset.iso);
+  const g = aktifGunler().find(x => x.iso === t.dataset.iso);
   const dolu = !!t.value.trim();
   let h = "";
   if (D.yapistirmaOnce) {
@@ -895,7 +955,7 @@ function eylemUygula(eylem) {
   if (eylem === "dagit") { dagit(); return; }
   if (eylem === "dagitma") { D.yapistirmaOnce = null; popAc(t); return; }
   const metin = D.veri[isoK][ogun].yemek;
-  const gunler = ayGunleri(D.yil, D.ay);
+  const gunler = aktifGunler();
   const bu = gunler.find(g => g.iso === isoK);
   let hedefler = [];
   if (eylem === "gunAdi") hedefler = gunler.filter(g => g.gunIdx === bu.gunIdx && g.iso !== isoK);
@@ -942,7 +1002,7 @@ function dagit() {
 function tabloyuDagit(t, satirlar) {
   const { gunler: yorum, bicim } = yapistirmaYorumla(satirlar, t.dataset.ogun);
   if (!yorum.length) return;
-  const tum = ayGunleri(D.yil, D.ay).filter(g => !D.veri[g.iso].tatil || g.iso === t.dataset.iso);
+  const tum = aktifGunler().filter(g => !D.veri[g.iso].tatil || g.iso === t.dataset.iso);
   const bas = tum.findIndex(g => g.iso === t.dataset.iso);
   anlik();
   let sayac = 0, son = null;
@@ -965,7 +1025,7 @@ function tabloyuDagit(t, satirlar) {
 function gunMenusuAc(btn, isoK) {
   const pop = D.kok.querySelector("#yaPop");
   const d = D.veri[isoK];
-  const gunler = ayGunleri(D.yil, D.ay);
+  const gunler = aktifGunler();
   const idx = gunler.findIndex(g => g.iso === isoK);
   const oge = (eylem, ikon, ad, ek = "") => `<button class="ya-menu-ogesi ${ek}" data-gun-eylem="${eylem}"><i data-lucide="${ikon}"></i>${ad}</button>`;
   pop.innerHTML = [
@@ -985,7 +1045,7 @@ function gunMenusuAc(btn, isoK) {
     if (!o) return;
     const e2 = o.dataset.gunEylem;
     popKapat();
-    if (e2 === "kopyala") { D.pano = JSON.stringify(D.veri[isoK]); toast(`${gunler[idx].tarih.getDate()} ${AYLAR[D.ay]} kopyalandı — yapıştırmak için başka günün menüsünü ya da seçim çubuğunu kullanın`); barlariGuncelle(); return; }
+    if (e2 === "kopyala") { D.pano = JSON.stringify(D.veri[isoK]); toast(`${gunler[idx].tarih.getDate()} ${AYLAR[gunler[idx].tarih.getMonth()]} kopyalandı — yapıştırmak için başka günün menüsünü ya da seçim çubuğunu kullanın`); barlariGuncelle(); return; }
     if (e2 === "tatil") { tatilSor([isoK]); return; }
     anlik();
     if (e2 === "yapistir") D.veri[isoK] = gunNormalize(JSON.parse(D.pano));
@@ -1028,7 +1088,7 @@ function metinSor(baslik, aciklama, varsayilan = "") {
 
 // ── Toplu işlemler ────────────────────────────────────────────────
 function oncekiHaftayiKopyala(hIdx) {
-  const haftalar = ayHaftalari(D.yil, D.ay);
+  const haftalar = aktifHaftalar();
   const kaynak = haftalar[hIdx - 1], hedef = haftalar[hIdx];
   const bosOlmayan = hedef.gunler.filter(g => g.ayIcinde && !gunBosMu(D.veri[g.iso]));
   if (bosOlmayan.length && !confirm(`${hIdx + 1}. haftada dolu ${bosOlmayan.length} gün var. Üzerine yazılsın mı?`)) return;
@@ -1064,8 +1124,23 @@ async function gecenAydanKopyala() {
   toast(`${AYLAR[oa]} menüsünden ${yazilan.length} gün kopyalandı. Kontrol edip kaydedin.`);
 }
 
+async function gecenHaftadanKopyala() {
+  const once = new Date(D.haftaBas); once.setDate(once.getDate() - 7);
+  const kod = iso(once);
+  const doc = (await haftaDoclariniOku([kod]))[kod];
+  const gunler = aktifGunler().filter(g => !D.veri[g.iso].tatil);
+  const kaynak = gunler.map(g => [g, gunNormalize(doc?.gunler?.[g.gunIdx])]).filter(([, k]) => !gunBosMu(k) && !k.tatil);
+  if (!kaynak.length) { toast("Geçen hafta için kopyalanacak menü bulunamadı", "error"); return; }
+  const dolu = kaynak.filter(([g]) => !gunBosMu(D.veri[g.iso]));
+  if (dolu.length && !confirm(`Bu haftada dolu ${dolu.length} gün var. Üzerine yazılsın mı?`)) return;
+  anlik();
+  kaynak.forEach(([g, k]) => { D.veri[g.iso] = k; });
+  tumunuYenile(kaynak.map(([g]) => g.iso));
+  toast(`Geçen haftadan ${kaynak.length} gün kopyalandı. Kontrol edip kaydedin.`);
+}
+
 async function tsvKopyala() {
-  const metin = ayTsv(D.veri, D.yil, D.ay);
+  const metin = ayTsv(D.veri, D.yil, D.ay, aktifGunler());
   try { await navigator.clipboard.writeText(metin); toast("Tablo panoya kopyalandı — Excel'e yapıştırabilirsiniz"); }
   catch (_) {
     const ta = document.createElement("textarea"); ta.value = metin; document.body.appendChild(ta); ta.select();
@@ -1097,7 +1172,7 @@ async function kaydet() {
   if (btn) { btn.disabled = true; btn.textContent = "Kaydediliyor…"; }
   try {
     const { db, fb } = P();
-    const gunler = ayGunleri(D.yil, D.ay);
+    const gunler = aktifGunler();
     const haftaGruplari = {};
     degisen.forEach(i => {
       const g = gunler.find(x => x.iso === i);
@@ -1119,7 +1194,7 @@ async function kaydet() {
     D.orijinal = JSON.parse(JSON.stringify(D.veri));
     D.geriAl = [];
     D.onerilar = oneriListesi(D.veri, D.oncekiVeri || {});
-    toast(`✓ ${AYLAR[D.ay]} menüsü kaydedildi (${degisen.length} gün)`);
+    toast(`✓ ${donemEtiketi()} menüsü kaydedildi (${degisen.length} gün)`);
     ciz();
     if (typeof window.ozetYemekDoldur === "function") window.ozetYemekDoldur().catch?.(() => {});
   } catch (e) {
