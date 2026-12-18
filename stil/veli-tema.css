@@ -79,20 +79,21 @@
   background: linear-gradient(135deg, #2D5E3E 0%, #1E4A33 55%, #15361F 100%);
   box-shadow: 0 16px 30px -14px rgba(21,54,31,.55);
 }
-#veliPanel #cicekAppRoot .ca-card-green.vz-zekyli > .ca-row:first-child { padding-right: 96px; }
 #veliPanel #cicekAppRoot .ca-card-green .ca-hero-gunluk { background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.18); }
 #veliPanel #cicekAppRoot .ca-card-green .ca-hg-pil { background: rgba(244,196,48,.16); }
+/* ZEKY kartın üst kenarından başını uzatır: yalnız üst yarısı görünür, kartın içine taşmaz */
+#veliPanel #cicekAppRoot .ca-hero-row.vz-satir { margin-top: 54px; }
 .vz-kart-zeky {
-  position: absolute; right: 30px; top: -34px; width: 86px; height: auto; pointer-events: none;
-  filter: drop-shadow(0 8px 8px rgba(0,0,0,.25)); z-index: 2;
+  position: absolute; right: 40px; top: -72px; width: 82px; height: auto; pointer-events: none;
+  clip-path: inset(0 0 52% 0); filter: drop-shadow(0 -2px 6px rgba(0,0,0,.12)); z-index: 2;
 }
-.vz-kart-zeky.vz-genis { width: 120px; right: 18px; top: -22px; }
+.vz-kart-zeky[data-vz-zeky="asci"] { top: -78px; }
 
 /* Ödeme kartı: mimoza tonları */
 #veliPanel #cicekAppRoot .ca-pay.vkp-odeme { background: linear-gradient(135deg, #FFF6D6, #FFEDB0) !important; border: 1px solid #F1DC94; overflow: hidden; }
 #veliPanel #cicekAppRoot .ca-pay .ca-head { color: #17261D; }
 #veliPanel #cicekAppRoot .ca-pay .vkp-odeme-ipucu { color: #1E4A33; }
-.vz-odeme-zeky { position: absolute; right: 18px; bottom: -6px; width: 92px; height: auto; pointer-events: none; opacity: .98; }
+.vz-odeme-zeky { position: absolute; right: 108px; bottom: -6px; width: 92px; height: auto; pointer-events: none; opacity: .98; }
 @media (max-width: 900px) { .vz-odeme-zeky { display: none; } }
 
 /* Hızlı işlemler */
@@ -119,8 +120,8 @@
   #veliPanel .vkp-genis .vz-karo-zeky.vz-araba { width: 58px; top: 10px; right: 46px; }
   #veliPanel .vkp-karo.vz-zekyli:not(.vkp-genis) { padding-right: 14px; }
   .vz-karo-zeky { width: 42px; bottom: -20px; right: 8px; }
-  .vz-kart-zeky { width: 70px; right: 18px; top: -30px; }
-  #veliPanel #cicekAppRoot .ca-card-green.vz-zekyli > .ca-row:first-child { padding-right: 70px; }
+  .vz-kart-zeky { width: 70px; right: 54px; top: -62px; }
+  #veliPanel #cicekAppRoot .ca-hero-row.vz-satir { margin-top: 46px; }
 }
 @media (prefers-reduced-motion: reduce) { .vz-karo-zeky { transition: none; } }
 

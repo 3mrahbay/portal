@@ -71,6 +71,7 @@ function anaSayfayiGiydir() {
       var_?.remove();
       kart.appendChild(img(ad, 'vz-kart-zeky'));
       kart.classList.add('vz-zekyli');
+      kart.closest('.ca-hero-row')?.classList.add('vz-satir');
     }
   }
 
