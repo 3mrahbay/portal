@@ -2,7 +2,8 @@
    VELİ TEMASI — giriş sayfasıyla aynı dil (orman yeşili, mimoza, ZEKY)
    Kapsam: giriş penceresi (#loginModal), veli paneli (#veliPanel .cicek-app)
    ve veli karolarının açtığı pencereler (.vkp-arka). Personel ekranlarına dokunmaz.
-   ZEKY görselleri ve selam: moduller/veli-zeky.js
+   ZEKY görselleri, selam ve ödeme kartının süresi: moduller/veli-zeky.js
+   Ana sayfada ZEKY yok; ZEKY yalnız açılan pencere ve alt sayfalarda.
    ============================================================ */
 
 /* ---------- Giriş penceresi: kapı biçimli kart ---------- */
@@ -68,89 +69,123 @@
 /* Üst satır: saate göre selam */
 #veliPanel #cicekAppRoot .ca-topbar .ca-tile-sub.vz-selam { font-family: var(--c-font-head); font-weight: 700; font-size: 14px; color: #2F6B45; }
 
-/* Çocuk kartı: orman yeşili, köşesinden ZEKY bakar */
+/* Çocuk kartı: orman yeşili */
 #veliPanel #cicekAppRoot .ca-card-green {
-  position: relative; overflow: visible;
+  position: relative;
   background: linear-gradient(135deg, #2D5E3E 0%, #1E4A33 55%, #15361F 100%);
   box-shadow: 0 16px 30px -14px rgba(21,54,31,.55);
 }
 #veliPanel #cicekAppRoot .ca-card-green .ca-hero-gunluk { background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.18); }
 #veliPanel #cicekAppRoot .ca-card-green .ca-hg-pil { background: rgba(244,196,48,.16); }
-/* ZEKY kartın üst kenarından başını uzatır: yalnız üst yarısı görünür, kartın içine taşmaz */
-/* Ödeme kartı: mimoza tonları */
-#veliPanel #cicekAppRoot .ca-pay.vkp-odeme { background: linear-gradient(135deg, #FFF6D6, #FFEDB0) !important; border: 1px solid #F1DC94; overflow: hidden; }
-#veliPanel #cicekAppRoot .ca-pay .ca-head { color: #17261D; }
-#veliPanel #cicekAppRoot .ca-pay .vkp-odeme-ipucu { color: #1E4A33; }
-/* Hesap makineli ZEKY kartın altından başını uzatır (yalnız geniş ekranda; kart taşanı keser) */
-.vz-odeme-zeky { position: absolute; right: 118px; bottom: -58px; width: 78px; height: auto; pointer-events: none; transition: transform .25s cubic-bezier(.2,.8,.2,1); }
-#veliPanel #cicekAppRoot .ca-pay.vkp-odeme:hover .vz-odeme-zeky { transform: translateY(-14px); }
-@media (max-width: 900px) { .vz-odeme-zeky { display: none; } }
+
+/* Ödeme kartı: gök mavisi (ay şeridindeki yeşil/sarı/kırmızı üstünde net okunur) */
+#veliPanel #cicekAppRoot .ca-pay.vkp-odeme, .vkp-arka .vkp-govde .ca-pay {
+  background: linear-gradient(140deg, #EEF5FC 0%, #DCEAF8 100%) !important; border: 1px solid #C7DAEE;
+}
+#veliPanel #cicekAppRoot .ca-pay .ca-head, .vkp-arka .ca-pay .ca-head { color: #17261D; }
+#veliPanel #cicekAppRoot .ca-pay .vkp-odeme-ipucu { color: #24507A; }
+/* ~18 sn sonra yavaşça kaybolur; çocuk kartı tüm satırı alır (moduller/veli-zeky.js) */
+#veliPanel #cicekAppRoot .ca-pay { transition: opacity .45s ease, transform .45s ease; }
+#veliPanel #cicekAppRoot .ca-pay.vz-kayboluyor { opacity: 0; transform: scale(.97); pointer-events: none; }
+#veliPanel #cicekAppRoot .ca-pay.vz-gizli { display: none !important; }
+#veliPanel #cicekAppRoot .ca-hero-row.vz-tek { grid-template-columns: minmax(0, 1fr); }
+@media (prefers-reduced-motion: reduce) { #veliPanel #cicekAppRoot .ca-pay { transition: none; } }
 
 /* Ödeme kartında aylık şerit: hangi ay ödendi, bekliyor, gecikti (tutar yok) */
 .vz-aylar { display: grid; grid-template-columns: repeat(var(--ay-sayisi, 10), minmax(0, 1fr)); gap: 4px; margin-top: 14px; }
 .vz-ay { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
-.vz-ay i { display: block; width: 100%; height: 14px; border-radius: 6px; background: #E3E8DF; position: relative; overflow: hidden; }
-.vz-ay.tam i { background: #2F7A4A; }
-.vz-ay.kismi i { background: #F6E6A6; }
+.vz-ay i { display: block; width: 100%; height: 14px; border-radius: 6px; background: #FFFFFF; box-shadow: inset 0 0 0 1px #C7DAEE; position: relative; overflow: hidden; }
+.vz-ay.tam i { background: #2F7A4A; box-shadow: none; }
+.vz-ay.kismi i { background: #F6E6A6; box-shadow: none; }
 .vz-ay.kismi i::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--oran, 50%); background: #E0AE14; }
-.vz-ay.gecik i { background: #D64545; }
-.vz-ay.ucretsiz i { background: repeating-linear-gradient(135deg, #E3E8DF 0 4px, #F4F7F1 4px 8px); }
+.vz-ay.gecik i { background: #D64545; box-shadow: none; }
+.vz-ay.ucretsiz i { background: repeating-linear-gradient(135deg, #DCE6EE 0 4px, #F4F8FB 4px 8px); }
 .vz-ay.bu i { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #17261D; }
-.vz-ay span { font-size: 11px; font-weight: 600; color: #4F5D53; white-space: nowrap; }
+.vz-ay span { font-size: 11px; font-weight: 600; color: #4A5A66; white-space: nowrap; }
 .vz-ay.bu span { color: #17261D; font-weight: 800; }
-.vz-ay-ozet { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font-size: 13px; color: #3E4B42; }
+.vz-ay-ozet { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font-size: 13px; color: #3E4B52; }
 .vz-ay-ozet b { color: #17261D; }
 .vz-ay-ozet em { font-style: normal; display: inline-flex; align-items: center; gap: 6px; }
-.vz-ay-ozet em::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--r); }
+.vz-ay-ozet em::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--r); box-shadow: inset 0 0 0 1px rgba(23,38,29,.12); }
 @media (max-width: 420px) { .vz-aylar { gap: 3px; } .vz-ay span { font-size: 10px; } }
-
-/* EGP kartı: bilgisayarda kitap okuyan ZEKY sağda durur */
-#veliPanel #cicekAppRoot #caHomeEgp .egp-kart { position: relative; }
-.vz-egp-zeky { position: absolute; right: 70px; top: 14px; width: 54px; height: auto; pointer-events: none; }
-@media (max-width: 760px) { .vz-egp-zeky { display: none; } }
 
 /* Hızlı işlemler */
 #veliPanel #cicekAppRoot .ca-qlabel { font-weight: 600; color: #17261D; }
 #veliPanel #cicekAppRoot .ca-qicon { border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(23,38,29,.06); }
 
-/* Karolar: simge kutusunda ZEKY'nin baş ve omuzları, simge köşede rozet */
+/* Karolar: kendi simgeleri, daha belirgin iki tonlu simge kutusu */
 #veliPanel .vkp-karo { border-color: #E1E8DD; border-radius: 20px; box-shadow: 0 1px 2px rgba(23,38,29,.05); }
 #veliPanel .vkp-karo:hover { box-shadow: 0 10px 22px rgba(23,38,29,.09); }
 #veliPanel .vkp-ad { font-family: var(--c-font-head); font-size: 15px; }
-#veliPanel .vkp-ikon.vz-ikon, .vkp-arka .vkp-ikon.vz-ikon { position: relative; width: 66px; height: 66px; border-radius: 20px; overflow: visible; margin-bottom: 4px; }
-.vz-bust { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
-.vz-karo-zeky {
-  position: absolute; left: 50%; top: 2%; width: 104%; height: auto; max-width: none; pointer-events: none;
-  transform: translateX(-50%); transform-origin: 50% 20%; transition: transform .25s cubic-bezier(.2,.8,.2,1);
+#veliPanel .vkp-karo .vkp-ikon, .vkp-arka .vkp-sayfa-bas .vkp-ikon {
+  width: 50px; height: 50px; border-radius: 16px; margin-bottom: 4px;
+  background: linear-gradient(155deg, #fff -20%, var(--vkp-acik) 45%, color-mix(in srgb, var(--vkp-acik) 72%, var(--vkp-renk)) 130%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vkp-renk) 16%, transparent),
+              0 8px 16px -10px color-mix(in srgb, var(--vkp-renk) 75%, transparent);
+  transition: transform .22s cubic-bezier(.2,.8,.2,1);
 }
-/* Elindeki eşya göğüs hizasında olan hallerde kutu biraz aşağıyı gösterir */
-.vz-karo-zeky[data-vz-zeky="takvim"] { top: -30%; }
-.vz-karo-zeky[data-vz-zeky="rehberlik"], .vz-karo-zeky[data-vz-zeky="teslim"], .vz-karo-zeky[data-vz-zeky="materyal"] { top: -20%; }
-/* Arabalı ZEKY geniş bir resim: kutuda araba ve ZEKY'nin başı görünsün */
-.vz-karo-zeky.vz-araba { width: 175%; top: 2%; left: 58%; }
-.vz-rozet {
-  position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; border-radius: 50%;
-  display: grid; place-items: center; background: #fff; color: var(--vkp-renk, #1E4A33);
-  box-shadow: 0 2px 6px rgba(23,38,29,.18); z-index: 1;
+/* Simge: biraz daha büyük, kalın çizgili ve içi açık renkle dolu (iki ton) */
+#veliPanel .vkp-karo .vkp-ikon svg, .vkp-arka .vkp-sayfa-bas .vkp-ikon svg {
+  width: 25px !important; height: 25px !important; stroke-width: 2.1;
+  fill: color-mix(in srgb, var(--vkp-renk) 15%, transparent);
 }
-.vz-rozet svg, .vz-rozet [data-lucide] { width: 14px !important; height: 14px !important; }
-/* Üzerine gelince (telefonda dokununca) ZEKY büyür ve kutudan biraz yükselir */
-#veliPanel .vkp-karo:is(:hover, :focus-visible, :active) .vz-bust { overflow: visible; }
-#veliPanel .vkp-karo:is(:hover, :focus-visible, :active) .vz-karo-zeky { transform: translate(-50%, -16%) scale(1.18); }
-#veliPanel .vkp-karo.vkp-genis .vkp-ikon.vz-ikon { width: 56px; height: 56px; border-radius: 18px; margin: 0; }
+#veliPanel .vkp-karo:is(:hover, :focus-visible) .vkp-ikon { transform: translateY(-2px) rotate(-6deg) scale(1.06); }
+#veliPanel .vkp-karo.vkp-genis .vkp-ikon { margin: 0; }
 @media (max-width: 560px) {
-  #veliPanel .vkp-ikon.vz-ikon { width: 58px; height: 58px; border-radius: 18px; }
-  #veliPanel .vkp-karo.vkp-genis .vkp-ikon.vz-ikon { width: 50px; height: 50px; }
-  #veliPanel .vkp-genis .vkp-durum { padding-left: 62px; }
+  #veliPanel .vkp-karo .vkp-ikon { width: 46px; height: 46px; border-radius: 15px; }
+  #veliPanel .vkp-karo .vkp-ikon svg { width: 23px !important; height: 23px !important; }
+  #veliPanel .vkp-genis .vkp-durum { padding-left: 58px; }
 }
-@media (prefers-reduced-motion: reduce) { .vz-karo-zeky { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #veliPanel .vkp-karo .vkp-ikon { transition: none; } }
 
-/* Açılan pencerelerin başlığındaki simge kutusu da aynı ZEKY'yi taşır */
+/* ---------- ZEKY: yalnız açılan pencere ve alt sayfalarda ---------- */
+/* ZEKY ayakta, boydan görünür; altında hafif gölge, açılırken aşağıdan yükselir */
+.vz-kutu {
+  position: relative; display: block; flex-shrink: 0; height: var(--vz-boy, 88px); line-height: 0;
+  --vz-golge: color-mix(in srgb, var(--vkp-renk, #1E4A33) 22%, transparent);
+}
+.vz-kutu::before {
+  content: ""; position: absolute; left: 12%; right: 12%; bottom: -2px; height: 10px; border-radius: 50%;
+  background: radial-gradient(closest-side, var(--vz-golge), transparent);
+}
+.vz-kutu-resim {
+  position: relative; display: block; height: 100%; width: auto; max-width: none; pointer-events: none;
+  animation: vz-yuksel .55s cubic-bezier(.2,.9,.25,1.3) both;
+}
+@keyframes vz-yuksel { from { opacity: 0; transform: translateY(22%) scale(.9); } to { opacity: 1; transform: none; } }
+/* Arabalı ZEKY yatay bir resim: kutunun dibinde, daha kısa durur */
+.vz-kutu[data-vz-zeky="araba"] { display: flex; align-items: flex-end; }
+.vz-kutu[data-vz-zeky="araba"] .vz-kutu-resim { height: 74%; }
+@media (prefers-reduced-motion: reduce) { .vz-kutu-resim { animation: none; } }
+
+/* Karo penceresi: başlıkta simgenin yanında, kapat düğmesinden önce */
 .vkp-arka .vkp-sayfa { background: #F4F7F1; }
-.vkp-arka .vkp-sayfa-bas .vkp-ikon.vz-ikon { width: 58px; height: 58px; border-radius: 18px; }
+.vkp-arka .vkp-sayfa-bas .vkp-ikon { margin: 0; }
+.vkp-arka .vkp-sayfa-bas .vz-pencere-zeky { --vz-boy: 92px; margin: -10px 4px -8px auto; }
 .vkp-arka .vkp-tamam { background: #1E4A33; }
+@media (max-width: 380px) { .vkp-arka .vkp-sayfa-bas .vkp-ikon { display: none; } }
+/* Ödeme penceresi: ZEKY'li küçük başlık */
+.vz-govde-bas { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; }
+.vz-govde-bas h3 { margin: 0; font-family: var(--c-font-head, 'Quicksand', sans-serif); font-size: 18px; font-weight: 700; color: #17261D; }
+.vz-govde-bas .vz-pencere-zeky { --vz-boy: 84px; --vkp-acik: #DCEAF8; --vkp-renk: #24507A; }
 
-/* Boş durumlar: ZEKY kısa bir cümleyle */
+/* Alt sayfalar (Takvim, Sohbetler, Yemek Menüsü…): başlık satırının sağında */
+#veliPanel .ca-topbar.vz-zekyli { gap: 12px; }
+#veliPanel .ca-topbar .vz-baslik-zeky { --vz-boy: 84px; margin: -8px 6px -6px auto; --vkp-acik: #E8F3EC; --vkp-renk: #1E4A33; }
+#veliPanel .ca-topbar .vz-baslik-zeky[data-vz-zeky="takvim"], #veliPanel .ca-topbar .vz-baslik-zeky[data-vz-zeky="randevu"] { --vkp-acik: #E9F3FC; --vkp-renk: #2E6A9E; }
+#veliPanel .ca-topbar .vz-baslik-zeky[data-vz-zeky="mesaj"] { --vkp-acik: #E9EBF4; --vkp-renk: #2B3674; }
+#veliPanel .ca-topbar .vz-baslik-zeky[data-vz-zeky="asci"], #veliPanel .ca-topbar .vz-baslik-zeky[data-vz-zeky="karsilama"] { --vkp-acik: #FFF3D1; --vkp-renk: #B45309; }
+#veliPanel .ca-topbar .vz-baslik-zeky[data-vz-zeky="rehberlik"], #veliPanel .ca-topbar .vz-baslik-zeky[data-vz-zeky="kamera"] { --vkp-acik: #EDE9FE; --vkp-renk: #7C3AED; }
+#veliPanel .ca-topbar .vz-baslik-zeky[data-vz-zeky="hesap"] { --vkp-acik: #DCEAF8; --vkp-renk: #24507A; }
+@media (max-width: 420px) { #veliPanel .ca-topbar .vz-baslik-zeky { --vz-boy: 70px; } .vkp-arka .vkp-sayfa-bas .vz-pencere-zeky { --vz-boy: 80px; } }
+
+/* Bildirimler sayfasının girişi: megafonlu ZEKY ve açıklama yan yana */
+.vz-bant { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding: 8px 18px 8px 14px;
+  background: #FFF6EC; border: 1px solid #F6DFC6; border-radius: 20px; }
+.vz-bant .vbd-aciklama { margin: 0; color: #4A3A2A; }
+.vz-bant .vz-bant-zeky { --vz-boy: 78px; --vkp-acik: #FFE3C7; --vkp-renk: #C2410C; }
+
+/* Boş durumlar (yalnız açılan pencerelerde): ZEKY kısa bir cümleyle */
 .vz-bos { display: flex; align-items: center; gap: 14px; }
-.vz-bos-zeky { width: 64px; height: auto; flex-shrink: 0; }
+.vz-bos-zeky { width: 46px; height: auto; flex-shrink: 0; }
 .vz-bos > svg.lucide, .vz-bos > [data-lucide] { display: none; }
