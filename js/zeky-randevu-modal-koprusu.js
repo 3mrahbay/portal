@@ -31,7 +31,7 @@ import {
 import { kartOzeti } from './finans/core.js';
 import './zeky-galeri-filigran-koprusu.js?v=227';
 import './zeky-gozlem-modal-modern.js?v=1';
-import './zeky-randevu-veli-arayuz.js?v=1';
+import './zeky-randevu-veli-arayuz.js?v=2';
 
 
 // ── Veli randevu arayüzü ─────────────────────────────────────────────

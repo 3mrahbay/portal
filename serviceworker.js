@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v333-mukerrer-uyari";
+const CACHE_VERSION = "v334-ana-takvim";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -88,9 +88,10 @@ const PRECACHE = [
   "./stil/ogretmen-menu.css?v=1",
   "./stil/giris-sayfasi.css?v=5",
   "./js/giris-sayfasi.js?v=5",
-  "./stil/veli-tema.css?v=3",
+  "./stil/veli-tema.css?v=4",
   "./js/finans/veli-ay-seridi.js?v=1",
-  "./moduller/veli-zeky.js?v=v332-veli-sade",
+  "./moduller/veli-zeky.js?v=v334-ana-takvim",
+  "./moduller/veli-ana-takvim.js?v=v334-ana-takvim",
   "./stil/randevu-sayfalari.css?v=2",
   "./js/galeri-klasorleri.js?v=227",
   "./js/portal-galeri-klasor-ui.js?v=227",
@@ -155,7 +156,7 @@ const PRECACHE = [
   "./randevu-talepleri-callable.html",
   "./randevu-ayarlar.html",
   "./moduller/randevu-kayit-esitleme.js?v=2",
-  "./moduller/eksik-dersler.js?v=v333-mukerrer-uyari",
+  "./moduller/eksik-dersler.js?v=v334-ana-takvim",
   "./js/eksik-dersler.mjs?v=3",
   "./js/zeky-randevu-cutover-config.js",
   "./js/zeky-randevu-cutover-runtime.js",

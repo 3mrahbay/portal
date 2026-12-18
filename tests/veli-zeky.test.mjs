@@ -33,7 +33,7 @@ test('veli teması yalnız veli paneline, veli pencerelerine ve giriş penceresi
 
 test('giriş penceresi ve modül index.html içinde bağlı; giriş düğmesi kimliği değişmedi', () => {
   const html = oku('index.html');
-  assert.ok(html.includes('<link rel="stylesheet" href="stil/veli-tema.css?v=3">'));
+  assert.ok(html.includes('<link rel="stylesheet" href="stil/veli-tema.css?v=4">'));
   assert.ok(html.includes('modulYukle("veli-zeky").then(m => m && m.baslat());'));
   assert.ok(html.includes('class="modal gp-kapi"'));
   assert.ok(html.includes('id="googleSignInButton" class="btn-google" onclick="signInWithGoogle()"'));

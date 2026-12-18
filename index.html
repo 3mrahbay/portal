@@ -9435,7 +9435,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 <!-- Açılış (giriş) sayfası: stil/giris-sayfasi.css + js/giris-sayfasi.js -->
 <link rel="stylesheet" href="stil/giris-sayfasi.css?v=5">
 <!-- Veli teması: giriş penceresi + veli ana sayfası, giriş sayfasıyla aynı dil — stil/veli-tema.css + moduller/veli-zeky.js -->
-<link rel="stylesheet" href="stil/veli-tema.css?v=3">
+<link rel="stylesheet" href="stil/veli-tema.css?v=4">
 <link rel="stylesheet" href="stil/yonetim-gundemi.css?v=5">
 <link rel="stylesheet" href="stil/personel-sure.css?v=1">
 <link rel="stylesheet" href="stil/personel-nobet.css?v=1">
@@ -14811,7 +14811,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v333-mukerrer-uyari";
+window.PORTAL_SURUM = "v334-ana-takvim";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -14839,6 +14839,12 @@ window.PortalAPI = {
     };
   },
   galeriSinifYenile: () => setAktifVeliOgrenci(veliAktifOgrenci),
+  // Okul takvimi — veli ana sayfasındaki aylık takvim (moduller/veli-ana-takvim.js)
+  takvim: {
+    yukle: (zorla) => takvimEtkinlikleriYukle(!!zorla),
+    veliEtkinlikleri: () => takvimTumEtkinlikler().filter(e => takvimVeliyeUygunMu(e)),
+    tipEtiket: (tip) => String(TAKVIM_TIP_LABEL[tip] || "").replace(/^[^\p{L}]+/u, "")
+  },
   // Yardımcılar
   toast: (m, t) => { if (typeof showToast === "function") showToast(m, t); },
   lucide: () => { if (window.lucideYenile) window.lucideYenile(); },
@@ -19087,6 +19093,7 @@ function veliRenderYeniApp() {
   if (caEkran === "egp") { caEgpYukle(); }
   if (caEkran === "profil") { setTimeout(() => { try { caProfilDoldur(); } catch(e) { console.warn(e); } }, 60); }
   if (caEkran === "home" || !caEkran) caEgpKartDoldur();
+  if (caEkran === "home" || !caEkran) modulYukle("veli-ana-takvim").then(m => m && m.ciz("caHomeAyTakvim")).catch(e => console.warn(e));
   if (caEkran === "home" || !caEkran) { try { setTimeout(() => { caHomeTakvimOnizlemeRender(); caHomeEgitimOzetRender(); caHomeMesajlariDoldur(); caHomeGunlukDoldur(); caHomeRandevulariDoldur(); caHomeOryantasyonDoldur(); caHomeHavaDoldur(); caHomeYolDoldur(); veliOkulZiliDoldur(); modulYukle("sabah-girisi").then(m => m && m.veliKart("veliSabahGirisiKart")); modulYukle("veli-izinleri").then(m => m && m.veliKart("veliIzinKart")); modulYukle("pickup-yetkilileri").then(m => m && m.veliKart("veliPickupYetkiKart")); modulYukle("geri-bildirim").then(m => { if (!m) return; m.memnuniyetPopupKontrol(); m.veliBelgeUyari?.("caHomeBelgeUyari"); }); modulYukle("veli-ani-video").then(m => m && m.anaSayfaUyari("caHomeAniVideo")); modulYukle("ogrenci-etkinlik-onayi").then(m => m && m.veliKart("caHomeOgrenciEtkinlik")); }, 100); } catch(e) { console.warn(e); } }
   // Lucide ikonları her render sonrası yeniden çizilmeli; aksi halde
   // <i data-lucide> etiketleri boş kutu olarak kalıyordu.
@@ -20939,6 +20946,9 @@ function caHomeHTML() {
 
       <!-- EGP · Ebeveyn Geliştirme Programı (Kitap Kulübü kartının yerine) — js/egp/egp.mjs, ZEKY ile ortak -->
       <div id="caHomeEgp"></div>
+      <!-- Aylık takvim: Günlük Akış'tan hemen önce (Günlük Akış .ca-dash'in ilk kartı — js/zeky-veli-ogrenme-deneyimi.js).
+           Günlere dokunulur: o günün planı, randevu iste, izin bildir — moduller/veli-ana-takvim.js -->
+      <div id="caHomeAyTakvim"></div>
       <!-- Dashboard: değişen yükseklikli kartlar (masonry) -->
       <div class="ca-dash">
 

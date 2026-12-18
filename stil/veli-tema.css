@@ -189,3 +189,145 @@
 .vz-bos { display: flex; align-items: center; gap: 14px; }
 .vz-bos-zeky { width: 46px; height: auto; flex-shrink: 0; }
 .vz-bos > svg.lucide, .vz-bos > [data-lucide] { display: none; }
+
+/* ============================================================
+   ANA SAYFADA AYLIK TAKVİM — moduller/veli-ana-takvim.js
+   "Günlük işlemler"in üstünde; günlere dokunulur, gün penceresinde plan + randevu/izin.
+   ============================================================ */
+#veliPanel .vat {
+  display: block; margin: 4px 0 18px; padding: 18px 18px 14px;
+  background: #fff; border: 1px solid #E1E8DD; border-radius: 22px; box-shadow: 0 1px 2px rgba(23,38,29,.05);
+}
+#veliPanel .vat-bas { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+#veliPanel .vat-baslik { min-width: 0; }
+#veliPanel .vat-baslik h3 { margin: 0; font-family: var(--c-font-head); font-size: 22px; font-weight: 700; color: #8A968E; letter-spacing: -.01em; }
+#veliPanel .vat-baslik .vat-ay { color: #17261D; }
+#veliPanel .vat-ipucu { display: flex; align-items: flex-start; gap: 7px; margin: 5px 0 0; font-size: 13px; line-height: 1.4; color: #2F6B45; }
+#veliPanel .vat-ipucu svg { flex-shrink: 0; margin-top: 1px; }
+#veliPanel .vat-gezinme { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+#veliPanel .vat-ok, #veliPanel .vat-bugun-dugme {
+  height: 38px; border: 1.5px solid #DDE5D8; background: #fff; color: #17261D; border-radius: 12px; cursor: pointer; font: inherit;
+}
+#veliPanel .vat-ok { width: 38px; display: grid; place-items: center; }
+#veliPanel .vat-bugun-dugme { padding: 0 12px; font-size: 13px; font-weight: 700; }
+#veliPanel :is(.vat-ok, .vat-bugun-dugme):hover { background: #F4F7F1; }
+#veliPanel .vat-govde { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 18px; align-items: start; }
+
+/* Ay ızgarası */
+#veliPanel .vat-izgara { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+#veliPanel .vat-gb { padding: 0 0 6px 8px; font-size: 11.5px; font-weight: 700; color: #66756B; }
+#veliPanel .vat-gb-hs { color: #A3AEA6; }
+#veliPanel .vat-gun {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; min-height: 66px;
+  padding: 7px 7px 8px; border: 0; border-radius: 14px; background: transparent; font: inherit; color: #17261D; text-align: left; cursor: pointer;
+  transition: background .15s, box-shadow .15s;
+}
+#veliPanel .vat-gun:hover { background: #F4F7F1; }
+#veliPanel .vat-gun:focus-visible { outline: 3px solid #9DBFA8; outline-offset: 1px; }
+#veliPanel .vat-no { display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: 50%; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#veliPanel .vat-hs { background: #FAFBF9; }
+#veliPanel .vat-hs .vat-no { color: #8A968E; }
+#veliPanel .vat-tatil { background: #FDF1EF; }
+#veliPanel .vat-tatil .vat-no { color: #C2413B; }
+#veliPanel .vat-gecmis { opacity: .55; }
+#veliPanel .vat-dis { opacity: .32; }
+#veliPanel .vat-bugun .vat-no { background: #1E4A33; color: #fff; }
+#veliPanel .vat-bugun { box-shadow: inset 0 0 0 1.5px #1E4A33; }
+#veliPanel .vat-etiket {
+  display: block; max-width: 100%; padding: 2px 6px; border-radius: 6px; background: var(--a); color: var(--r);
+  font-size: 11px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#veliPanel .vat-noktalar { display: flex; gap: 3px; margin-top: auto; padding-left: 2px; }
+#veliPanel .vat-noktalar i { width: 6px; height: 6px; border-radius: 50%; background: var(--r); }
+
+/* Yaklaşanlar */
+#veliPanel .vat-yan { display: flex; flex-direction: column; gap: 8px; padding: 14px; background: #F4F7F1; border-radius: 18px; }
+#veliPanel .vat-yan h4 { margin: 0 0 2px; font-family: var(--c-font-head); font-size: 15px; font-weight: 700; color: #17261D; }
+#veliPanel .vat-yakin { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+#veliPanel .vat-yakin button {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px; border: 0; border-radius: 14px; background: #fff;
+  font: inherit; text-align: left; color: #17261D; cursor: pointer; box-shadow: 0 1px 2px rgba(23,38,29,.05);
+}
+#veliPanel .vat-yakin button:hover { box-shadow: 0 6px 14px rgba(23,38,29,.08); }
+#veliPanel .vat-yakin-tarih { width: 42px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; padding: 5px 0; border-radius: 11px; background: var(--a); color: var(--r); }
+#veliPanel .vat-yakin-tarih b { font-size: 17px; line-height: 1; } #veliPanel .vat-yakin-tarih small { font-size: 10.5px; font-weight: 700; margin-top: 2px; }
+#veliPanel .vat-yakin-metin { min-width: 0; display: flex; flex-direction: column; }
+#veliPanel .vat-yakin-metin strong { font-size: 13.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#veliPanel .vat-yakin-metin small { font-size: 12px; color: #66756B; }
+#veliPanel .vat-yakin-bos { margin: 0; font-size: 13px; line-height: 1.5; color: #66756B; }
+#veliPanel .vat-tum {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; margin-top: 2px; border: 1.5px solid #DDE5D8;
+  border-radius: 12px; background: #fff; color: #1E4A33; font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+}
+#veliPanel .vat-lejant { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 12px; font-size: 12px; color: #66756B; }
+#veliPanel .vat-lejant span { display: inline-flex; align-items: center; gap: 6px; }
+#veliPanel .vat-lejant i { width: 8px; height: 8px; border-radius: 50%; background: var(--r); }
+
+/* Takvim ana sayfadayken "Takvim" karosu tekrar olmasın */
+#veliPanel #cicekAppRoot:has(#caHomeAyTakvim.vat) .vkp-karo[data-vkp-karo="takvim"] { display: none !important; }
+
+@media (max-width: 760px) {
+  #veliPanel .vat { padding: 14px 12px 12px; border-radius: 20px; }
+  #veliPanel .vat-bas { margin-bottom: 10px; }
+  #veliPanel .vat-baslik h3 { font-size: 20px; }
+  #veliPanel .vat-ipucu { font-size: 12.5px; }
+  #veliPanel .vat-govde { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  #veliPanel .vat-izgara { gap: 2px; }
+  #veliPanel .vat-gb { padding: 0 0 4px; text-align: center; font-size: 11px; }
+  #veliPanel .vat-gun { align-items: center; min-height: 48px; padding: 5px 2px 6px; gap: 3px; border-radius: 12px; }
+  #veliPanel .vat-etiket { display: none; }
+  #veliPanel .vat-noktalar { margin-top: 0; padding: 0; justify-content: center; min-height: 6px; }
+  #veliPanel .vat-gezinme .vat-bugun-dugme { display: none; }
+  #veliPanel .vat-yan { padding: 12px; }
+}
+@media (max-width: 380px) { #veliPanel .vat-no { min-width: 24px; height: 24px; font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { #veliPanel .vat-gun { transition: none; } }
+
+/* Gün penceresi */
+.vkp-arka .vat-tarih-rozet { flex-direction: column; gap: 0; line-height: 1; color: #2E6A9E; }
+.vkp-arka .vat-tarih-rozet b { font-family: var(--c-font-head, 'Quicksand', sans-serif); font-size: 20px; font-weight: 700; }
+.vkp-arka .vat-tarih-rozet small { margin-top: 2px; font-size: 11px; font-weight: 700; }
+.vkp-arka .vat-sayfa .vkp-govde { display: flex; flex-direction: column; gap: 14px; }
+.vkp-arka .vat-kayitlar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.vkp-arka .vat-kayit {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border: 0; border-left: 4px solid var(--r);
+  border-radius: 16px; background: #fff; font: inherit; text-align: left; color: #17261D;
+}
+.vkp-arka button.vat-kayit { cursor: pointer; } .vkp-arka button.vat-kayit:hover { box-shadow: 0 6px 14px rgba(23,38,29,.08); }
+.vkp-arka .vat-kayit > svg:last-child { flex-shrink: 0; color: #A3AEA6; }
+.vkp-arka .vat-kayit-ikon { width: 38px; height: 38px; flex-shrink: 0; display: grid; place-items: center; border-radius: 12px; background: var(--a); color: var(--r); }
+.vkp-arka .vat-kayit-metin { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vkp-arka .vat-kayit-metin strong { font-size: 15px; line-height: 1.3; }
+.vkp-arka .vat-kayit-metin small { font-size: 12.5px; color: #66756B; line-height: 1.4; }
+.vkp-arka .vat-bos { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #fff; color: #66756B; font-size: 14px; }
+.vkp-arka .vat-not { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 14px; border-radius: 14px; background: #EEF3F8; color: #2E4A66; font-size: 13px; line-height: 1.5; }
+.vkp-arka .vat-not svg { flex-shrink: 0; margin-top: 1px; }
+.vkp-arka .vat-planla h4 { margin: 0 0 8px; font-family: var(--c-font-head, 'Quicksand', sans-serif); font-size: 15px; font-weight: 700; color: #17261D; }
+.vkp-arka .vat-eylemler { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.vkp-arka .vat-eylem {
+  display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px; border: 1.5px solid #E1E8DD; border-radius: 16px; background: #fff;
+  font: inherit; text-align: left; color: #17261D; cursor: pointer; transition: border-color .15s, box-shadow .15s;
+}
+.vkp-arka .vat-eylem:hover { border-color: var(--r); box-shadow: 0 0 0 3px color-mix(in srgb, var(--r) 12%, transparent); }
+.vkp-arka .vat-eylem-ikon { width: 42px; height: 42px; flex-shrink: 0; display: grid; place-items: center; border-radius: 13px; background: var(--a); color: var(--r); }
+.vkp-arka .vat-eylem > span:last-child { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.vkp-arka .vat-eylem strong { font-size: 14.5px; } .vkp-arka .vat-eylem small { font-size: 12px; color: #66756B; line-height: 1.35; }
+.vkp-arka .vat-izin-form { margin-top: 10px; padding: 14px; border-radius: 16px; background: #fff; border: 1.5px solid #E5DEFA; display: flex; flex-direction: column; gap: 12px; }
+.vkp-arka .vat-izin-form[hidden] { display: none; }
+.vkp-arka .vat-sebepler { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
+.vkp-arka .vat-sebepler legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 700; color: #17261D; }
+.vkp-arka .vat-sebep { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 1.5px solid #E1E8DD; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: #17261D; cursor: pointer; background: #fff; }
+.vkp-arka .vat-sebep input { position: absolute; opacity: 0; pointer-events: none; }
+.vkp-arka .vat-sebep:has(input:checked) { background: #7C3AED; border-color: #7C3AED; color: #fff; }
+.vkp-arka .vat-sebep:has(input:focus-visible) { outline: 3px solid #C9B8F5; outline-offset: 1px; }
+.vkp-arka .vat-form-satir { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.vkp-arka .vat-izin-form :is(.vat-form-satir label, .vat-form-not) > span { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 700; color: #66756B; }
+.vkp-arka .vat-izin-form label em { font-style: normal; font-weight: 500; color: #A3AEA6; }
+.vkp-arka .vat-izin-form input:not([type="radio"]) { width: 100%; box-sizing: border-box; min-height: 44px; padding: 8px 12px; border: 1.5px solid #DDE5D8; border-radius: 12px; font: inherit; font-size: 15px; background: #fff; color: #17261D; }
+.vkp-arka .vat-izin-form input:disabled { background: #F4F7F1; color: #66756B; }
+.vkp-arka .vat-form-dugmeler { display: flex; gap: 8px; }
+.vkp-arka .vat-form-dugmeler .vkp-tamam { background: #7C3AED; }
+@media (max-width: 520px) {
+  .vkp-arka .vat-eylemler { grid-template-columns: minmax(0, 1fr); }
+  .vkp-arka .vat-form-satir { grid-template-columns: minmax(0, 1fr); }
+}
