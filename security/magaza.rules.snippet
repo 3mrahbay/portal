@@ -1,0 +1,58 @@
+    // ====== OKUL MAĞAZASI (store.bircicekkoleji.com + portal moduller/magaza.js · 18 Ara 2026) ======
+    // Satış yok: veli ürün/beden/fiyat görür ve okula TALEP gönderir; ödeme ve teslim okulda.
+    // Ürün ve ayar: onaylı veli ve mağaza ekibi okur; yalnız mağaza ekibi yazar.
+    // Talep: veli yalnız kendi e-postasıyla, yalnız kendi çocukları adına, "talep" durumunda oluşturur;
+    //   yalnız kendi taleplerini okur; okul onaylamadan önce yalnız geri çekebilir (talep → iptal).
+    // Mağaza ekibi: admin, kurucu_mudur, mudur, muhasebe (portal SEKME_YETKILERI.magaza ile birebir).
+    // Veli hiçbir personel bilgisini görmez; bu belgelerde personel iletişim bilgisi yoktur.
+    function mgEkip() {
+      return isAdmin() || (isPersonel() && personelRol() in ['kurucu_mudur', 'mudur', 'muhasebe']);
+    }
+    match /magazaUrunleri/{urunId} {
+      allow read: if mgEkip() || onayliVeli();
+      allow create, update: if mgEkip() && request.resource.data.tur in ['kiyafet', 'materyal', 'kitap']
+        && request.resource.data.ad is string && request.resource.data.ad.size() <= 80
+        && request.resource.data.fiyat is number && request.resource.data.fiyat >= 0;
+      allow delete: if mgEkip();
+    }
+    match /magazaAyar/{belge} {
+      allow read: if mgEkip() || onayliVeli();
+      allow write: if mgEkip() && belge == 'genel';
+    }
+    match /magazaTalepleri/{talepId} {
+      function mgCocuk(ids, i) {
+        return ids.size() <= i || (ids[i] is string && veliOgrencisi(ids[i]));
+      }
+      function mgVeliTalebi(d) {
+        return d.keys().hasOnly(['no', 'veliEmail', 'veliAd', 'ogrenciIds', 'satirlar', 'teslim', 'not',
+            'durum', 'toplam', 'kaynak', 'gecmis', 'olusturuldu', 'guncellendi'])
+          && d.keys().hasAll(['no', 'veliEmail', 'ogrenciIds', 'satirlar', 'teslim', 'durum', 'olusturuldu'])
+          && d.no == talepId && talepId.size() <= 20
+          && d.veliEmail == userEmail()
+          && d.durum == 'talep'
+          && d.teslim in ['danisma', 'canta']
+          && d.satirlar is list && d.satirlar.size() >= 1 && d.satirlar.size() <= 40
+          && d.ogrenciIds is list && d.ogrenciIds.size() >= 1 && d.ogrenciIds.size() <= 4
+          && mgCocuk(d.ogrenciIds, 0) && mgCocuk(d.ogrenciIds, 1) && mgCocuk(d.ogrenciIds, 2) && mgCocuk(d.ogrenciIds, 3)
+          && d.get('not', '') is string && d.get('not', '').size() <= 500
+          && d.get('veliAd', '') is string && d.get('veliAd', '').size() <= 120
+          && d.get('toplam', 0) is number
+          && d.get('gecmis', {}) is map && d.get('gecmis', {}).keys().hasOnly(['alindi'])
+          && d.olusturuldu == request.time;
+      }
+      allow read: if mgEkip() || (isVeli() && resource.data.veliEmail == userEmail());
+      allow create: if isVeli() && mgVeliTalebi(request.resource.data);
+      // Veli: yalnız okul onaylamadan önce geri çekme
+      allow update: if isVeli() && resource.data.veliEmail == userEmail()
+        && resource.data.durum == 'talep' && request.resource.data.durum == 'iptal'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['durum', 'gecmis', 'guncellendi']);
+      // Okul: durum, not, stok işareti; velinin kimliği ve satırları değişmez
+      allow update: if mgEkip()
+        && request.resource.data.veliEmail == resource.data.veliEmail
+        && request.resource.data.ogrenciIds == resource.data.ogrenciIds
+        && request.resource.data.satirlar == resource.data.satirlar
+        && request.resource.data.durum in ['talep', 'onaylandi', 'hazir', 'teslim', 'iptal', 'red']
+        && request.resource.data.get('okulNotu', '') is string && request.resource.data.get('okulNotu', '').size() <= 300
+        && request.resource.data.get('redNeden', '') is string && request.resource.data.get('redNeden', '').size() <= 300;
+      allow delete: if isAdmin();
+    }

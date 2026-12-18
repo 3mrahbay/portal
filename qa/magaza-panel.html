@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mağaza paneli · deneme</title>
+<!-- Yalnız yerel deneme: Firebase yerine tests/qa sahte modülleri yönlendirilir (Playwright). Canlıda kullanılmaz. -->
+<style>body{font-family:'DM Sans',system-ui,sans-serif;background:#F4F7F1;margin:0;padding:16px}#rozet{display:inline-block;background:#f59e0b;border-radius:9px;padding:0 6px}</style>
+</head><body>
+<p>Sol menü rozeti: <span id="magazaMenuRozet" style="display:none">0</span></p>
+<div id="kap"></div>
+<div id="tst" role="status"></div>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<script type="module">
+import * as fb from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+const auth = getAuth(), db = fb.getFirestore();
+window.__mailler = []; window.__toastlar = [];
+window.PortalAPI = {
+  auth, db, fb,
+  toast: (m, t) => { window.__toastlar.push(m); document.getElementById("tst").textContent = m; },
+  lucide: () => window.lucide && window.lucide.createIcons && window.lucide.createIcons(),
+  mail: { gonder: async o => { window.__mailler.push(o); return { success: true }; }, sablon: (b, i) => "<h1>" + b + "</h1>" + i },
+  medya: { yukle: async () => ({ url: "https://bircicek.b-cdn.net/magaza/ornek.jpg" }) }
+};
+const m = await import("../moduller/magaza.js");
+await m.panelRender("kap"); m.rozetBaslat(); window.__hazir = true;
+</script></body></html>

@@ -9876,6 +9876,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <button class="side-item" data-modul="pdr" onclick="modulSec('pdr')"><span class="side-ikon"><i data-lucide="brain"></i></span><span class="side-ad">PDR</span></button>
         <a class="side-item" data-bk-manage hidden href="kitap-kulubu-yonetim.html"><span class="side-ikon"><i data-lucide="library"></i></span><span class="side-ad">Kitap Kulübü Yönetimi</span></a>
         <button class="side-item" data-modul="muhasebe" onclick="modulSec('muhasebe')"><span class="side-ikon"><i data-lucide="wallet"></i></span><span class="side-ad">Muhasebe</span></button>
+        <button class="side-item" data-modul="magaza" onclick="modulSec('magaza')"><span class="side-ikon"><i data-lucide="shirt"></i></span><span class="side-ad">Mağaza</span><span class="modul-rozet" id="magazaMenuRozet" aria-label="Yeni mağaza talebi" style="display:none;">0</span></button>
         <button class="side-item" data-modul="profilim" onclick="modulSec('profilim')"><span class="side-ikon"><i data-lucide="user-circle"></i></span><span class="side-ad">Profilim</span></button>
         <button class="side-item" data-modul="denetim" onclick="modulSec('denetim')"><span class="side-ikon"><i data-lucide="clipboard-check"></i></span><span class="side-ad">MEB Denetim</span></button>
         <button class="side-item" data-modul="webSitesi" onclick="modulSec('webSitesi')"><span class="side-ikon"><i data-lucide="globe"></i></span><span class="side-ad">Web Sitesi</span></button>
@@ -9932,6 +9933,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
       <button class="tab" data-tab="gorusmeNotlari" id="tab-gorusmeNotlari-btn" style="display:none;"><i data-lucide="notebook-text"></i> Görüşme Notları</button>
       <button class="tab" data-tab="danismaRandevu" id="tab-danismaRandevu-btn" style="display:none;"><i data-lucide="calendar-clock"></i> Aday Randevuları</button>
       <button class="tab" data-tab="webSitesi" id="tab-webSitesi-btn" style="display:none;"><i data-lucide="globe"></i> Web Sitesi</button>
+      <button class="tab" data-tab="magaza" id="tab-magaza-btn" style="display:none;"><i data-lucide="shirt"></i> Mağaza</button>
       <button class="tab" data-tab="pdr" id="tab-pdr-btn" style="display:none;"><i data-lucide="brain"></i> PDR</button>
       <button class="tab" data-tab="galeri" id="tab-galeri-btn" style="display:none;"><i data-lucide="image"></i> Galeri</button>
       <button class="tab" data-tab="profilim" id="tab-profilim-btn" style="display:none;"><i data-lucide="user-circle"></i> Profilim</button>
@@ -10763,6 +10765,19 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <p style="opacity:.92; font-size:14px; margin:0;">Okul gezisi ve tanışma randevuları. Kim geldi, kim kayıt oldu, bizi nereden duydular.</p>
       </div>
       <div id="danismaRandevuIcerik">
+        <div class="loading"><div class="spinner"></div><p>Yükleniyor...</p></div>
+      </div>
+    </div>
+
+    <!-- ============ OKUL MAĞAZASI — moduller/magaza.js (veli sitesi: store.bircicekkoleji.com) ============ -->
+    <div class="tab-panel" id="tab-magaza">
+      <div style="background:linear-gradient(135deg,#2D5E3E 0%,#4A7C59 100%); border-radius:20px; padding:22px 26px; margin-bottom:18px; color:#fff;">
+        <div style="font-size:11px; font-weight:700; letter-spacing:1.8px; opacity:.85; display:flex; align-items:center; gap:7px;">
+          <i data-lucide="shirt" style="width:15px;height:15px;"></i> OKUL MAĞAZASI</div>
+        <h2 style="font-family:var(--font-display,'Quicksand',sans-serif); font-weight:700; font-size:25px; margin:8px 0 6px;">Mağaza</h2>
+        <p style="opacity:.92; font-size:14px; margin:0;">Velilerin kıyafet talepleri, ürünler, stok ve ayarlar. Satış yok: ödeme ve teslim okulda.</p>
+      </div>
+      <div id="magazaIcerik">
         <div class="loading"><div class="spinner"></div><p>Yükleniyor...</p></div>
       </div>
     </div>
@@ -14629,7 +14644,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v321-kart-tasarim";
+window.PORTAL_SURUM = "v322-magaza";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15277,6 +15292,8 @@ const SEKME_YETKILERI = {
   gunlukRapor: ["kurucu_mudur", "mudur", "egitim_koordinator", "ogretmen"],
   programBelgeleme: ["kurucu_mudur", "mudur", "egitim_koordinator"],
   geriBildirim: ["kurucu_mudur", "mudur", "egitim_koordinator"],
+  // Okul mağazası (store.bircicekkoleji.com talepleri, ürün/stok/ayar): Rules magaza bloğu ile birebir (18 Ara 2026)
+  magaza:      ["kurucu_mudur", "mudur", "muhasebe"],
   // Veli Katılımı: velilerin giriş ve gezinme kayıtları — yalnız kurucu müdür (Rules ile birebir)
   veliKatilim: ["kurucu_mudur"],
   // Görüşme notları: velilere kapalı; öğretmen yalnız kendi sınıfını görür (Rules ile birebir)
@@ -18116,6 +18133,8 @@ onAuthStateChanged(auth, async (user) => {
       modulYukle("gorusme-notlari").then(m => m && m.bildirimBaslat && m.bildirimBaslat());
       // Veli "Yola çıktık" / "Almaya geliyorum" → ilgili personele tek seferlik açılır pencere — moduller/personel-anlik-bildirim.js
       modulYukle("personel-anlik-bildirim").then(m => m && m.baslat && m.baslat());
+      // Okul mağazası: sol menüde yeni talep sayısı + yeni talep gelince bildirim — moduller/magaza.js
+      if (sekmeyeErisim("magaza")) modulYukle("magaza").then(m => m && m.rozetBaslat && m.rozetBaslat());
       try { solMenuyuRoleGoreAyarla(); } catch(e) { console.warn(e); }
 
       // Ana sayfanın ağır kartlarını öğrenci/dönem verileri gelmeden başlatma.
@@ -45228,6 +45247,7 @@ const MODUL_HARITASI = {
   programBelgeleme: { tablar: ["programBelgeleme"], varsayilan: "programBelgeleme", ad: "Evrak Takibi" },
   geriBildirim: { tablar: ["geriBildirim"], varsayilan: "geriBildirim", ad: "Geri Bildirim" },
   veliKatilim: { tablar: ["veliKatilim"], varsayilan: "veliKatilim", ad: "Veli Katılımı" },
+  magaza:      { tablar: ["magaza"],      varsayilan: "magaza",      ad: "Mağaza" },
   gorusmeNotlari: { tablar: ["gorusmeNotlari"], varsayilan: "gorusmeNotlari", ad: "Görüşme Notları" },
   galeri:      { tablar: ["galeri"],     varsayilan: "galeri", ad: "Galeri" },
   duyurular:   { tablar: ["duyurular"], varsayilan: "duyurular", ad: "Duyurular" },
@@ -45470,6 +45490,11 @@ document.querySelectorAll(".tab").forEach(tab => {
     // Aday Randevuları sekmesi açıldı
     if (tab.dataset.tab === "danismaRandevu") {
       setTimeout(() => { modulYukle("danisma-randevulari").then(m => m && m.panelRender("danismaRandevuIcerik")); }, 50);
+    }
+
+    // Mağaza sekmesi açıldı
+    if (tab.dataset.tab === "magaza") {
+      setTimeout(() => { modulYukle("magaza").then(m => m && m.panelRender("magazaIcerik")); }, 50);
     }
 
     // Web Sitesi sekmesi açıldı (yalnız iki yetkili hesap)
