@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {KESIM_BAYRAGI, KESIM_ORTAMI, eylemler, hataMetni, kapatmaYetkili, kesimDurumu, kesimEngeli, kesimYetkili} from '../js/finans/invoices/kesim.js';
-import {durdurmaliMi, sirayla, topluAdaylar, uygunMu} from '../js/finans/invoices/toplu.js';
+import {KESIM_BAYRAGI, KESIM_ORTAMI, adimlar, adimlarHtml, eylemler, hataMetni, kapatmaYetkili, kesimDurumu, kesimEngeli, kesimYetkili} from '../js/finans/invoices/kesim.js';
+import {durdurmaliMi, gonderimAlindi, sirayla, topluAdaylar, uygunMu} from '../js/finans/invoices/toplu.js';
 
 const kesim = readFileSync(new URL('../js/finans/invoices/kesim.js', import.meta.url), 'utf8');
 const workspace = readFileSync(new URL('../js/finans/invoices/workspace.js', import.meta.url), 'utf8');
@@ -131,12 +131,12 @@ test('özellik anahtarı varsayılan kapalı; pencereye kesim bölümü eklenir'
   assert.match(index, /isbasiFaturaKes: false/);
   assert.match(index, /const yonetilebilir = \["mesajResimEkleme", "isbasiFaturaKes"\];/);
   assert.match(workspace, /<section class="ft-bolum ft-kesim" data-kesim hidden><\/section>/);
-  assert.match(workspace, /import\('\.\/kesim\.js\?v=3'\)\.then\(m=>m\.kesimBolumu\(dialog\.querySelector\('\[data-kesim\]'\),ctx,d,\{kirli:\(\)=>kirli\}\)\)/);
+  assert.match(workspace, /import\('\.\/kesim\.js\?v=7'\)\.then\(m=>m\.kesimBolumu\(dialog\.querySelector\('\[data-kesim\]'\),ctx,d,\{kirli:\(\)=>kirli,yenile:mesaj=>\{bekleyenMesaj=mesaj;dialog\.close\(\);\}\}\)\)/);
   // Kesim bölümündeki alanlar "kaydedilmemiş değişiklik" sayılmaz
   assert.match(workspace, /if\(!e\.target\.closest\('\[data-kesim\]'\)\)kirli=true;/);
   // Toplu fatura düğmesi gizli başlar; yalnız bayrak açıkken görünür
   assert.match(sayfa, /data-toplu hidden>🧾 Toplu fatura</);
-  assert.match(sayfa, /import\('\.\/kesim\.js\?v=3'\)\.then\(k => k\.kesimAcikMi\(ctx\)\)/);
+  assert.match(sayfa, /import\('\.\/kesim\.js\?v=7'\)\.then\(k => k\.kesimAcikMi\(ctx\)\)/);
   assert.match(toplu, /if \(!\(await kesimAcikMi\(ctx\)\)\) return;/);
 });
 
@@ -160,4 +160,78 @@ test('banka eşleştirmesi uyarıdır: yoksa kontrolü engellemez, varsa tutarl�
   const [iyi] = candidates({gelirler: [m], ogrenciler: [ogr], mutabakatlar: [{...kotu, tahsilatTutar: 37000, bankaTutar: 37000}]}, now);
   assert.deepEqual(iyi.blockers, []);
   assert.match(workspace, /d\.bankaEslesmesiYok&&`<p class="dikkat"><b>Banka eşleştirmesi yok\.<\/b>/);
+});
+
+test('GİB gönderimi: imza sırası "gönderildi" gösterilmez; silme ve iptal kapalı', () => {
+  const sira = kesimDurumu({durum: 'olusturuldu', gibDurumu: 'kuyrukta', ortam: 'test'});
+  assert.equal(sira.ton, 'dikkat');
+  assert.equal(sira.baslik, 'İmza sırasında');
+  assert.doesNotMatch(sira.aciklama, /resmileşti/);
+  assert.equal(sira.kisa, 'Sırada');
+  const iletildi = kesimDurumu({durum: 'olusturuldu', gibDurumu: 'gonderildi'});
+  assert.equal(iletildi.baslik, "GİB'e iletildi");
+  assert.match(iletildi.aciklama, /doğrulandı/);
+  const e = (y, c) => Object.entries(eylemler(y, c)).filter(([, v]) => v).map(([k]) => k).sort();
+  assert.deepEqual(e({durum: 'olusturuldu', gibDurumu: 'kuyrukta'}, {rol: 'kurucu_mudur'}), []);
+  assert.equal(uygunMu('gonder', {durum: 'olusturuldu', gibDurumu: 'kuyrukta'}, {rol: 'muhasebe'}), false);
+  assert.equal(gonderimAlindi({gibDurumu: 'kuyrukta'}), true);
+  assert.equal(gonderimAlindi({gibDurumu: 'reddedildi'}), false);
+  assert.equal(durdurmaliMi({yanit: {durum: 'olusturuldu', gibDurumu: 'kuyrukta'}, mod: 'gonder'}), false);
+});
+
+test('adım çizelgesi: yapılan adım ✓ ve kim/ne zaman, sıradaki adım vurgulu, sonrası soluk', () => {
+  const hal = y => adimlar(y).map(a => a.hal);
+  assert.deepEqual(hal({durum: 'yok'}), ['aktif', 'bekliyor']);
+  assert.deepEqual(hal({durum: 'gonderiliyor'}), ['isleniyor', 'bekliyor']);
+  assert.deepEqual(hal({durum: 'reddedildi'}), ['hata', 'bekliyor']);
+  assert.deepEqual(hal({durum: 'olusturuldu'}), ['tamam', 'aktif']);
+  assert.deepEqual(hal({durum: 'olusturuldu', gibDurumu: 'kuyrukta'}), ['tamam', 'uyari']);
+  assert.deepEqual(hal({durum: 'olusturuldu', gibDurumu: 'gonderildi'}), ['tamam', 'tamam']);
+  assert.deepEqual(hal({durum: 'olusturuldu', gibDurumu: 'reddedildi'}), ['tamam', 'hata']);
+  assert.deepEqual(hal({durum: 'iptal'}), ['tamam', 'tamam', 'iptal']);
+  const zaman = Date.UTC(2026, 11, 17, 7, 42);   // 10:42 İstanbul
+  const [a1, a2] = adimlar({durum: 'olusturuldu', gibDurumu: 'kuyrukta', faturaNo: 'REC2026000000647', kesimZamani: zaman, kesen: 'emrah@okul.com', gibZamani: zaman, gonderen: 'emrah@okul.com'});
+  assert.match(a1.not, /No REC2026000000647 · 17 Ara.*10:42 · emrah@okul\.com/);
+  assert.match(a2.not, /İmza sırasında · doğrulanıyor · 17 Ara/);
+  assert.match(adimlarHtml({durum: 'olusturuldu'}), /data-hal="tamam"[\s\S]*data-hal="aktif"/);
+  assert.match(adimlarHtml({durum: 'yok', faturaNo: '<x>'}), /^<ol class="ft-adimlar">/);
+});
+
+test('düğmeye basınca: yükleme çubuğu, dönen işaret, işlem adı; gecikmede uyarı; toplu satır satır', async () => {
+  for (const etiket of ["İşbaşı'nda taslak oluşturuluyor…", "GİB'e gönderiliyor…", 'İptal ediliyor…', 'Siliniyor…', "İşbaşı'na soruluyor…"]) assert.ok(kesim.includes(etiket), etiket);
+  assert.match(kesim, /data-yukleme hidden/);
+  assert.match(kesim, /İşbaşı yanıt vermekte gecikiyor/);
+  assert.match(kesim, /export const YAVAS_MS = 20000/);
+  assert.match(toplu, /İşleniyor…/);
+  assert.match(toplu, /Pencereyi kapatmayın/);
+  // Toplu: her satır başlamadan önce bildirilir
+  const basla = [];
+  const a = hazir({id: 'a'.repeat(64)}), b = hazir({id: 'b'.repeat(64)});
+  const r = await sirayla({secilenler: [a, b], mod: 'gonder', bekle: async () => {}, basladi: (id, i) => basla.push([id, i]),
+    cagri: async () => ({durum: 'olusturuldu', gibDurumu: 'kuyrukta'})});
+  assert.deepEqual(basla, [[a.id, 0], [b.id, 1]]);
+  assert.deepEqual([r.basarili, r.reddedilen, r.durdu], [2, 0, false]);
+});
+
+test('Faturayı Kes görünmüyorsa nedeni ve yapılacak iş yazılır; kesime hazır kayıtta pencere açık kalır', () => {
+  assert.match(kesimEngeli(hazir({saved: undefined})), /Taslağı kaydet.*Faturayı Kes” düğmesi burada açılır/);
+  assert.match(kesimEngeli(hazir({decision: {requirement: 'required', reviewed: false, taxApproved: false}})), /iki kutu/);
+  const engel = kesimEngeli(hazir({saved: undefined}));
+  const [a1] = adimlar({durum: 'yok'}, {engel});
+  assert.equal(a1.hal, 'aktif');
+  assert.equal(a1.not, engel);
+  assert.match(adimlar({durum: 'yok'})[0].not, /Faturayı Kes/);
+  // Kesilmiş fatura için engel yazısı adımı ezmez
+  assert.equal(adimlar({durum: 'olusturuldu'}, {engel})[0].hal, 'tamam');
+  assert.match(workspace, /const kesimeHazir=patch\.requirement==='required'&&patch\.reviewed&&patch\.taxApproved/);
+  assert.match(workspace, /dialog\.onclose=\(\)=>\{dialog\.remove\(\);if\(bekleyenMesaj\)onSaved\?\.\(bekleyenMesaj\);\};/);
+  assert.match(workspace, /Şimdi tarihi kontrol edip “Faturayı Kes”e basabilirsiniz/);
+});
+
+test('tahsilat kaydı engeli "kaydedin" yerine gerçek nedenle söylenir (peşin / eski usul kayıt)', () => {
+  const eski = hazir({blockers: ['Tekil tahsilat kimliği doğrulanmalı']});
+  assert.match(kesimEngeli(eski), /^Bu tahsilattan fatura kesilemez: .*ayrı bir tahsilat hareketi yok/);
+  assert.match(kesimEngeli({...eski, saved: undefined}), /ayrı bir tahsilat hareketi yok/, 'kaydedilmemiş olsa da önce kayıt engeli');
+  // Banka eşleştirmesi hiç yoksa engel değildir (10 Ara kararı)
+  assert.equal(kesimEngeli(hazir({blockers: ['Banka hareketi ile eşleşme doğrulanmalı'], bankaEslesmesiYok: true})), '');
 });

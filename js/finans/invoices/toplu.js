@@ -2,13 +2,15 @@
 // TOPLU FATURA — Faturalar › "Toplu fatura"
 // Seçilen "kesime hazır" tahsilatlar sırayla, tek tek işlenir:
 //   1) İşbaşı'nda taslak oluştur (islem: kes) · 2) GİB'e gönder (islem: gonder)
+// GİB gönderiminde "kuyrukta" (İşbaşı aldı, imza sırasında) başarılı gönderim sayılır;
+// iletim her satırda “Durumu sorgula” ile doğrulanır.
 // Her istek tek kesimle aynı sunucu kontrolünden geçer (taslak, 7 gün, mükerrer kilidi).
 // Bağlantı/servis hatasında veya belirsiz sonuçta toplu işlem hemen durur; ret ise
 // diğerlerini durdurmaz. Yeniden başlatmak güvenlidir: işlenmişleri sunucu atlar.
 // ═══════════════════════════════════════════════════════════════
-import {esc, para} from '../core.js?v=290';
+import {esc, para} from '../core.js?v=291';
 import {faturaTarihAraligi, trTarih} from './sure.js?v=258';
-import {cagir, eylemler, kesimAcikMi, kesimDurumu, kesimEngeli, hataMetni, stilEkle, KESIM_ORTAMI, TOPLU_ARALIK_MS} from './kesim.js?v=3';
+import {cagir, eylemler, kesimAcikMi, kesimDurumu, kesimEngeli, hataMetni, stilEkle, KESIM_ORTAMI, TOPLU_ARALIK_MS} from './kesim.js?v=7';
 
 export const TOPLU_EN_FAZLA = 200;
 // Bu hatalar tüm işlemi durdurur (sorun tek faturaya değil bağlantıya / yetkiye ait)
@@ -31,17 +33,20 @@ export function durdurmaliMi({yanit, hata, mod}) {
 }
 
 // Sırayla çalıştırır. bildir(id, {yanit|hata}) her adımda çağrılır.
-export async function sirayla({secilenler, mod, tarih, cagri = cagir, bekle = ms => new Promise(r => setTimeout(r, ms)), durduruldu = () => false, bildir = () => {}}) {
+export const gonderimAlindi = y => ['gonderildi', 'kuyrukta'].includes(y?.gibDurumu);
+
+export async function sirayla({secilenler, mod, tarih, cagri = cagir, bekle = ms => new Promise(r => setTimeout(r, ms)), durduruldu = () => false, bildir = () => {}, basladi = () => {}}) {
   const sonuc = {basarili: 0, reddedilen: 0, durdu: false, islenen: 0};
   for (let i = 0; i < secilenler.length; i += 1) {
     if (durduruldu()) { sonuc.durdu = true; break; }
     const d = secilenler[i];
     const veri = mod === 'kes' ? {islem: 'kes', taslakId: d.id, surum: d.version, faturaTarihi: tarih} : {islem: 'gonder', taslakId: d.id};
     let yanit = null, hata = null;
+    basladi(d.id, i);
     try { yanit = await cagri(veri); } catch (e) { hata = e; }
     sonuc.islenen += 1;
     bildir(d.id, {yanit, hata});
-    const iyi = !hata && (mod === 'kes' ? yanit?.durum === 'olusturuldu' : yanit?.gibDurumu === 'gonderildi');
+    const iyi = !hata && (mod === 'kes' ? yanit?.durum === 'olusturuldu' : gonderimAlindi(yanit));
     if (iyi) sonuc.basarili += 1; else sonuc.reddedilen += 1;
     if (durdurmaliMi({yanit, hata, mod})) { sonuc.durdu = true; break; }
     if (i < secilenler.length - 1) await bekle(TOPLU_ARALIK_MS);
@@ -66,6 +71,7 @@ export async function topluPencere(kok, ctx, rows, onBitti = () => {}) {
    <div class="fk-mod" role="radiogroup" aria-label="Adım"><label><input type="radio" name="fkMod" value="kes" checked> 1 · İşbaşı'nda taslak oluştur</label><label><input type="radio" name="fkMod" value="gonder"> 2 · GİB'e gönder</label></div>
    <label data-tarih>Fatura tarihi<input type="date" name="fkTarih" min="${esc(enErken)}" max="${esc(enGec)}" value="${esc(enGec)}"><small>Hepsi için aynı · en erken ${esc(trTarih(enErken))}, en geç bugün</small></label>
    <div class="fk-tablo-kap"><table class="invoice-table"><thead><tr><th><input type="checkbox" data-hepsi aria-label="Uygun olanların hepsini seç"></th><th>Çocuk</th><th>Hizmet</th><th class="od-sag">Tutar</th><th>İşbaşı</th></tr></thead><tbody data-satirlar><tr><td colspan="5">Durumlar okunuyor…</td></tr></tbody></table></div>
+   <div data-ilerleme hidden><div class="ft-yukleme"><span></span></div><p class="fk-not bilgi" data-ilerleme-metin role="status" aria-live="polite"></p></div>
    <p data-ozet class="fk-not bilgi"></p>
    <label class="ft-onay"><input type="checkbox" name="fkOnay"><span data-onay-metni></span></label>
    <div class="ft-dugmeler"><button type="button" class="invoice-primary" data-basla>Başlat</button><button type="button" class="ft-ikincil" data-dur hidden>Durdur</button></div>
@@ -115,16 +121,27 @@ export async function topluPencere(kok, ctx, rows, onBitti = () => {}) {
     calisiyor = true; dur = false; degisti = true;
     dlg.querySelectorAll('input,[data-basla]').forEach(x => { x.disabled = true; });
     $('[data-dur]').hidden = false; $('[data-dur]').disabled = false;
-    const sonuc = await sirayla({secilenler: s, mod, tarih, durduruldu: () => dur, bildir: (id, {yanit, hata: h}) => {
+    const basla = $('[data-basla]'), eskiEtiket = basla.innerHTML;
+    basla.innerHTML = '<i class="ft-don"></i>Çalışıyor…'; basla.setAttribute('aria-busy', 'true');
+    $('[data-ilerleme]').hidden = false;
+    const fiil = mod === 'kes' ? "İşbaşı'nda taslak oluşturuluyor" : "GİB'e gönderiliyor";
+    const sonuc = await sirayla({secilenler: s, mod, tarih, durduruldu: () => dur,
+      basladi: (id, i) => {
+        $('[data-ilerleme-metin]').textContent = `${i + 1} / ${s.length} · ${fiil}: ${ad(s[i])}. Pencereyi kapatmayın.`;
+        const hucre = dlg.querySelector(`[data-durum-hucre="${CSS.escape(id)}"]`);
+        if (hucre) hucre.innerHTML = '<span class="od-etiket" data-ton="info"><i class="ft-don"></i>İşleniyor…</span>';
+      },
+      bildir: (id, {yanit, hata: h}) => {
       if (yanit) durumlar[id] = {...durumlar[id], ...yanit};
       const hucre = dlg.querySelector(`[data-durum-hucre="${CSS.escape(id)}"]`);
       if (!hucre) return;
       if (h) hucre.innerHTML = `<span class="od-etiket" data-ton="danger" title="${esc(hataMetni(h))}">Hata</span> <small>${esc(hataMetni(h))}</small>`;
       else { const k = kesimDurumu(yanit); hucre.innerHTML = `<span class="od-etiket" data-ton="${k.ton === 'ok' ? 'ok' : k.ton === 'tehlike' ? 'danger' : k.ton === 'dikkat' ? 'warn' : 'info'}" title="${esc(k.ayrinti)}">${esc(k.kisa)}</span>`; }
     }});
-    calisiyor = false; $('[data-dur]').hidden = true;
+    calisiyor = false; $('[data-dur]').hidden = true; $('[data-ilerleme]').hidden = true;
+    basla.innerHTML = eskiEtiket; basla.removeAttribute('aria-busy');
     $('[data-ozet]').className = `fk-not ${sonuc.durdu ? 'dikkat' : sonuc.reddedilen ? 'dikkat' : 'ok'}`;
-    $('[data-ozet]').textContent = `${sonuc.islenen} işlendi · ${sonuc.basarili} başarılı · ${sonuc.reddedilen} sorunlu${sonuc.durdu ? ' · işlem durdu (bağlantı sorunu, belirsiz sonuç veya “Durdur”). Sorunlu satırları tek tek açıp durumunu sorgulayın.' : ''}`;
+    $('[data-ozet]').textContent = `${sonuc.islenen} işlendi · ${sonuc.basarili} ${mod === 'kes' ? 'taslak oluştu' : "GİB'e gönderildi (imza sırası dahil)"} · ${sonuc.reddedilen} sorunlu${sonuc.durdu ? ' · işlem durdu (bağlantı sorunu, belirsiz sonuç veya “Durdur”). Sorunlu satırları tek tek açıp durumunu sorgulayın.' : ''}`;
     dlg.querySelectorAll('[name=fkMod],[name=fkTarih],[name=fkOnay],[data-hepsi],[data-basla]').forEach(x => { x.disabled = false; });
     $('[name=fkOnay]').checked = false;
     satirlariCiz();

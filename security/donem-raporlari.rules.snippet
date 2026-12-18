@@ -1,0 +1,105 @@
+    // ====== DÖNEM SONU GELİŞİM RAPORLARI (portal moduller/donem-raporu.js · 18 Ara 2026) ======
+    // Ana rapor: {ogrenciId}__{donem}__{yariyil} (tur 'ana').
+    // Program raporu: {ogrenciId}__{donem}__{yariyil}__{orman|degerler|ingilizce}.
+    // Veli bu aşamada HİÇ okuyamaz (velinin görmesi sonraki aşamada ayrı bir kuralla açılacak).
+    // Ana rapor: sınıf öğretmeni yalnız kendi sınıfı, taslak ↔ onayda; onay ve "görüşmede verildi"
+    //   yönetim/koordinatörün. Program raporu: yönetim/koordinatör, sınıf öğretmeni ve YALNIZ o programın
+    //   öğretmeni (kendi sınıfları) yazar; durum taslak ↔ tamam. Program öğretmeni ana raporu okuyamaz.
+    // Müdür yardımcısı yalnız okur. PDR verisi bu belgelere hiç yazılmaz.
+    // Rol her izin kontrolünde BİR kez okunur (personelRol) ve parametreyle geçer: ifade sınırına takılmasın.
+    match /donemRaporlari/{raporId} {
+      function drUst(rol) {
+        return isAdmin() || rol in ['kurucu_mudur', 'mudur', 'egitim_koordinator'];
+      }
+      function drSinif(rol) {
+        return rol in ['ogretmen', 'yardimci_ogretmen'];
+      }
+      function drDisiplin(rol) {
+        return rol == 'orman_ogretmeni' ? 'orman'
+          : rol == 'degerler_ogretmeni' ? 'degerler'
+          : rol == 'ingilizce_ogretmeni' ? 'ingilizce' : '__yok__';
+      }
+      function drListe(d, key, max) {
+        return d.get(key, []) is list && d.get(key, []).size() <= max;
+      }
+      function drMetin(d, key, max) {
+        return d.get(key, '') is string && d.get(key, '').size() <= max;
+      }
+      function drOkur(rol) {
+        let parca = raporId.split('__');
+        let program = parca.size() == 4 ? parca[3] : '';
+        return drUst(rol) || rol == 'mudur_yardimcisi'
+          || ((drSinif(rol) || (program != '' && program == drDisiplin(rol)))
+            && ogrenciSinifiEslesir(parca[0]));
+      }
+      function drGecerli(d) {
+        return d.keys().hasOnly([
+            'ogrenciId', 'ogrenciAd', 'sinif', 'donem', 'yariyil', 'tur', 'durum',
+            'secimler', 'cumleler', 'profil', 'ilgi', 'ozelIlgi', 'mektup',
+            'guclu', 'destek', 'ev', 'ogretmenler', 'surum',
+            'olusturan', 'olusturuldu', 'guncelleyen', 'guncellendi',
+            'onaylayan', 'onayTarihi', 'verildiTarihi'
+          ])
+          && d.ogrenciId is string && d.donem is string && d.yariyil in ['1', '2']
+          && raporId == d.ogrenciId + '__' + d.donem + '__' + d.yariyil
+          && d.tur == 'ana'
+          && d.durum in ['taslak', 'onayda', 'onaylandi', 'verildi']
+          && d.get('secimler', {}) is map && d.get('cumleler', {}) is map
+          && d.get('profil', {}) is map && d.get('ilgi', {}) is map
+          && drMetin(d, 'ozelIlgi', 300) && drMetin(d, 'mektup', 6000)
+          && drMetin(d, 'ogretmenler', 200) && drMetin(d, 'ogrenciAd', 200) && drMetin(d, 'sinif', 120)
+          && drListe(d, 'guclu', 20) && drListe(d, 'destek', 20) && drListe(d, 'ev', 20)
+          && d.guncelleyen == userEmail();
+      }
+      function drProgGecerli(d) {
+        return d.keys().hasOnly([
+            'ogrenciId', 'ogrenciAd', 'sinif', 'donem', 'yariyil', 'tur', 'durum',
+            'hazirlayan', 'not', 'ozet', 'kareler', 'notSec', 'davranislar', 'kelimeler', 'kaliplar', 'beceriler', 'surum',
+            'olusturan', 'olusturuldu', 'guncelleyen', 'guncellendi'
+          ])
+          && d.ogrenciId is string && d.donem is string && d.yariyil in ['1', '2']
+          && d.tur in ['orman', 'degerler', 'ingilizce']
+          && raporId == d.ogrenciId + '__' + d.donem + '__' + d.yariyil + '__' + d.tur
+          && d.durum in ['taslak', 'tamam']
+          && drListe(d, 'kareler', 3) && drListe(d, 'notSec', 3) && drListe(d, 'kaliplar', 60)
+          && d.get('davranislar', {}) is map && d.get('kelimeler', {}) is map && d.get('beceriler', {}) is map
+          && drMetin(d, 'hazirlayan', 120) && drMetin(d, 'not', 4000) && drMetin(d, 'ozet', 600)
+          && drMetin(d, 'ogrenciAd', 200) && drMetin(d, 'sinif', 120)
+          && d.guncelleyen == userEmail();
+      }
+      // Ana rapor yazma. e: mevcut belge (oluşturmada null)
+      function drAnaYaz(rol, d, e) {
+        return drGecerli(d)
+          && (drUst(rol)
+            || (drSinif(rol) && ogrenciSinifiEslesir(d.ogrenciId)
+              && d.durum in ['taslak', 'onayda']
+              && (e == null
+                ? !d.keys().hasAny(['onaylayan', 'onayTarihi', 'verildiTarihi'])
+                : (e.durum in ['taslak', 'onayda']
+                  && !d.diff(e).affectedKeys().hasAny(['onaylayan', 'onayTarihi', 'verildiTarihi', 'olusturan', 'olusturuldu'])))));
+      }
+      function drProgYaz(rol, d) {
+        return drProgGecerli(d)
+          && (drUst(rol)
+            || ((drSinif(rol) || drDisiplin(rol) == d.tur) && ogrenciSinifiEslesir(d.ogrenciId)));
+      }
+      // Belge yokken de (ilk açılış) okuma kararı kimlikteki öğrenciye ve programa göre verilir.
+      allow read: if isSignedIn() && drOkur(personelRol());
+      allow create: if isSignedIn() && request.resource.data.get('tur', '') == 'ana'
+        && drAnaYaz(personelRol(), request.resource.data, null);
+      allow update: if isSignedIn() && resource.data.get('tur', '') == 'ana'
+        && request.resource.data.ogrenciId == resource.data.ogrenciId
+        && request.resource.data.donem == resource.data.donem
+        && request.resource.data.yariyil == resource.data.yariyil
+        && drAnaYaz(personelRol(), request.resource.data, resource.data);
+      allow create: if isSignedIn() && request.resource.data.get('tur', '') != 'ana'
+        && drProgYaz(personelRol(), request.resource.data);
+      allow update: if isSignedIn() && resource.data.get('tur', '') != 'ana'
+        && request.resource.data.ogrenciId == resource.data.ogrenciId
+        && request.resource.data.donem == resource.data.donem
+        && request.resource.data.yariyil == resource.data.yariyil
+        && request.resource.data.tur == resource.data.tur
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['olusturan', 'olusturuldu'])
+        && drProgYaz(personelRol(), request.resource.data);
+      allow delete: if isAdmin() || isYonetim();
+    }

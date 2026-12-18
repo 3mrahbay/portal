@@ -1,6 +1,6 @@
-import {esc,para} from '../core.js?v=290';
+import {esc,para} from '../core.js?v=291';
 import {theme,header,recipient,rowTable} from './ui.js?v=260';
-import {readDrafts,draftRows,saveDraft,draftIssues,taxBreakdown,DRAFT_COLLECTION,aliciHatasi} from './drafts.js?v=258';
+import {readDrafts,draftRows,saveDraft,draftIssues,taxBreakdown,DRAFT_COLLECTION,aliciHatasi,draftDecision} from './drafts.js?v=259';
 import {kesimSuresi,sureMetni,faturaTarihAraligi,trTarih,mevcutFatura,mevcutFaturaGerekcesi,mukerrerUyarilari,kalemDonemi,sureEsasMetni,VARSAYILAN_KDV,KDV_SECENEKLERI,varsayilanUrunKodu,URUN_ADLARI,ESKI_FATURA_BASLANGIC,DUZELTME_YOLLARI,tutarCoz,tahsilatTarihiHatasi} from './sure.js?v=258';
 
 // Liste sırası: önce süresi yaklaşan/açık olup henüz sonuçlanmamış kayıtlar (en az gün kalan
@@ -186,12 +186,14 @@ export function taslakPenceresi(root,ctx,d,{onSaved,kesilecek=false}={}){
  dialog.querySelector('[data-vazgec]').onclick=()=>{if(!busy)dialog.close();};
  const taxSelect=dialog.querySelector('[name=tax]');taxSelect.value=p.taxRateBps===null?String(VARSAYILAN_KDV):String(p.taxRateBps/100);
  const updateTax=()=>{const el=dialog.querySelector('[data-tax-summary]');const tutar=tutarCoz(dialog.querySelector('[name=amount]').value)??d.amountMinor;if(taxSelect.value===''){el.innerHTML=`<div><span>KDV hariç</span><b>Oran seçin</b></div><div class="ft-genel"><span>Toplam (KDV dahil)</span><b>${esc(para(tutar/100))}</b></div>`;return;}const t=taxBreakdown(tutar,Math.round(Number(taxSelect.value)*100));el.innerHTML=`<div><span>KDV hariç</span><b>${esc(para(t.net/100))}</b></div><div><span>KDV %${esc(taxSelect.value)}</span><b>${esc(para(t.tax/100))}</b></div><div class="ft-genel"><span>Toplam (KDV dahil)</span><b>${esc(para(t.gross/100))}</b></div>`;};taxSelect.onchange=()=>{dialog.querySelector('[name=taxApproved]').checked=false;dialog.querySelector('[name=reviewed]').checked=false;updateTax();};updateTax();
- dialog.showModal();dialog.onclose=()=>dialog.remove();
+ // Kesime hazır kaydedilince pencere açık kalır (Faturayı Kes hemen görünür); liste kapanışta yenilenir.
+ let bekleyenMesaj=null;
+ dialog.showModal();dialog.onclose=()=>{dialog.remove();if(bekleyenMesaj)onSaved?.(bekleyenMesaj);};
  // İşbaşı "Faturayı Kes" bölümü (özellik anahtarı açıksa görünür). Kesim kaydedilmiş taslaktan
  // yapılır; pencerede kaydedilmemiş değişiklik varsa kesim düğmesi uyarır.
  let kirli=false;const degisti=e=>{if(!e.target.closest('[data-kesim]'))kirli=true;};
  dialog.querySelector('form').addEventListener('input',degisti);dialog.querySelector('form').addEventListener('change',degisti);
- import('./kesim.js?v=3').then(m=>m.kesimBolumu(dialog.querySelector('[data-kesim]'),ctx,d,{kirli:()=>kirli})).catch(()=>{});dialog.querySelector('[data-close]').onclick=()=>{if(!busy)dialog.close();};dialog.oncancel=e=>{if(busy)e.preventDefault();};
+ const kesimKur=()=>import('./kesim.js?v=7').then(m=>m.kesimBolumu(dialog.querySelector('[data-kesim]'),ctx,d,{kirli:()=>kirli,yenile:mesaj=>{bekleyenMesaj=mesaj;dialog.close();}})).catch(()=>{});kesimKur();dialog.querySelector('[data-close]').onclick=()=>{if(!busy)dialog.close();};dialog.oncancel=e=>{if(busy)e.preventDefault();};
  dialog.querySelector('details.invoice-audit').ontoggle=async e=>{if(!e.target.open)return;const el=dialog.querySelector('#draftHistory');if(!d.saved){el.textContent='Henüz kaydedilmedi.';return;}try{const s=await ctx.fb.getDocs(ctx.fb.query(ctx.fb.collection(ctx.db,DRAFT_COLLECTION,d.id,'history'),ctx.fb.orderBy('version','desc'),ctx.fb.limit(20)));el.innerHTML=s.docs.map(x=>{const h=x.data(),m=mevcutFatura(h.decision);return `<p>Sürüm ${h.version} · ${esc(h.at?.toDate?.().toLocaleString('tr-TR')||'')} · ${m?"İşbaşı'nda kesildi · No "+esc(m.no):h.decision.reviewed?'Kontrol edildi':'Taslak kaydedildi'}${!m&&h.decision.reason?' · '+esc(h.decision.reason):''}</p>`;}).join('');}catch{el.textContent='İşlem geçmişi okunamadı.';}};
  dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();if(busy)return;const alert=dialog.querySelector('[role=alert]');const button=e.target.querySelector('button.invoice-primary'),f=new FormData(e.target);
   let patch;
@@ -223,6 +225,10 @@ export function taslakPenceresi(root,ctx,d,{onSaved,kesilecek=false}={}){
    }
   }catch(err){alert.textContent=err.message;return;}
   busy=true;button.disabled=true;
-  try{await saveDraft(ctx,d,patch);dialog.close();await onSaved?.(patch.reason.startsWith("İşbaşı'nda kesildi")?"İşbaşı faturası eşleştirildi. Bu tahsilat yeniden faturalanmaz.":'Taslak kaydedildi. Gerçek fatura oluşturulmadı.');}
+  try{const surum=await saveDraft(ctx,d,patch);const mesaj=patch.reason.startsWith("İşbaşı'nda kesildi")?"İşbaşı faturası eşleştirildi. Bu tahsilat yeniden faturalanmaz.":'Taslak kaydedildi. Gerçek fatura oluşturulmadı.';
+   const kesimeHazir=patch.requirement==='required'&&patch.reviewed&&patch.taxApproved&&Number.isInteger(surum)&&await import('./kesim.js?v=7').then(m=>m.kesimAcikMi(ctx)).catch(()=>false);
+   if(kesimeHazir){Object.assign(d,{version:surum,saved:{...(d.saved||{}),version:surum,decision:draftDecision(patch)},decision:draftDecision(patch),stale:false});if(patch.amountMinor)d.amountMinor=patch.amountMinor;kirli=false;bekleyenMesaj=mesaj;alert.textContent='';button.disabled=false;
+    await kesimKur();const k=dialog.querySelector('[data-kesim]');k?.scrollIntoView({behavior:'smooth',block:'start'});const not=document.createElement('p');not.className='ok';not.setAttribute('role','status');not.innerHTML="<b>Taslak kaydedildi.</b> Şimdi tarihi kontrol edip “Faturayı Kes”e basabilirsiniz.";k?.querySelector('[data-blok="kes"]')?.prepend(not);}
+   else{dialog.close();await onSaved?.(mesaj);}}
   catch(err){alert.textContent=err.message;button.disabled=false;}finally{busy=false;}};
 }

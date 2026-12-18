@@ -8,7 +8,7 @@
 // Kayıt yerleri: ogrenciler/{id}/donemler/{donem} (aylikOdemeler / digerOdemeler)
 // ve odemeler/{muhasebe_id}. Portal ve ZEKY bu dosyayı birebir paylaşır.
 // ═══════════════════════════════════════════════════════════════
-import {odemePlani,tahsilatUygula,kurus,gecerliTarih} from '../core.js?v=290';
+import {odemePlani,tahsilatUygula,kurus,gecerliTarih} from '../core.js?v=291';
 import {gecerliDonem,planSatiriImzasi} from '../payment-actions.js';
 
 export const TAHSILAT_YONTEMLERI = {havale: 'Havale / EFT', nakit: 'Nakit', kart: 'Kredi / banka kartı', diger: 'Diğer'};
@@ -55,6 +55,26 @@ export function muhasebeTahsilatTersUygula(veri, {kalemId, hareketId, neden, tar
   return {field: alan, values: degerler, tutar: tutar / 100};
 }
 
+// Saf hesap: eski usulle "Ödendi" işaretlenmiş ayı (tutar + tarih var, tahsilat hareketi yok)
+// tek bir tekil kimlikli harekete çevirir. Tutar ve tarih DEĞİŞMEZ; yalnız fatura taslağının
+// bağlanabileceği tekil kayıt oluşur. Beklenen tutar ve tarih ekranda gösterilenle aynı olmalı.
+export function eskiKaydiCevirUygula(veri, {kalemId, tutarKurus, tarih}, id, email, now = new Date()) {
+  if (!ID_RE.test(id)) throw Error('Tahsilat kimliği geçersiz.');
+  const r = odemePlani(veri, now).satirlar.find(x => x.id === kalemId);
+  if (!r) throw Error('Ödeme kalemi bulunamadı.');
+  if (r.record.hareketler?.length) throw Error('Bu ayda zaten tahsilat hareketi var; dönüştürme gerekmez.');
+  const odenen = kurus(r.odenen), t = r.record.odemeTarihi || '';
+  if (!(odenen > 0)) throw Error('Bu ayda ödenmiş tutar yok.');
+  if (odenen !== tutarKurus || t !== tarih) throw Error('Ödeme kaydı siz bakarken değişti. Pencereyi kapatıp yeniden açın.');
+  if (!gecerliTarih(t, now)) throw Error('Eski kaydın ödeme tarihi geçersiz; önce tarihi düzeltin.');
+  const [alan, anahtar] = alanVeAnahtar(kalemId);
+  const degerler = structuredClone(veri[alan] || (alan === 'digerOdemeler' ? veri.aidatAyarlari?.digerOdemeler : {}) || {});
+  const yontem = TAHSILAT_YONTEMLERI[r.record.odemeYontemi || r.record.yontem] ? (r.record.odemeYontemi || r.record.yontem) : 'diger';
+  degerler[anahtar] = {...r.record, hareketler: [{id, tutar: odenen / 100, tarih: t, yontem, kaynak: 'muhasebe', donusum: true,
+    not: 'Eski kayıttan tahsilat hareketine dönüştürüldü (tutar ve tarih değişmedi)', giren: email, zaman: now.toISOString()}]};
+  return {field: alan, values: degerler, hareketId: id, tutar: odenen / 100, tarih: t};
+}
+
 function belgeYolu(ogrenciId, donem) {
   if (typeof ogrenciId !== 'string' || !ogrenciId || ogrenciId.includes('/')) throw Error('Öğrenci kimliği geçersiz.');
   if (!gecerliDonem(donem)) throw Error('Dönem geçersiz.');
@@ -90,5 +110,20 @@ export async function muhasebeTahsilatiGeriAl({fb, db, email}, {ogrenciId, donem
     tx.update(dr, {[u.field]: u.values});
     tx.update(ar, {geriAlindi: true, geriAlan: email, geriAlmaNedeni: neden.trim(), geriAlmaTarihi: tarih, geriAlmaZamani: fb.serverTimestamp()});
     return u;
+  });
+}
+
+// Firestore: eski kaydı tek işlemde harekete çevirir + denetim kaydı (geri alma aynı yoldan).
+export async function eskiKaydiHareketeCevir({fb, db, email}, {ogrenciId, donem, kalemId, tutarKurus, tarih}) {
+  const yol = belgeYolu(ogrenciId, donem), id = yeniTahsilatKimligi();
+  return fb.runTransaction(db, async tx => {
+    const dr = fb.doc(db, ...yol), ds = await tx.get(dr);
+    if (!ds.exists()) throw Error('Öğrencinin dönem ödeme planı bulunamadı.');
+    const ar = fb.doc(db, 'odemeler', 'muhasebe_' + id);
+    if ((await tx.get(ar)).exists()) throw Error('Tahsilat kimliği çakıştı; tekrar deneyin.');
+    const u = eskiKaydiCevirUygula(ds.data(), {kalemId, tutarKurus, tarih}, id, email);
+    tx.update(dr, {[u.field]: u.values});
+    tx.set(ar, {tur: 'muhasebe_tahsilati', kaynak: 'eski_kayit_donusumu', hareketId: id, ogrenciId, donem, kalem: kalemId, tutar: u.tutar, odemeTarihi: u.tarih, yontem: 'diger', not: 'Eski kayıttan dönüştürüldü', giren: email, olusturuldu: fb.serverTimestamp()});
+    return {hareketId: id};
   });
 }

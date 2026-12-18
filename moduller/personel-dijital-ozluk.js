@@ -1,7 +1,8 @@
 import {
   KLASORLER, DOSYA_UZANTILARI, arsivAcik, belgeDeposu, bitisDurumu, bordroEslesmeGecerli,
-  bordroSayfalari, dosyaMetasi, dosyaTuru, hazirlaDosya, yonetebilir
-} from '../js/personel-ozluk-belge-veri.mjs?v=2';
+  bordroSayfalari, dosyaMetasi, dosyaTuru, hazirlaDosya, yonetebilir,
+  evrakListesi, gerekliEvrakDurumu, onerilenBitis, gunKodu
+} from '../js/personel-ozluk-belge-veri.mjs?v=3';
 
 export { yonetebilir };
 
@@ -24,7 +25,7 @@ function stiller() {
   const link = document.createElement('link');
   link.rel = 'stylesheet';
   link.id = 'ozluk-belge-stili';
-  link.href = new URL('../stil/personel-dijital-ozluk.css?v=2', import.meta.url);
+  link.href = new URL('../stil/personel-dijital-ozluk.css?v=3', import.meta.url);
   document.head.appendChild(link);
 }
 
@@ -46,10 +47,13 @@ function dosyaSun({ dosya, ad }, indirme, sekme) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+let evrakTanimlari = evrakListesi(null);
+const evrakAdi = id => evrakTanimlari.find(e => e.id === id)?.ad || '';
 function alanlar(meta = {}) {
   return `
     <div class="dob-form-grid">
       <label>Klasör<select name="klasor">${klasorSecenekleri(meta.klasor)}</select></label>
+      <label>Gerekli evrak<select name="evrak">${secenek('', '— Değil —', meta.evrak || '')}${evrakTanimlari.map(e => secenek(e.id, e.ad, meta.evrak || '')).join('')}</select></label>
       <label data-dob-donem>Bordro dönemi<input type="month" name="donem" value="${esc(meta.donem)}"></label>
       <label>Geçerlilik bitişi<input type="date" name="bitis" value="${esc(meta.bitis)}"></label>
       <label class="dob-check"><input type="checkbox" name="personeleAcik" ${meta.personeleAcik ? 'checked' : ''} ${meta.arsiv ? 'disabled' : ''}> Personel kendi hesabında görebilir</label>
@@ -59,7 +63,7 @@ function alanlar(meta = {}) {
 function ayarOku(form) {
   const veri = new FormData(form);
   return { klasor: veri.get('klasor'), donem: veri.get('donem'), bitis: veri.get('bitis'),
-    personeleAcik: veri.has('personeleAcik'), ad: veri.get('ad') };
+    personeleAcik: veri.has('personeleAcik'), ad: veri.get('ad'), evrak: veri.get('evrak') || '' };
 }
 
 function alanBagla(form) {
@@ -89,12 +93,15 @@ function satirHtml(kayit, yonetim) {
     <span class="dob-file-icon">${ik(tur === 'Görsel' ? 'image' : 'file-text')}</span>
     <div class="dob-file-info">
       <strong>${esc(kayit.ad)}</strong><div class="dob-meta">${bilgiler.map(esc).join(' · ')}</div>
-      <div class="dob-tags">${gecerlilikRozeti(kayit)}${yonetim
+      <div class="dob-tags">${kayit.evrak ? '<span class="dob-tag">' + esc(evrakAdi(kayit.evrak) || 'Gerekli evrak') + '</span>' : ''}${kayit.onay === 'bekliyor'
+        ? '<span class="dob-tag dob-warn">' + (yonetim ? 'Onayınızı bekliyor' : 'Okul kontrol ediyor') + '</span>'
+        : kayit.onay === 'reddedildi' ? '<span class="dob-tag dob-danger">Kabul edilmedi</span>' : ''}${gecerlilikRozeti(kayit)}${yonetim
         ? '<span class="dob-tag">' + (kayit.arsiv ? 'Arşivde' : kayit.personeleAcik ? 'Personelle paylaşıldı' : 'Yönetim') + '</span>' : ''}</div>
     </div>
     <div class="dob-actions">
       ${['PDF', 'Görsel'].includes(tur) ? '<button type="button" data-dob-action="bak">Önizle</button>' : ''}
       <button type="button" data-dob-action="indir">İndir</button>
+      ${yonetim && kayit.onay === 'bekliyor' ? '<button type="button" class="dob-primary" data-dob-action="onayla">Onayla</button><button type="button" data-dob-action="reddet">Kabul etme</button>' : ''}
       ${yonetim ? '<button type="button" data-dob-action="duzenle">Düzenle</button>' : ''}
     </div>
     <div class="dob-inline" data-dob-editor hidden></div>
@@ -107,7 +114,7 @@ function hataMetni(hata) {
   return hata?.message || 'İşlem tamamlanamadı.';
 }
 
-export async function panelRender(hedef, api, { email, personeller = [], yonetim = false, canli = () => true, baslik = '', aktif = true } = {}) {
+export async function panelRender(hedef, api, { email, personeller = [], yonetim = false, canli = () => true, baslik = '', aktif = true, evrakYukleme = false } = {}) {
   if (!hedef) return;
   stiller();
   const uid = api.auth.currentUser?.uid;
@@ -126,6 +133,12 @@ export async function panelRender(hedef, api, { email, personeller = [], yonetim
     return;
   }
   if (!bagli()) return;
+  try {
+    const ayar = await api.fb.getDoc(api.fb.doc(api.db, 'ayarlar', 'personelGerekliEvrak'));
+    evrakTanimlari = evrakListesi(ayar.exists() ? ayar.data() : null);
+  } catch { evrakTanimlari = evrakListesi(null); }
+  if (!bagli()) return;
+  const evrakGoster = yonetim || evrakYukleme;
   const depo = belgeDeposu(api, email, yonetim);
   let belgeler = [];
   let klasor = '';
@@ -140,6 +153,8 @@ export async function panelRender(hedef, api, { email, personeller = [], yonetim
     </div>
     <p class="dob-status" role="status" data-dob-mesaj></p>
     <div class="dob-inline" data-dob-form hidden></div>
+    ${evrakGoster ? '<section class="dob-evrak" data-dob-evrak aria-label="Gerekli evraklar"></section>' : ''}
+    ${evrakGoster && !yonetim ? '<h4 class="dob-alt-baslik">Okulun eklediği ve paylaştığı belgeler</h4>' : ''}
     <div class="dob-folders" aria-label="Belge klasörleri" data-dob-klasorler></div>
     <div class="dob-tools">
       <label>Belge ara<input type="search" placeholder="Dosya adı veya dönem" data-dob-ara></label>
@@ -159,8 +174,67 @@ export async function panelRender(hedef, api, { email, personeller = [], yonetim
     el.classList.toggle('dob-error', hata);
   };
 
+  function evrakCiz() {
+    const kok = q('[data-dob-evrak]');
+    if (!kok) return;
+    const d = gerekliEvrakDurumu(evrakTanimlari, belgeler);
+    const DURUM = { eksik: ['Eksik', 'dob-danger'], bekliyor: [yonetim ? 'Personel yükledi · onayınızı bekliyor' : 'Yüklendi · okul kontrol ediyor', 'dob-warn'], reddedildi: ['Kabul edilmedi · yenisini yükleyin', 'dob-danger'],
+      onaylandi: ['Onaylandı', 'dob-ok'], yaklasan: ['Süresi doluyor', 'dob-warn'], gecmis: ['Süresi doldu', 'dob-danger'] };
+    const uyarilar = d.uyarilar.map(u => `<div class="dob-uyari">
+        <strong>${esc(u.ad)} ${u.durum === 'gecmis' ? 'süresi doldu' : 'süresi doluyor'}</strong>
+        <span>${u.durum === 'gecmis' ? 'Bitiş tarihi geçti: ' : 'Bitiş: '}${esc(tarihYaz(u.belge.bitis))}${u.yenilemeAy ? ' · ' + (u.yenilemeAy === 12 ? 'yılda bir' : u.yenilemeAy + ' ayda bir') + ' yenilenir' : ''}</span>
+        ${!yonetim ? `<div class="dob-actions"><button type="button" class="dob-primary" data-dob-evrak-yukle="${u.id}">Yenisini yükle</button></div>` : ''}
+        ${u.nasil && !yonetim ? `<details><summary>e-Devlet'ten nasıl alınır?</summary><p>${esc(u.nasil)}</p></details>` : ''}
+      </div>`).join('');
+    kok.innerHTML = `${uyarilar}
+      <div class="dob-evrak-bas"><h4>Gerekli evraklar</h4><span>${d.tamam} / ${d.toplam} tamam</span></div>
+      <div class="dob-evrak-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${d.toplam}" aria-valuenow="${d.tamam}" aria-label="Gerekli evraklar"><i style="width:${d.toplam ? Math.round(d.tamam / d.toplam * 100) : 0}%"></i></div>
+      <ul class="dob-evrak-liste">${d.satirlar.map(e => {
+        const [metin, sinif] = !e.zorunlu && e.durum === 'eksik' ? ['Yüklenmedi', ''] : DURUM[e.durum];
+        const alt = e.durum === 'onaylandi' && e.belge?.bitis ? metin + ' · bitiş ' + tarihYaz(e.belge.bitis) : metin;
+        const yukle = !yonetim && ['eksik', 'reddedildi', 'gecmis', 'yaklasan'].includes(e.durum) && !e.bekleyen;
+        return `<li><div><strong>${esc(e.ad)}${e.zorunlu ? '' : ' <small>(varsa)</small>'}</strong><span class="dob-tag ${sinif}">${esc(alt)}</span></div>
+          <div class="dob-actions">${yukle ? `<button type="button" data-dob-evrak-yukle="${e.id}">${e.durum === 'eksik' ? 'Yükle' : 'Yenisini yükle'}</button>` : ''}${e.belge ? `<button type="button" data-dob-evrak-gor="${esc(e.belge.id)}">Gör</button>` : ''}${yonetim && e.bekleyen ? `<button type="button" class="dob-primary" data-dob-evrak-onay="${esc(e.bekleyen.id)}">Onayla</button><button type="button" data-dob-evrak-red="${esc(e.bekleyen.id)}">Kabul etme</button>` : ''}</div>
+          ${yonetim && e.bekleyen ? '<div class="dob-inline" data-dob-editor hidden style="flex-basis:100%"></div>' : ''}</li>`;
+      }).join('')}</ul>
+      ${!yonetim ? '<p class="dob-help">Yüklediğiniz belge okul onaylayınca özlük dosyanıza işlenir. PDF, JPG veya PNG · en fazla 4 MB.</p>' : ''}
+      <input type="file" accept=".pdf,.jpg,.jpeg,.png" hidden data-dob-evrak-dosya>`;
+    kok.querySelectorAll('[data-dob-evrak-gor]').forEach(b => b.onclick = () => {
+      const kayit = belgeler.find(x => x.id === b.dataset.dobEvrakGor);
+      if (!kayit) return;
+      b.dataset.dobAction = ['PDF', 'Görsel'].includes(dosyaTuru(kayit.uzanti)) ? 'bak' : 'indir';
+      belgeIslemi(b, null, kayit);
+    });
+    kok.querySelectorAll('[data-dob-evrak-onay],[data-dob-evrak-red]').forEach(b => b.onclick = () => {
+      const kayit = belgeler.find(x => x.id === (b.dataset.dobEvrakOnay || b.dataset.dobEvrakRed));
+      if (!kayit) return;
+      b.dataset.dobAction = b.dataset.dobEvrakOnay ? 'onayla' : 'reddet';
+      belgeIslemi(b, b.closest('li'), kayit);
+    });
+    const girdi = kok.querySelector('[data-dob-evrak-dosya]');
+    kok.querySelectorAll('[data-dob-evrak-yukle]').forEach(b => b.onclick = () => { girdi.dataset.evrak = b.dataset.dobEvrakYukle; girdi.value = ''; girdi.click(); });
+    girdi.onchange = async () => {
+      const dosya = girdi.files[0];
+      const evrak = evrakTanimlari.find(e => e.id === girdi.dataset.evrak);
+      if (!dosya || !evrak) return;
+      kok.querySelectorAll('button').forEach(x => x.disabled = true);
+      mesaj(evrak.ad + ' yükleniyor…');
+      try {
+        const hazir = await hazirlaDosya(dosya, { ad: evrak.ad + ' · ' + dosya.name, klasor: evrak.klasor, evrak: evrak.id,
+          onay: 'bekliyor', yukleyen: 'personel', personeleAcik: true });
+        if (!bagli()) return;
+        const yeni = await depo.ekle(hazir);
+        await yenile({ basariliMesaj: yeni ? evrak.ad + ' okula iletildi; onaylanınca özlük dosyanıza işlenir.' : 'Bu dosya zaten yüklenmiş.' });
+      } catch (hata) {
+        mesaj(hataMetni(hata), true);
+        kok.querySelectorAll('button').forEach(x => x.disabled = false);
+      }
+    };
+  }
+
   function goster() {
     if (!bagli()) return;
+    evrakCiz();
     const durum = q('[data-dob-durum]')?.value;
     const adaylar = belgeler.filter(k => durum === 'arsiv' ? k.arsiv : !k.arsiv && (durum !== 'bitis' || bitisDurumu(k.bitis)));
     const arama = q('[data-dob-ara]').value.trim().toLocaleLowerCase('tr');
@@ -218,6 +292,13 @@ export async function panelRender(hedef, api, { email, personeller = [], yonetim
   async function belgeIslemi(b, satir, kayit) {
     const islem = b.dataset.dobAction;
     if (islem === 'duzenle') return duzenle(satir.querySelector('[data-dob-editor]'), kayit);
+    if (islem === 'onayla') return onayFormu(satir.querySelector('[data-dob-editor]'), kayit);
+    if (islem === 'reddet') {
+      b.disabled = true;
+      try { await depo.guncelle(kayit, { onay: 'reddedildi' }, 'duzenle'); await yenile({ basariliMesaj: 'Belge kabul edilmedi; personel yenisini yükleyebilir.' }); }
+      catch (hata) { mesaj(hataMetni(hata), true); b.disabled = false; }
+      return;
+    }
     b.disabled = true;
     const sekme = islem === 'bak' ? window.open('', '_blank') : null;
     if (sekme) sekme.opener = null;
@@ -233,6 +314,29 @@ export async function panelRender(hedef, api, { email, personeller = [], yonetim
     } finally {
       b.disabled = false;
     }
+  }
+
+  function onayFormu(kutu, kayit) {
+    const evrak = evrakTanimlari.find(e => e.id === kayit.evrak);
+    kutu.hidden = false;
+    kutu.innerHTML = `<form><div class="dob-form-grid">
+        <label>Geçerlilik bitişi${evrak?.yenilemeAy ? ' (' + (evrak.yenilemeAy === 12 ? 'yılda bir' : evrak.yenilemeAy + ' ayda bir') + ' yenilenir)' : ''}<input type="date" name="bitis" value="${esc(onerilenBitis(evrak, gunKodu()))}" ${evrak?.yenilemeAy ? 'required' : ''}></label></div>
+      <div class="dob-actions"><button class="dob-primary">Onayla ve özlüğe işle</button><button type="button" data-dob-vazgec>Vazgeç</button></div>
+      <p role="status" data-dob-form-mesaj></p></form>`;
+    const form = kutu.querySelector('form');
+    form.querySelector('[data-dob-vazgec]').onclick = () => { kutu.hidden = true; kutu.replaceChildren(); };
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const bitis = form.elements.bitis.value;
+      form.querySelectorAll('button').forEach(x => x.disabled = true);
+      try {
+        await depo.guncelle(kayit, { onay: 'onaylandi', bitis }, 'duzenle');
+        await yenile({ basariliMesaj: 'Belge onaylandı ve özlük dosyasına işlendi.' });
+      } catch (hata) {
+        if (bagli()) form.querySelector('[data-dob-form-mesaj]').textContent = hataMetni(hata);
+        form.querySelectorAll('button').forEach(x => x.disabled = false);
+      }
+    };
   }
 
   function duzenle(kutu, kayit) {
@@ -294,7 +398,7 @@ export async function panelRender(hedef, api, { email, personeller = [], yonetim
         for (const dosya of dosyalar) {
           if (!bagli()) return;
           try {
-            const hazir = await hazirlaDosya(dosya, ayarlar);
+            const hazir = await hazirlaDosya(dosya, ayarlar.evrak ? { ...ayarlar, onay: 'onaylandi', yukleyen: 'okul' } : ayarlar);
             if (!bagli()) return;
             if (await depo.ekle(hazir)) tamam++;
             else ayni++;
@@ -519,7 +623,7 @@ export function yonetimPaneli(hedef, api, personeller, canli) {
   ciz();
 }
 
-export function pencereAc(api, { tetik, email, personeller = [], donem, toplu = false, kendi = false }) {
+export function pencereAc(api, { tetik, email, personeller = [], donem, toplu = false, kendi = false, evrakYukleme = false }) {
   const uid = api.auth.currentUser?.uid;
   if (!uid || (!kendi && !yonetebilir(api))) return;
   stiller();
@@ -545,7 +649,7 @@ export function pencereAc(api, { tetik, email, personeller = [], donem, toplu = 
   document.body.appendChild(pencere);
   pencere.showModal();
   if (!toplu) {
-    panelRender(alan, api, { email, personeller, yonetim: !kendi, canli,
+    panelRender(alan, api, { email, personeller, yonetim: !kendi, canli, evrakYukleme: kendi && evrakYukleme,
       baslik: kisi ? kisiAdi(kisi) : '', aktif: kisi ? aktifMi(kisi) : true });
     return;
   }

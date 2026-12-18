@@ -4,7 +4,7 @@
 //   1 Gelir & Gider   2 Aidat tahsilatı   3 Giderler   4 Faturalar   5 Sınıflar
 // Hesap Muhasebe özetiyle aynı (hesap.js › muhasebeOzeti); yalnızca okur.
 // ═══════════════════════════════════════════════════════════════
-import {esc,para,kurus} from '../core.js?v=290';
+import {esc,para,kurus} from '../core.js?v=291';
 import {ogrenciKaydi,planSatirlari} from '../data.js?v=257';
 import {muhasebeOzeti,GIDER_GRUPLARI} from './hesap.js?v=3';
 

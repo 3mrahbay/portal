@@ -117,10 +117,19 @@ export function kismiPlani(a={},ps=pesinBilgisi(a)){
   let c=0; while(c<n&&Math.round(net*(c+1)/n)<=pesin+100) c++;
   const kalan=Math.max(0,net-pesin), sekli=a.kismiKalanSekli==='aylik'?'aylik':'tek', acik=n-c;
   const ay=sekli==='tek'&&kalan>0?(kodlar.includes(a.kismiKalanAyi)?a.kismiKalanAyi:kodlar[Math.min(c,n-1)]):'';
-  const pay=acik?Math.floor(kalan/acik/100)*100:0;
+  // 'aylik': peşinin tam kapatmadığı artan kısmı sıradaki aydan düşülür (o ay eksik ödenir),
+  // sonraki aylar anlaşılan aylık ücretle; son ay kuruş yuvarlamasını taşır (toplam = kalan).
+  // Ör. 315.000 / 9 ay, peşin 98.845 → Ekim-Kasım peşinle; Aralık 6.155; Ocak–Haziran 35.000.
+  // Artan tam liraya yuvarlanır; 1 TL'ye kadarki artık yok sayılır (tam ay sayımıyla aynı tolerans); farkı son ay taşır
+  const artanHam=Math.round((pesin-Math.round(net*c/n))/100)*100, artan=artanHam>100?artanHam:0;
+  const ilkAcik=Math.max(0,ayK-artan);
   const aylar=Object.fromEntries(kodlar.map((k,i)=>{
     const t={anlasilan:ayK/100}, kapali=i<c;
-    if(sekli==='aylik') return [k,{...t,beklenen:kapali||!acik?0:(i===n-1?kalan-pay*(acik-1):pay)/100,kapsar:kapali?'pesin':''}];
+    if(sekli==='aylik'){
+      if(kapali||!acik) return [k,{...t,beklenen:0,kapsar:kapali?'pesin':''}];
+      const j=i-c, tutar=acik===1?kalan:j===0?ilkAcik:i===n-1?kalan-ilkAcik-ayK*(acik-2):ayK;
+      return [k,{...t,beklenen:tutar/100,kapsar:'',...(j===0&&artan>0?{pesinPay:artan/100}:{})}];
+    }
     // Kalan ödeme ayı peşinin kapattığı aylardan biri olabilir (ör. Ocak): o ayın kendi ücreti
     // peşinden ödenmiş sayılır, bu ayda ödenen kalan diğer ayları kapatır.
     if(k===ay) return [k,{...t,beklenen:kalan/100,kalanOdeme:true,kapsar:kapali?'pesin':''}];
@@ -159,6 +168,7 @@ export function odemePlani(veri,now=new Date()){
         const k=kp.aylar[code], x=satir(code,`${AY[mm-1]} ${d.getUTCFullYear()}`,k.beklenen,r,vade(code,r,a),now);
         let pay;
         if(k.kapsar==='pesin'){const ak=kurus(k.anlasilan);pay=Math.min(ak,Math.max(0,pesinHavuz));pesinHavuz-=ak;}
+        else if(k.pesinPay){const ak=kurus(k.pesinPay);pay=Math.min(ak,Math.max(0,pesinHavuz));pesinHavuz-=ak;}
         rows.push({...x,anlasilan:k.anlasilan,...(k.kapsar?{kapsar:k.kapsar}:{}),...(pay!==undefined?{pesindenOdenen:pay/100}:{}),...(k.kalanOdeme?{kalanOdeme:true}:{}),durum:k.kapsar&&kurus(x.beklenen)===0&&kurus(x.odenen)===0?(k.kapsar==='pesin'?'pesinKapsar':'kalanKapsar'):x.durum});
         continue;
       }

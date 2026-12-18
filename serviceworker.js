@@ -10,15 +10,15 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v303-etkinlik-kucult-sonlandir";
+const CACHE_VERSION = "v321-kart-tasarim";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
-  "./moduller/personel-dijital-ozluk.js?v=v277-ozluk-dosyalari",
+  "./moduller/personel-dijital-ozluk.js?v=v318-takip",
   "./moduller/personel-ozluk.js?v=v277-ozluk-dosyalari",
   "./moduller/personel-bordro.js?v=v277-ozluk-dosyalari",
-  "./stil/personel-dijital-ozluk.css?v=2",
-  "./js/personel-ozluk-belge-veri.mjs?v=2",
+  "./stil/personel-dijital-ozluk.css?v=3",
+  "./js/personel-ozluk-belge-veri.mjs?v=3",
   "./stil/personel-nobet.css?v=1",
   "./moduller/personel-nobet.js?v=v275-nobet",
   "./js/personel-nobet-core.mjs?v=1",
@@ -91,6 +91,21 @@ const PRECACHE = [
   "./js/ogretmen-sinif-core.js?v=173",
   "./js/ogrenci-liste-core.js?v=170",
   "./js/ogrenci-liste-xlsx.js?v=170",
+  "./js/ogrenci-liste-yeni.js?v=3",
+  "./js/ogrenci-liste-yeni-core.js?v=2",
+  "./js/ogrenci-liste-kitap.js?v=1",
+  "./js/finans/aidat-yeni.js?v=3",
+  "./js/finans/aidat-yeni-core.js?v=1",
+  "./js/finans/odemeler/toplu-tahsilat.js?v=1",
+  "./js/finans/veli-ay-karti.js?v=1",
+  "./js/veli-belgeler.js?v=1",
+  "./js/ogrenci-kart-yeni.js?v=3",
+  "./js/ogrenci-kart-yeni-core.js?v=1",
+  "./js/personel-acilis-uyari.js?v=1",
+  "./js/personel-takip-core.js?v=1",
+  "./js/veli-destek-core.js?v=1",
+  "./js/yeni-ogrenci-formu.js?v=1",
+  "./js/personel-acilis-uyari-core.js?v=1",
   "./js/ogrenci-liste-disa-aktar.js?v=171",
   "./js/ogrenci-liste-pdf.js?v=170",
   "./js/sabah-yoklama-core.js?v=168",
@@ -110,7 +125,7 @@ const PRECACHE = [
   "./js/personel-devam-callable.js",
   "./js/personel-izin-core.js?v=2",
   "./js/okul-qr-core.js?v=1",
-  "./js/finans/core.js?v=290",
+  "./js/finans/core.js?v=291",
   "./js/finans/receipts.js",
   "./js/finans/reconciliation.js",
   "./js/finans/account.js",

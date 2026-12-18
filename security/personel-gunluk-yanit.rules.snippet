@@ -1,0 +1,57 @@
+    // personelGunlukYanit/{email}_{tarih}: personel açılış uyarılarının yanıtları
+    // (gösterildi, "İzinliyim" / "Girişi unuttum" + geliş saati, mola hatırlatma saati).
+    // Personel yalnız kendi bugününü yazar; giriş düzeltmesinin kararını yalnız yönetim verir.
+    function pgySaat(s) {
+      return s is string && s.matches('([01][0-9]|2[0-3]):[0-5][0-9]');
+    }
+    function pgyZaman(s) {
+      return s is string && s.size() <= 40;
+    }
+    function pgyGirisGecerli(g, kendi) {
+      return g is map && g.keys().hasOnly(['gosterildi', 'secim', 'gelisSaati', 'duzeltme', 'karar', 'zaman'])
+        && (!('gosterildi' in g) || pgyZaman(g.gosterildi))
+        && (!('zaman' in g) || pgyZaman(g.zaman))
+        && (!('secim' in g) || g.secim in ['izinli', 'unuttum'])
+        && (!('gelisSaati' in g) || pgySaat(g.gelisSaati))
+        && (!('duzeltme' in g) || (kendi ? g.duzeltme == 'bekliyor' : g.duzeltme in ['bekliyor', 'onaylandi', 'reddedildi']))
+        && (!('karar' in g) || (!kendi && g.karar is map && g.karar.keys().hasOnly(['kim', 'zaman', 'not'])));
+    }
+    function pgyMolaGecerli(m) {
+      return m is map && m.keys().hasOnly(['gosterildi', 'secim', 'hatirlat', 'zaman'])
+        && (!('gosterildi' in m) || pgyZaman(m.gosterildi))
+        && (!('zaman' in m) || pgyZaman(m.zaman))
+        && (!('secim' in m) || m.secim in ['basla', 'hatirlat'])
+        && (!('hatirlat' in m) || pgySaat(m.hatirlat));
+    }
+    function pgyTemel(yanitId, d) {
+      return isPersonel() && d.personelEmail == userEmail()
+        && d.tarih is string && d.tarih.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && yanitId == userEmail() + '_' + d.tarih
+        && d.keys().hasOnly(['personelEmail', 'tarih', 'giris', 'mola', 'guncelleme'])
+        && (!('mola' in d) || pgyMolaGecerli(d.mola))
+        && pgyZaman(d.get('guncelleme', ''));
+    }
+    match /personelGunlukYanit/{yanitId} {
+      // Personel yalnız kendi belgesini (kimliği kendi e-postasıyla başlayan) okur;
+      // henüz yazılmamış gün için "yok" yanıtını da yalnız kendi kimliğinde alır.
+      allow get: if isSignedIn() && (isAdmin() || isYonetim()
+        || (yanitId.size() > userEmail().size() + 1
+          && yanitId[0:userEmail().size() + 1] == userEmail() + '_'
+          && (resource == null || resource.data.personelEmail == userEmail())));
+      allow list: if isAdmin() || isYonetim();
+      allow create: if pgyTemel(yanitId, request.resource.data)
+        && (!('giris' in request.resource.data) || pgyGirisGecerli(request.resource.data.giris, true));
+      // Personel kendi gününü günceller; karara bağlanmış düzeltmeyi değiştiremez.
+      // Yönetim yalnız giriş düzeltmesinin kararını yazar.
+      allow update: if (pgyTemel(yanitId, request.resource.data)
+          && resource.data.personelEmail == userEmail()
+          && request.resource.data.tarih == resource.data.tarih
+          && (request.resource.data.get('giris', {}) == resource.data.get('giris', {})
+            || (pgyGirisGecerli(request.resource.data.giris, true)
+              && !(resource.data.get('giris', {}).get('duzeltme', '') in ['onaylandi', 'reddedildi']))))
+        || ((isAdmin() || isYonetim())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['giris', 'guncelleme'])
+          && pgyGirisGecerli(request.resource.data.giris, false));
+      allow delete: if isAdmin();
+    }
+
