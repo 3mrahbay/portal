@@ -17,7 +17,7 @@
 //
 // YUKLEME
 //   index.html icinde </body> oncesine:
-//   <script type="module" src="./js/zeky-randevu-modal-koprusu.js?v=228"></script>
+//   <script type="module" src="./js/zeky-randevu-modal-koprusu.js?v=227"></script>
 //
 //   Modul yuklenince window.zekyRandevuApi hazir olur ve eski
 //   caRandevuTalepAc / caRandevuTalepGonder fonksiyonlarinin yerine

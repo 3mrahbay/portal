@@ -162,7 +162,7 @@ const PRECACHE = [
   "./js/zeky-randevu-callable-adapter.js",
   "./js/zeky-randevu-parent-page.js",
   "./js/zeky-randevu-staff-page.js",
-  "./js/zeky-randevu-modal-koprusu.js?v=228",
+  "./js/zeky-randevu-modal-koprusu.js?v=227",
   "./js/zeky-veli-odeme-ozeti.js",
   "./js/zeky-hava.js?v=1",
   "./js/zeky-yol.js?v=4",
