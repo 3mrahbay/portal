@@ -2,7 +2,6 @@
 // ─────────────────────────────────────────────────────────────────────
 // 1) Hava şeridi: okulun konumu için sıradaki okul gününün havası ve kıyafet
 //    önerisi (js/zeky-hava.js, Open-Meteo; istekte yalnız okulun koordinatı gider).
-//    ZEKY havaya göre giyinir: yağışta şemsiyeli, soğukta yağmurluklu, güzel havada öğretmen hali.
 //    Veri alınamazsa şerit hiç görünmez.
 // 2) Telefonda kapı kartı ekrandan çıkınca altta "Portala giriş yap" çubuğu belirir.
 // 3) "Portalda neler var" yolu: durak noktalarından üç parçalı bir yol çizilir
@@ -16,14 +15,6 @@
 import { havaHazirla, havaDurumuMetni, havaIkonu, havaRengi } from './zeky-hava.js?v=1';
 
 const kac = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-// ZEKY havaya göre giyinir: yağışta şemsiye, soğukta yağmurluk, güzel havada öğretmen hali.
-export function zekyKiyafeti(ozet) {
-  if (!ozet) return 'semsiye';
-  const islak = ozet.yagisOlasiligi >= 50 || ozet.yagisMm >= 1 || /Yağmur|Çisenti|Kar|Gök/.test(havaDurumuMetni(ozet.kod));
-  if (islak) return 'semsiye';
-  return ozet.hisDusuk < 8 ? 'orman' : 'ogretmen';
-}
 
 export function havaSeridiHtml(bilgi) {
   const o = bilgi.ozet;
@@ -45,12 +36,6 @@ async function havaSeridiKur() {
     if (!bilgi) return;
     kap.innerHTML = havaSeridiHtml(bilgi);
     kap.hidden = false;
-    const zeky = document.getElementById('gsHavaZeky');
-    const kiyafet = zekyKiyafeti(bilgi.ozet);
-    if (zeky && !zeky.src.includes('zeky-' + kiyafet + '.')) {
-      zeky.src = 'img/giris/zeky-' + kiyafet + '.webp';
-      zeky.alt = { semsiye: 'ZEKY sarı şemsiyesiyle', orman: 'ZEKY yağmurluğuyla', ogretmen: 'ZEKY önlüğüyle' }[kiyafet];
-    }
     if (window.lucide?.createIcons) window.lucide.createIcons();
   } catch (e) {
     console.warn('giriş sayfası: hava alınamadı', e);
