@@ -14811,7 +14811,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v333-ana-takvim";
+window.PORTAL_SURUM = "v334-ana-takvim";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -26587,8 +26587,24 @@ window.ogrenciArsivle = async function(ogrenciId, sebep, aciklama) {
 };
 
 // Öğrenciyi arşivden geri al (mevcut paterne uyumlu)
+// Mükerrer diye arşivlenmiş kopya yanlışlıkla yeniden aktif olmasın (18 Ara: Duru Okumuş çift kaydı).
+function mukerrerKayitUyarisi(ogrenciId, yeniDurum) {
+  if (yeniDurum === "arsiv") return true;
+  const o = (typeof ogrenciList !== "undefined" ? ogrenciList : []).find(x => x.id === ogrenciId) || {};
+  const not = `${o.arsivNedeni || ""} ${o.birlestirmeNotu || ""}`;
+  if (!/m[üu]kerrer|[çc]ift kay[ıi]t/i.test(not)) return true;
+  const asil = (String(o.birlestirmeNotu || "").match(/as[ıi]l kay[ıi]t:\s*([A-Za-z0-9_-]+)/i) || [])[1] || "";
+  const asilAd = asil ? ((ogrenciList.find(x => x.id === asil) || {}).ogrenciAdSoyad || "") : "";
+  return confirm(`⚠️ DİKKAT: Bu kayıt MÜKERRER (çift) kayıt olarak arşivlenmiş.\n\n` +
+    `Not: ${(o.arsivNedeni || o.birlestirmeNotu || "").trim()}` +
+    (asil ? `\nAsıl kayıt: ${asilAd || asil}` : "") +
+    `\n\nBu kopyayı yeniden "${getDurumLabel(yeniDurum)}" yaparsanız öğrenci listelerde iki kez sayılır.\n` +
+    `Genellikle asıl kaydı güncellemeniz gerekir. Yine de devam edilsin mi?`);
+}
+
 window.ogrenciGeriDon = async function(ogrenciId) {
   if (!arsivYetkisiVar()) { showToast("Yetkiniz yok", "error"); return false; }
+  if (!mukerrerKayitUyarisi(ogrenciId, "aktif")) return false;
   if (!confirm("Bu öğrenciyi arşivden geri almak istediğinizden emin misiniz?\n\nÖğrenci tekrar aktif listede görünecek.")) return false;
   try {
     const ogr = ogrenciList.find(o => o.id === ogrenciId);
@@ -29642,6 +29658,7 @@ window.setAktifDurum = function(durum) {
 };
 
 window.ogrenciDurumuDegistir = async function(ogrenciId, yeniDurum) {
+  if (!mukerrerKayitUyarisi(ogrenciId, yeniDurum)) return;
   if (!confirm(`Bu öğrencinin durumunu "${getDurumLabel(yeniDurum)}" olarak değiştirmek istediğinize emin misiniz?`)) return;
 
   try {
