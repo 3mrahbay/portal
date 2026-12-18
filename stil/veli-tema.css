@@ -331,3 +331,28 @@
   .vkp-arka .vat-eylemler { grid-template-columns: minmax(0, 1fr); }
   .vkp-arka .vat-form-satir { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ============================================================
+   "ZEKY ile haftayı değerlendirelim" kartı — moduller/veli-haftalik.js
+   Form açık (Cuma 19:00 – Pazar) ve yanıtlanmamışken ana sayfada görünür.
+   ============================================================ */
+#veliPanel #cicekAppRoot .hd-kart {
+  position: relative; display: flex; align-items: center; gap: 14px; margin: 0 0 14px; padding: 10px 16px 10px 10px; border-radius: 22px; cursor: pointer;
+  background: linear-gradient(120deg, #FFF4CC, #FFE7A3); border: 1px solid #F1DC94; color: #17261D; overflow: hidden;
+}
+#veliPanel #cicekAppRoot .hd-kart[hidden] { display: none; }
+#veliPanel #cicekAppRoot .hd-kart-zeky { width: 70px; height: 92px; object-fit: cover; object-position: top; flex-shrink: 0; margin: -4px 0 -18px; animation: hdKartSuzul 3.4s ease-in-out infinite; }
+@keyframes hdKartSuzul { 0% { transform: translateY(0); } 50% { transform: translateY(-5px); } 100% { transform: translateY(0); } }
+#veliPanel #cicekAppRoot .hd-kart-metin { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#veliPanel #cicekAppRoot .hd-kart-metin b { font-family: var(--c-font-head); font-size: 17px; font-weight: 700; color: #1E4A33; }
+#veliPanel #cicekAppRoot .hd-kart-metin span { font-size: 13px; line-height: 1.45; color: #5A4A0A; }
+#veliPanel #cicekAppRoot .hd-kart-dugme {
+  display: inline-flex; align-items: center; gap: 7px; flex-shrink: 0; min-height: 44px; padding: 0 16px; border: 0; border-radius: 14px;
+  background: #1E4A33; color: #fff; font: 700 14.5px/1 var(--c-font-head); cursor: pointer; box-shadow: 0 4px 0 #15361F;
+}
+#veliPanel #cicekAppRoot .hd-kart:hover .hd-kart-dugme { background: #245A3E; }
+@media (max-width: 420px) {
+  #veliPanel #cicekAppRoot .hd-kart-dugme { padding: 0 12px; font-size: 13.5px; }
+  #veliPanel #cicekAppRoot .hd-kart-metin b { font-size: 15.5px; }
+}
+@media (prefers-reduced-motion: reduce) { #veliPanel #cicekAppRoot .hd-kart-zeky { animation: none; } }
