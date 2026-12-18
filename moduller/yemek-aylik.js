@@ -353,7 +353,7 @@ export function duzenleyebilirMi(st = P()?.state || {}) {
 
 // ── Stil ──────────────────────────────────────────────────────────
 const STIL = `
-.ya{--ya-vurgu:#BE185D;--ya-vurgu2:#EC4899;--ya-soft:#FDF2F8;--ya-cizgi:#E9EBF4;--ya-ink:#1F2544;--ya-body:#4A5169;--ya-muted:#8A92A6;font-family:var(--font-body,Inter,system-ui,sans-serif);color:var(--ya-body)}
+.ya{position:relative;--ya-vurgu:#BE185D;--ya-vurgu2:#EC4899;--ya-soft:#FDF2F8;--ya-cizgi:#E9EBF4;--ya-ink:#1F2544;--ya-body:#4A5169;--ya-muted:#8A92A6;font-family:var(--font-body,Inter,system-ui,sans-serif);color:var(--ya-body)}
 .ya *{box-sizing:border-box}
 .ya-arac{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;background:#fff;border:1px solid var(--ya-cizgi);border-radius:16px;padding:12px 14px;margin-bottom:12px;box-shadow:0 2px 8px rgba(30,41,90,.05)}
 .ya-ay{display:flex;align-items:center;gap:6px}
@@ -379,7 +379,7 @@ const STIL = `
 .ya-secim.acik{display:flex}
 .ya-secim .ya-btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2);color:#fff}
 .ya-tablo{background:#fff;border:1px solid var(--ya-cizgi);border-radius:16px;overflow:hidden;box-shadow:0 2px 8px rgba(30,41,90,.05)}
-.ya-sat{display:grid;grid-template-columns:132px repeat(3,minmax(0,1fr));border-top:1px solid #F1F2F7;position:relative}
+.ya-sat{display:grid;grid-template-columns:158px repeat(3,minmax(0,1fr));border-top:1px solid #F1F2F7;position:relative}
 .ya-sat.basliksatir{border-top:0;background:#FAFBFD;position:sticky;top:0;z-index:4}
 .ya-sat.basliksatir>div{padding:10px 12px;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--ya-muted);display:flex;align-items:center;gap:7px}
 .ya-nokta{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
@@ -389,7 +389,7 @@ const STIL = `
 .ya-gun input[type=checkbox]{margin-top:4px;accent-color:var(--ya-vurgu);width:15px;height:15px;flex-shrink:0}
 .ya-gun-ad{flex:1;min-width:0;line-height:1.2}
 .ya-gun-ad b{font-size:18px;color:var(--ya-ink);font-weight:800;display:inline-block;min-width:22px}
-.ya-gun-ad span{display:block;font-size:11.5px;color:var(--ya-muted);font-weight:650;margin-top:2px}
+.ya-gun-ad span{display:block;white-space:nowrap;font-size:11.5px;color:var(--ya-muted);font-weight:650;margin-top:2px}
 .ya-menu-btn{border:0;background:none;color:var(--ya-muted);cursor:pointer;border-radius:8px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
 .ya-menu-btn:hover{background:#F1F2F7;color:var(--ya-ink)}
 .ya-menu-btn svg{width:16px;height:16px}
@@ -891,14 +891,19 @@ async function ayGit(y, a) {
 function popKapat() { const p = D.kok?.querySelector("#yaPop"); if (p) p.classList.remove("acik"); D.yapistirmaOnce = null; }
 
 function popKonumla(pop, hedef) {
+  // Panel, .ya kapsayıcısına göre (position:relative) konumlanır; ekrandan taşmaz
   const kapsayici = D.kok.querySelector(".ya");
   const kr = kapsayici.getBoundingClientRect(), hr = hedef.getBoundingClientRect();
+  const genislik = Math.min(380, Math.max(260, hr.width), kr.width);
   let left = hr.left - kr.left;
-  const genislik = Math.min(360, Math.max(240, hr.width));
   if (left + genislik > kr.width) left = Math.max(0, kr.width - genislik);
-  pop.style.left = left + "px";
-  pop.style.top = (hr.bottom - kr.top + 4) + "px";
   pop.style.width = genislik + "px";
+  pop.style.left = left + "px";
+  // Aşağıda yer yoksa kutunun üstünde aç
+  const yukseklik = pop.offsetHeight || 220;
+  const altaSigar = hr.bottom + 4 + yukseklik <= window.innerHeight;
+  const usteSigar = hr.top - 4 - yukseklik >= 0;
+  pop.style.top = (!altaSigar && usteSigar ? hr.top - kr.top - 4 - yukseklik : hr.bottom - kr.top + 4) + "px";
 }
 
 function popAc(t) {
