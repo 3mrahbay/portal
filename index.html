@@ -33982,20 +33982,24 @@ function yemekGorunumOku() {
   try { return localStorage.getItem("yemekGorunum") || "ay"; } catch (_) { return "ay"; }
 }
 window.yemekGorunumSec = async function(mod) {
-  if (mod === "hafta" && window.yemekAylik?.kaydedilmemisVarMi?.() &&
-      !confirm("Aylık menüde kaydedilmemiş değişiklikler var. Haftalık görünüme geçilsin mi?")) return;
+  if (mod !== yemekGorunumOku() && window.yemekAylik?.kaydedilmemisVarMi?.() &&
+      !confirm("Menüde kaydedilmemiş değişiklikler var. Görünüm değiştirilsin mi?")) return;
   try { localStorage.setItem("yemekGorunum", mod); } catch (_) {}
   await window.yemekPanelGoster();
 };
 window.yemekPanelGoster = async function() {
   const mod = yemekGorunumOku();
   document.querySelectorAll("[data-yemek-gorunum]").forEach(b => b.classList.toggle("aktif", b.dataset.yemekGorunum === mod));
+  // Aylık ve haftalık görünüm aynı yeni düzenleyiciyi kullanır (Aralık 2026);
+  // eski haftalık tablo yalnız modül yüklenemezse yedek olarak açılır.
   const bar = document.getElementById("yemekHaftaBar");
-  if (bar) bar.style.display = mod === "ay" ? "none" : "flex";
-  if (mod === "ay") {
-    const m = await modulYukle("yemek-aylik");
-    if (m) { await m.yonetimKur("yemekMenusuGorunum"); return; }
+  const m = await modulYukle("yemek-aylik");
+  if (m) {
+    if (bar) bar.style.display = "none";
+    await m.yonetimKur("yemekMenusuGorunum", { kapsam: mod === "hafta" ? "hafta" : "ay" });
+    return;
   }
+  if (bar) bar.style.display = "flex";
   renderYemekMenusu();
 };
 
