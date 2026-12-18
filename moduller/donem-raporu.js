@@ -162,6 +162,13 @@ const STIL = `
 .dr-btn{border:0;background:var(--green-primary);color:#fff;border-radius:10px;padding:10px 14px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer;min-height:40px}
 .dr-btn.ikincil{background:#fff;color:var(--green-primary);border:1px solid #DDE1EC}
 .dr-btn.uyari{background:#C98A00}
+/* Durum düğmeleri: her adımın kendi rengi (portal temasından bağımsız, yazı her zaman okunur) */
+.dr-eylem{display:flex;flex-wrap:wrap;gap:8px}
+.dr-eylem .dr-btn{color:#fff;border:0}
+.dr-eylem .dr-btn.ikincil{background:#fff;color:#2F3B35;border:1px solid #CBD2DD}
+.dr-btn.turuncu{background:#E08A2E;color:#fff}.dr-btn.turuncu:hover{background:#C9741C}
+.dr-btn.yesil{background:#2E7D4F;color:#fff}.dr-btn.yesil:hover{background:#246640}
+.dr-btn.koyu{background:#1F4D33;color:#fff}.dr-btn.koyu:hover{background:#173B27}
 .dr-btn[disabled]{opacity:.45;cursor:not-allowed}
 .dr-btn.tam{width:100%}
 .dr-mini{border:1px solid #DDE1EC;background:#fff;border-radius:8px;padding:5px 9px;font:inherit;font-size:12px;cursor:pointer;color:var(--ink-soft)}
@@ -192,7 +199,7 @@ const STIL = `
 .dr-sb{display:grid;gap:3px;justify-items:start}
 .dr-sb b{font-size:13.5px}.dr-sb small{font-size:12px;color:var(--gray-500)}
 .dr-btn.dr-kucuk{min-height:32px;padding:6px 10px;font-size:12.5px}
-.dr-dlg{border:0;border-radius:18px;padding:0;width:min(760px,96vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.dr-dlg{border:0;border-radius:18px;padding:0;width:min(760px,96vw);max-height:90vh;box-shadow:0 20px 60px rgba(0,0,0,.25);margin:auto;inset:0}
 .dr-dlg::backdrop{background:rgba(20,35,25,.45)}
 .dr-dlg-ic{display:grid;grid-template-rows:auto 1fr auto;max-height:90vh;margin:0}
 .dr-dlg header,.dr-dlg footer{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid #EDEEF3}
@@ -388,10 +395,11 @@ function _duzenCiz() {
   const ogretmen = OGRETMEN_ROLLERI.includes(String(st.rol || '')) && !st.isAdmin;
   const eylem = [];
   if (duz) eylem.push(`<button class="dr-btn ikincil" data-eylem="kaydet">Şimdi kaydet</button>`);
-  if (R.durum === 'taslak' && duz) eylem.push(`<button class="dr-btn" data-eylem="onayda">Koordinatöre gönder</button>`);
+  // Onaylayan rollerin "koordinatöre gönder" adımına ihtiyacı yok: doğrudan onaylarlar.
+  if (R.durum === 'taslak' && duz && !onaylayabilirMi(st)) eylem.push(`<button class="dr-btn turuncu" data-eylem="onayda">Koordinatöre gönder</button>`);
   if (onaylayabilirMi(st)) {
-    if (['taslak', 'onayda'].includes(R.durum)) eylem.push(`<button class="dr-btn" data-eylem="onaylandi">Onayla</button>`);
-    if (R.durum === 'onaylandi') eylem.push(`<button class="dr-btn" data-eylem="verildi">Görüşmede verildi</button>`);
+    if (['taslak', 'onayda'].includes(R.durum)) eylem.push(`<button class="dr-btn yesil" data-eylem="onaylandi">Onayla</button>`);
+    if (R.durum === 'onaylandi') eylem.push(`<button class="dr-btn koyu" data-eylem="verildi">Görüşmede verildi</button>`);
     if (R.durum !== 'taslak') eylem.push(`<button class="dr-btn ikincil" data-eylem="taslak">Taslağa geri al</button>`);
   } else if (R.durum === 'onayda' && duz) eylem.push(`<button class="dr-btn ikincil" data-eylem="taslak">Geri çek</button>`);
 
@@ -423,7 +431,7 @@ function _duzenCiz() {
       <label class="e">Evde birlikte yapabilecekleriniz</label><div class="dr-ciplr">${A.evOnerileri.map(t => `<button type="button" data-liste="ev" data-t="${esc(t)}" aria-pressed="${R.ev.includes(t)}"${dis}>${esc(t)}</button>`).join('')}</div></div>
     <div class="dr-kutu"><h4><i class="no">6</i>Durum</h4>
       <ol class="dr-adim">${DURUMLAR.map((d, i) => `<li class="${i < durumIdx ? 'ok' : i === durumIdx ? 'su' : ''}"><i>${i < durumIdx ? '✓' : i + 1}</i>${esc(d.ad)}</li>`).join('')}</ol>
-      <div class="dr-ciplr">${eylem.join('')}</div>
+      <div class="dr-eylem">${eylem.join('')}</div>
       <div class="dr-kayit${D.kayitHata ? ' hata' : ''}" id="drKayitDurum">${kayitMetni()}</div></div>
   </aside>
   <section class="dr-onizle" id="drOnizle" aria-label="Rapor önizlemesi"></section></div>`;
@@ -637,7 +645,7 @@ function _programCiz(p) {
       <p class="dr-ip" style="margin:4px 0 0">Boş bırakırsanız gri yazan otomatik özet kullanılır.</p></div>
     <div class="dr-kutu"><h4><i class="no">${N()}</i>Durum</h4>
       <p class="dr-ip">${Pr.durum === 'tamam' ? 'Tamamlandı. Özeti ana raporda görünüyor.' : 'Hazırlanıyor. Kaydedilen her değişiklikle özeti ana raporda güncellenir.'}</p>
-      ${duz ? `<div class="dr-ciplr"><button class="dr-btn ikincil" data-pkaydet="1">Şimdi kaydet</button><button class="dr-btn" data-pdurum="${Pr.durum === 'tamam' ? 'taslak' : 'tamam'}">${Pr.durum === 'tamam' ? 'Düzenlemeye geri aç' : 'Raporu tamamla'}</button></div>` : ''}
+      ${duz ? `<div class="dr-eylem"><button class="dr-btn ikincil" data-pkaydet="1">Şimdi kaydet</button><button class="dr-btn ${Pr.durum === 'tamam' ? 'turuncu' : 'yesil'}" data-pdurum="${Pr.durum === 'tamam' ? 'taslak' : 'tamam'}">${Pr.durum === 'tamam' ? 'Düzenlemeye geri aç' : 'Raporu tamamla'}</button></div>` : ''}
       <div class="dr-kayit${D.progKayitHata ? ' hata' : ''}" id="drKayitDurum">${progKayitMetni(p)}</div></div>
   </aside>
   <section class="dr-onizle" id="drOnizle" aria-label="Rapor önizlemesi"></section></div>`;
