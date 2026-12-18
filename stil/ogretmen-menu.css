@@ -1,0 +1,183 @@
+/* ══════════════════════════════════════════════════════════════
+   PORTAL · ÖĞRETMEN MENÜSÜ — AÇILIR/KAPANIR ÇEKMECE (18 Aralık 2026)
+   --------------------------------------------------------------
+   Öğretmen hesabında sol menü (#modulBar) ekranda sabit durmaz:
+   sayfa her açılışta menü KAPALI gelir, içerik tam genişlik kullanır.
+   Üst çubuktaki "Menü" düğmesi menüyü soldan çekmece olarak açar;
+   bir bölüme dokununca, dışarıya dokununca ya da Esc ile kapanır.
+   Davranış kodu: moduller/ogretmen-menu.js
+
+   Güvenlik ağı: modül yüklenemezse index.html body'ye
+   .ogretmen-menu-yok ekler ve eski sabit menü geri gelir.
+   ══════════════════════════════════════════════════════════════ */
+
+/* Menü düğmesi yalnız öğretmen çekmece modunda görünür */
+.omc-ac { display: none; }
+
+body.rol-ogretmen:not(.ogretmen-menu-yok) .omc-ac {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 40px;
+  min-width: 40px;
+  padding: 0 12px 0 10px;
+  border: 1px solid #E2E5F0;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #2B3674;
+  font: 700 13px/1 var(--font-body, system-ui, sans-serif);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background .15s, border-color .15s;
+}
+body.rol-ogretmen:not(.ogretmen-menu-yok) .omc-ac:hover { background: #F1F2F7; border-color: #C9D1F0; }
+body.rol-ogretmen:not(.ogretmen-menu-yok) .omc-ac:focus-visible,
+.omc-kapat:focus-visible { outline: 3px solid #C9D1F0; outline-offset: 2px; }
+.omc-ac svg { width: 20px; height: 20px; flex-shrink: 0; }
+
+/* Menüde okunmamış/bekleyen bir şey varsa düğmede küçük nokta */
+.omc-ac .omc-nokta {
+  position: absolute;
+  top: 6px;
+  left: 26px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #E5484D;
+  box-shadow: 0 0 0 2px #fff;
+  display: none;
+}
+.omc-ac.omc-bildirimli .omc-nokta { display: block; }
+
+/* ── İçerik tam genişlik: menüye yer açan boşluk kalkar ─────── */
+body.rol-ogretmen:not(.ogretmen-menu-yok) #dashboard .dash-header,
+body.rol-ogretmen:not(.ogretmen-menu-yok) #dashboard .dash-container {
+  margin-left: 0;
+  margin-right: 0;
+}
+body.rol-ogretmen:not(.ogretmen-menu-yok) #dashboard .dash-header-inner,
+body.rol-ogretmen:not(.ogretmen-menu-yok) #dashboard .dash-container {
+  max-width: none;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* ── Çekmece: her ekran boyunda soldan açılır ───────────────── */
+body.rol-ogretmen:not(.ogretmen-menu-yok) #modulBar.crm-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(300px, 86vw);
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 0 12px calc(20px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: #FFFFFF;
+  border: none;
+  border-right: 1px solid #E9EBF4;
+  border-radius: 0 18px 18px 0;
+  box-shadow: none;
+  z-index: 1201;
+  transform: translateX(-105%);
+  visibility: hidden;                 /* kapalıyken klavye/ekran okuyucu da girmesin */
+  transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .26s, box-shadow .26s;
+}
+body.rol-ogretmen.ogretmen-menu-acik:not(.ogretmen-menu-yok) #modulBar.crm-sidebar {
+  transform: translateX(0);
+  visibility: visible;
+  box-shadow: 0 24px 60px rgba(31, 37, 68, .28);
+  transition: transform .26s cubic-bezier(.2, .8, .2, 1), visibility 0s, box-shadow .26s;
+}
+
+/* Telefon kuralı menüyü yatay şeride çeviriyordu; çekmecede dikey liste kalsın */
+body.rol-ogretmen:not(.ogretmen-menu-yok) #modulBar .side-kategori { display: block; }
+body.rol-ogretmen:not(.ogretmen-menu-yok) #modulBar .side-kategori[hidden] { display: none; }
+body.rol-ogretmen:not(.ogretmen-menu-yok) #modulBar .side-grup { flex-direction: column; gap: 2px; }
+body.rol-ogretmen:not(.ogretmen-menu-yok) #modulBar .side-item {
+  white-space: normal;
+  min-height: 44px;                   /* parmakla rahat dokunma */
+  padding: 10px 12px;
+}
+body.rol-ogretmen:not(.ogretmen-menu-yok) #modulBar .side-item.active { box-shadow: inset 3px 0 0 #5A6ACF; }
+
+/* Çekmece başlığı: logo + "Menü" + kapat */
+.omc-baslik { display: none; }
+body.rol-ogretmen:not(.ogretmen-menu-yok) #modulBar .omc-baslik {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 -12px 6px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 12px 12px 18px;
+  background: #FFFFFF;
+  border-bottom: 1px solid #F1F2F7;
+}
+.omc-baslik img { width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0; }
+.omc-baslik-metin { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.omc-baslik-metin strong { font-family: var(--font-display, inherit); font-size: 15px; color: #1F2544; }
+.omc-baslik-metin small { font-size: 11px; color: #8A92A6; font-weight: 600; }
+.omc-kapat {
+  -webkit-appearance: none;
+  appearance: none;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, .06);
+  color: #4A5169;
+  cursor: pointer;
+}
+.omc-kapat:hover { background: rgba(15, 23, 42, .12); color: #1F2544; }
+.omc-kapat svg { width: 20px; height: 20px; }
+
+/* Arka perde: menü açıkken sayfayı karartır, dokununca kapatır */
+.omc-perde { display: none; }
+body.rol-ogretmen:not(.ogretmen-menu-yok) .omc-perde {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, .38);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s ease;
+}
+body.rol-ogretmen.ogretmen-menu-acik:not(.ogretmen-menu-yok) .omc-perde {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Menü açıkken arkadaki sayfa kaymasın */
+html.ogretmen-menu-kilit,
+html.ogretmen-menu-kilit body { overflow: hidden; }
+
+/* Telefonda düğme yalnız simge: başlık sığsın */
+@media (max-width: 600px) {
+  body.rol-ogretmen:not(.ogretmen-menu-yok) .omc-ac { width: 40px; padding: 0; }
+  body.rol-ogretmen:not(.ogretmen-menu-yok) .omc-ac .omc-ac-yazi {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  body.rol-ogretmen:not(.ogretmen-menu-yok) .omc-ac .omc-nokta { left: auto; right: 6px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.rol-ogretmen #modulBar.crm-sidebar,
+  .omc-perde { transition: none !important; }
+}

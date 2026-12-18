@@ -9430,6 +9430,8 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 </style>
 <!-- Arayüz düzeltmeleri: pencere başlıkları, logo, üst menü — stil/arayuz-duzeltmeleri.css -->
 <link rel="stylesheet" href="stil/arayuz-duzeltmeleri.css?v=5">
+<!-- Öğretmen hesabı: sol menü açılır/kapanır çekmece — stil/ogretmen-menu.css + moduller/ogretmen-menu.js -->
+<link rel="stylesheet" href="stil/ogretmen-menu.css?v=1">
 <link rel="stylesheet" href="stil/yonetim-gundemi.css?v=5">
 <link rel="stylesheet" href="stil/personel-sure.css?v=1">
 <link rel="stylesheet" href="stil/personel-nobet.css?v=1">
@@ -14655,7 +14657,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v323-magaza-yas";
+window.PORTAL_SURUM = "v324-ogretmen-menu";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15431,6 +15433,14 @@ function sekmeleriRoleGoreAyarla() {
     const ogr = !isAdmin && ["ogretmen", "brans_ogretmeni", "yardimci_ogretmen",
       "ingilizce_ogretmeni", "degerler_ogretmeni", "orman_ogretmeni"].includes(aktifKullaniciRol);
     document.body.classList.toggle("rol-ogretmen", !!ogr);
+    // Öğretmen: sol menü kapalı gelen çekmece olur (moduller/ogretmen-menu.js).
+    // Modül yüklenemezse eski sabit menüye dönülür, öğretmen menüsüz kalmaz.
+    if (ogr) {
+      modulYukle("ogretmen-menu").then(m => {
+        if (m && typeof m.kur === "function") { document.body.classList.remove("ogretmen-menu-yok"); m.kur(); }
+        else document.body.classList.add("ogretmen-menu-yok");
+      }).catch(() => document.body.classList.add("ogretmen-menu-yok"));
+    }
     document.body.classList.toggle("rol-danisma", danismaRolMu());
     document.body.classList.toggle("muhasebe-hesabi", !isAdmin && aktifKullaniciRol === "muhasebe");
   } catch (e) {}
