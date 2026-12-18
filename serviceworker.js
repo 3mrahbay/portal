@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v323-magaza-yas";
+const CACHE_VERSION = "v324-ogretmen-menu";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -85,6 +85,7 @@ const PRECACHE = [
   "./js/portal-google-login.js?v=178",
   "./moduller/veli-katilim.js?v=180",
   "./stil/arayuz-duzeltmeleri.css?v=5",
+  "./stil/ogretmen-menu.css?v=1",
   "./stil/randevu-sayfalari.css?v=2",
   "./js/galeri-klasorleri.js?v=227",
   "./js/portal-galeri-klasor-ui.js?v=227",
