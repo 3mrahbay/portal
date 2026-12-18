@@ -12167,6 +12167,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <label>Rol <span style="color:#dc2626;">*</span></label>
         <select id="personelRol" onchange="personelRolDegisti()">
           <option value="">— Rol seçin —</option>
+          <option value="pdr">PDR Uzmanı</option>
           <option value="mudur">Müdür (tüm yetki)</option>
           <option value="egitim_koordinator">Eğitim Koordinatörü (tüm sınıflar, eğitim)</option>
           <option value="muhasebe">Muhasebe (mali işler)</option>
@@ -14657,7 +14658,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v324-ogretmen-menu";
+window.PORTAL_SURUM = "v325-kucuk-duzeltme";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -33662,7 +33663,7 @@ async function duyuruMailGonder(data) {
 
     const aciliyetLabels = { normal: "📢 Duyuru", onemli: "⚠️ Önemli Duyuru", acil: "🚨 Acil Duyuru" };
     const aciliyetRenk = { normal: "#eab308", onemli: "#f59e0b", acil: "#dc2626" };
-    const konu = `${aciliyetLabels[data.aciliyet] || '<i data-lucide="megaphone" style="width:13px;height:13px;vertical-align:-2px;"></i> Duyuru'}: ${data.baslik}`;
+    const konu = `${aciliyetLabels[data.aciliyet] || '📢 Duyuru'}: ${data.baslik}`;
 
     // Tek tek gönder (çünkü her velinin adı özelleşmiş olmalı)
     for (const v of new Map(hedefMailler.map(v=>[String(v.mail).trim().toLowerCase(),v])).values()) {
@@ -45332,6 +45333,8 @@ let aktifModul = "ozet";
 
 // Modül seç: alt sekmeleri filtrele + varsayılan sekmeye geç
 window.modulSec = function(modulKey, tabTikla = true) {
+  // Eski/kısa adlar: PDR ve muhasebe panelleri "mesajlasma" / "ozluk" gönderir
+  modulKey = ({ mesajlasma: "mesaj", ozluk: "ozlukM" })[modulKey] || modulKey;
   if ((modulKey === "odemeler" || modulKey === "faturalar") && typeof window.muhasebeAc === "function") return window.muhasebeAc(modulKey);
   ++galeriOnayGezinmeSurumu;
   const tanim = MODUL_HARITASI[modulKey];

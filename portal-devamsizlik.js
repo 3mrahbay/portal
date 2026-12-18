@@ -250,7 +250,7 @@ async function devamsizlikVeliMail(ogrenciId) {
       `;
       await brevoMail({
         to: v.mail, toName: v.ad,
-        subject: `<i data-lucide="clipboard-list" style="width:13px;height:13px;vertical-align:-2px;"></i> Devamsızlık Bildirimi - ${ogr.ogrenciAdSoyad}`,
+        subject: `📋 Devamsızlık Bildirimi - ${ogr.ogrenciAdSoyad}`,
         htmlContent: portalMailSablon("Devamsızlık Bildirimi", icerik, "Okul yönetimi tarafından otomatik olarak gönderilmiştir.")
       });
       await new Promise(r => setTimeout(r, 300));
