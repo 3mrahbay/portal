@@ -13,7 +13,7 @@
 // Firestore: magazaUrunleri, magazaAyar/genel, magazaTalepleri — security/magaza.rules.snippet
 // Erişim: kurucu_mudur, mudur, muhasebe (+admin) — SEKME_YETKILERI.magaza ile birebir.
 // ═══════════════════════════════════════════════════════════════════
-import * as K from "../magaza-sitesi/cekirdek.mjs?v=2";
+import * as K from "../magaza-sitesi/cekirdek.mjs?v=3";
 import { ill } from "../magaza-sitesi/cizimler.mjs?v=1";
 
 const P = () => window.PortalAPI;
@@ -99,6 +99,10 @@ function stilEkle() {
 .mgz-card h3{margin:0;font-size:15px}
 .mgz-empty{text-align:center;padding:36px 16px;border:1px dashed #C9D6C4;border-radius:14px;background:#fff;display:grid;gap:10px;justify-items:center}
 @media(max-width:620px){.mgz-urun{grid-template-columns:44px minmax(0,1fr) auto;gap:10px}.mgz-urun .mgz-thumb{width:44px;height:44px}.mgz-urun .lbl{display:none}.mgz-urun .mgz-btn{padding:8px 10px}.mgz-stok{gap:4px}.mgz-stok input{width:46px;padding:5px 2px}}
+.mgz-parcalar{display:grid;gap:8px}
+.mgz-parca{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr) 76px auto;gap:10px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:12px;background:#FAFCF9}
+.mgz-parca-ad{display:grid;gap:2px;align-self:center;min-width:0}
+@media(max-width:620px){.mgz-parca{grid-template-columns:minmax(0,1fr) 70px auto}.mgz-parca-ad{grid-column:1/-1}}
 .mgz-pop{position:fixed;inset:0;z-index:9999;background:rgb(15 23 18/.45);display:flex;align-items:flex-end;justify-content:center}
 @media(min-width:700px){.mgz-pop{align-items:center}}
 .mgz-pop-k{background:#fff;width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px;display:grid;gap:12px}
@@ -116,7 +120,7 @@ function dinleBaslat() {
   const hata = e => { console.warn("Mağaza:", e?.code || e?.message); if (_hedef) cizHata(e); };
   _dinle.push(fb.onSnapshot(fb.collection(db, "magazaTalepleri"), qs => { _talepler = qs.docs.map(d => ({ ...d.data(), no: d.id })); ciz(); }, hata));
   _dinle.push(fb.onSnapshot(fb.collection(db, "magazaUrunleri"), qs => { _urunler = qs.docs.map(d => ({ ...d.data(), id: d.id })); ciz(); }, hata));
-  _dinle.push(fb.onSnapshot(fb.doc(db, "magazaAyar", "genel"), s => { _ayarHam = s.exists() ? s.data() : null; _ayar = K.ayarBirlestir(_ayarHam); ciz(); }, hata));
+  _dinle.push(fb.onSnapshot(fb.doc(db, "magazaAyar", "genel"), s => { _ayarHam = s.exists() ? s.data() : null; _ayar = K.ayarBirlestir(_ayarHam); if (!_paketDegisti) _paketTaslak = null; ciz(); }, hata));
 }
 function cizHata(e) {
   const el = document.getElementById(_hedef); if (!el) return;
@@ -167,7 +171,7 @@ function ciz() {
 
 // ── Talepler ─────────────────────────────────────────────────────
 function satirOzet(l) {
-  if (l.tur === "kiyafet") return esc(l.cocukAd) + (l.sinif ? " (" + esc(l.sinif) + ")" : "") + " · " + K.satirBedenYaz(l) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "");
+  if (l.tur === "kiyafet") return esc(l.cocukAd) + (l.sinif ? " (" + esc(l.sinif) + ")" : "") + " · " + K.satirBedenYaz(l) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "") + (l.tip === "paket" && K.paketIcerikYaz(l) ? "<br>Paket içeriği: " + esc(K.paketIcerikYaz(l)) : "");
   return (l.tur === "materyal" ? "Materyal" : "Kitap") + " · " + esc(l.cocukAd);
 }
 function tedarikGerekli(o) {
@@ -415,9 +419,21 @@ async function ornekYukle() {
 function ayarlarHtml() {
   const a = _ayar;
   const sw = (k, ad, alt, acik) => `<label class="mgz-sw"><input type="checkbox" data-mg-ayar="${k}" ${acik ? "checked" : ""}><span><strong>${ad}</strong><small>${alt}</small></span></label>`;
-  const p = a.paket || { ad: "Yeni kayıt paketi", fiyat: "", aciklama: "", parcalar: [] };
+  const p = paketTaslak();
   const kiyafetler = _urunler.filter(u => u.tur === "kiyafet").sort((x, y) => (Number(x.sira) || 0) - (Number(y.sira) || 0));
-  const parcaSatir = kiyafetler.map(u => { const v = (p.parcalar || []).find(x => x.id === u.id); return `<label class="mgz-lbl" style="grid-template-columns:1fr 70px;align-items:center;font-weight:500">${esc(u.ad)}<input class="mgz-in" type="number" min="0" max="5" data-mg-parca="${esc(u.id)}" value="${v ? v.adet : 0}"></label>`; }).join("");
+  // Yalnız pakette olan ürünler listelenir; adını okul belirler (boşsa ürünün kendi adı)
+  const parcaSatir = p.parcalar.map((pp, i) => {
+    const u = bul(pp.id);
+    return `<div class="mgz-parca">
+      <div class="mgz-parca-ad"><strong>${esc(u ? u.ad : "Silinmiş ürün")}</strong>${u ? `<span class="mgz-note">${TL(u.fiyat)} · ürün</span>` : '<span class="mgz-note" style="color:#991B1B">Ürün bulunamadı; paketten çıkarın</span>'}</div>
+      <label class="mgz-lbl">Pakette görünen ad<input class="mgz-in" maxlength="60" data-mg-parca-ad="${i}" value="${esc(pp.ad || "")}" placeholder="${esc(u ? u.ad : "")}"></label>
+      <label class="mgz-lbl">Adet<input class="mgz-in" type="number" min="1" max="5" inputmode="numeric" data-mg-parca-adet="${i}" value="${pp.adet}"></label>
+      <button type="button" class="mgz-btn d" data-mg="parcaSil" data-i="${i}" aria-label="${esc((pp.ad || (u && u.ad) || "Parça"))} paketten çıkar"><i data-lucide="x"></i></button></div>`;
+  }).join("");
+  const eklenebilir = kiyafetler.filter(u => !p.parcalar.some(pp => pp.id === u.id));
+  const ekle = eklenebilir.length ? `<div class="mgz-acts" style="align-items:flex-end"><label class="mgz-lbl" style="flex:1;min-width:180px">Pakete ürün ekle<select class="mgz-in" id="mgzParcaSec">${eklenebilir.map(u => `<option value="${esc(u.id)}">${esc(u.ad)}</option>`).join("")}</select></label>
+      <button type="button" class="mgz-btn" data-mg="parcaEkle"><i data-lucide="plus"></i>Ekle</button></div>` : (kiyafetler.length ? "" : '<span class="mgz-note">Önce kıyafet ekleyin.</span>');
+  const liste = p.parcalar.reduce((t, pp) => { const u = bul(pp.id); return t + (u ? (Number(u.fiyat) || 0) * pp.adet : 0); }, 0);
   return `<div class="mgz-card"><h3>Velilere açık bölümler</h3>
       ${TUR_SIRA.map(t => sw("reyon." + t, K.TUR[t].ad, t === "kiyafet" ? "Okul kıyafetleri." : "Kapalıyken ürünler silinmez; Ürünler sekmesinde hazır bekler.", a.reyon[t])).join("")}</div>
     <div class="mgz-card"><h3>Talep alma</h3>
@@ -426,24 +442,38 @@ function ayarlarHtml() {
       <div class="mgz-grid2"><label class="mgz-lbl">İsim işleme ücreti (TL)<input class="mgz-in" type="number" min="0" data-mg-ayarDeger="nakisUcret" value="${a.nakisUcret}"></label>
         <label class="mgz-lbl">Okul telefonu (sitede görünür)<input class="mgz-in" data-mg-ayarDeger="telefon" value="${esc(a.telefon)}"></label></div>
       <label class="mgz-lbl">Sitenin üstündeki duyuru (boşsa standart metin)<textarea class="mgz-in" rows="2" maxlength="300" data-mg-ayarDeger="duyuru">${esc(a.duyuru)}</textarea></label></div>
-    <div class="mgz-card"><h3>Paket</h3><span class="mgz-note">Parça adedi 0 olan ürün pakete girmez. Hiç parça yoksa paket velilere gösterilmez.</span>
+    <div class="mgz-card"><h3>Paket</h3><span class="mgz-note">Pakete yalnız eklediğiniz ürünler girer. Her parçanın velilere görünen adını siz belirleyebilirsiniz; boş bırakırsanız ürünün adı yazar. Hiç parça yoksa paket velilere gösterilmez.</span>
       <div class="mgz-grid2"><label class="mgz-lbl">Paket adı<input class="mgz-in" data-mg-paket="ad" value="${esc(p.ad)}"></label>
         <label class="mgz-lbl">Paket fiyatı (TL)<input class="mgz-in" type="number" min="0" data-mg-paket="fiyat" value="${esc(p.fiyat)}"></label></div>
       <label class="mgz-lbl">Açıklama<textarea class="mgz-in" rows="2" data-mg-paket="aciklama">${esc(p.aciklama || "")}</textarea></label>
-      <div class="mgz-grid2">${parcaSatir || '<span class="mgz-note">Önce kıyafet ekleyin.</span>'}</div>
-      <div class="mgz-acts"><button type="button" class="mgz-btn p" data-mg="paketKaydet"><i data-lucide="check"></i>Paketi kaydet</button></div></div>`;
+      <div class="mgz-parcalar">${parcaSatir || '<span class="mgz-note">Pakette henüz ürün yok.</span>'}</div>
+      ${ekle}
+      ${p.parcalar.length ? `<span class="mgz-note">Parçaların ayrı ayrı toplamı ${TL(liste)}${Number(p.fiyat) > 0 && liste > Number(p.fiyat) ? " · velilere " + TL(liste - Number(p.fiyat)) + " avantaj olarak görünür" : ""}.</span>` : ""}
+      <div class="mgz-acts"><button type="button" class="mgz-btn p" data-mg="paketKaydet"><i data-lucide="check"></i>Paketi kaydet</button><span class="mgz-note" id="mgzPaketNot" style="align-self:center"${_paketDegisti ? "" : " hidden"}>Kaydedilmemiş değişiklik var</span></div></div>`;
 }
 async function ayarYaz(alanlar, mesaj) {
   const { fb, db } = P();
   try { await fb.setDoc(fb.doc(db, "magazaAyar", "genel"), { ...alanlar, guncellendi: fb.serverTimestamp(), guncelleyen: kim() }, { merge: true }); if (mesaj) toast(mesaj); }
   catch (e) { console.error(e); toast("Ayar kaydedilemedi", "error"); }
 }
+// Paket düzenleme taslağı: kaydedilene kadar ekranda tutulur (canlı veri değişse de kaybolmaz)
+let _paketTaslak = null, _paketDegisti = false;
+function paketTaslak() {
+  if (!_paketTaslak) {
+    const p = _ayar.paket || { ad: "Yeni kayıt paketi", fiyat: "", aciklama: "", parcalar: [] };
+    _paketTaslak = { ad: p.ad || "", fiyat: p.fiyat ?? "", aciklama: p.aciklama || "",
+      parcalar: (p.parcalar || []).filter(x => x && Number(x.adet) > 0).map(x => ({ id: x.id, adet: Number(x.adet) || 1, ad: x.ad || "" })) };
+  }
+  return _paketTaslak;
+}
 function paketKaydet() {
-  const al = k => document.querySelector(`[data-mg-paket="${k}"]`)?.value ?? "";
-  const parcalar = [...document.querySelectorAll("[data-mg-parca]")].map(i => ({ id: i.dataset.mgParca, adet: Math.max(0, Math.min(5, parseInt(i.value, 10) || 0)) })).filter(x => x.adet > 0);
-  const fiyat = Math.round(Number(al("fiyat")) || 0);
+  const p = paketTaslak();
+  const parcalar = p.parcalar.filter(x => bul(x.id) && x.adet > 0)
+    .map(x => { const o = { id: x.id, adet: Math.max(1, Math.min(5, Math.floor(Number(x.adet) || 1))) }; const ad = String(x.ad || "").trim().slice(0, 60); if (ad) o.ad = ad; return o; });
+  const fiyat = Math.round(Number(p.fiyat) || 0);
   if (parcalar.length && !fiyat) { toast("Paket fiyatını yazın", "error"); return; }
-  ayarYaz({ paket: parcalar.length ? { ad: String(al("ad")).trim() || "Paket", fiyat, aciklama: String(al("aciklama")).trim(), parcalar } : null }, parcalar.length ? "Paket kaydedildi" : "Paket kaldırıldı");
+  ayarYaz({ paket: parcalar.length ? { ad: String(p.ad).trim() || "Paket", fiyat, aciklama: String(p.aciklama).trim(), parcalar } : null }, parcalar.length ? "Paket kaydedildi" : "Paket kaldırıldı")
+    .then(() => { _paketTaslak = null; _paketDegisti = false; ciz(); });
 }
 
 // ── Olaylar ──────────────────────────────────────────────────────
@@ -490,6 +520,8 @@ function tikla(e) {
   if (k === "fotoSil") { const h = document.querySelector('#mgzPop [data-uf="foto"]'); if (h) h.value = ""; document.getElementById("mgzFotoOn").innerHTML = ill("box"); t.remove(); return; }
   if (k === "ornekYukle") { ornekYukle(); return; }
   if (k === "paketKaydet") { paketKaydet(); return; }
+  if (k === "parcaEkle") { const id = document.getElementById("mgzParcaSec")?.value; if (id) { paketTaslak().parcalar.push({ id, adet: 1, ad: "" }); _paketDegisti = true; ciz(); } return; }
+  if (k === "parcaSil") { paketTaslak().parcalar.splice(Number(t.dataset.i), 1); _paketDegisti = true; ciz(); return; }
 }
 function degisti(e) {
   const t = e.target;
@@ -504,6 +536,14 @@ function degisti(e) {
     const k = t.dataset.mgAyar;
     if (k.startsWith("reyon.")) { const tur = k.slice(6); ayarYaz({ reyon: { ..._ayar.reyon, [tur]: t.checked } }, K.TUR[tur].ad + (t.checked ? " velilere açıldı" : " velilere kapatıldı")); }
     else ayarYaz({ [k]: t.checked }, "Kaydedildi");
+    return;
+  }
+  if (t.dataset.mgParcaAd !== undefined || t.dataset.mgParcaAdet !== undefined || t.dataset.mgPaket) {
+    const p = paketTaslak();
+    if (t.dataset.mgPaket) p[t.dataset.mgPaket] = t.value;
+    else if (t.dataset.mgParcaAd !== undefined) p.parcalar[Number(t.dataset.mgParcaAd)].ad = t.value;
+    else p.parcalar[Number(t.dataset.mgParcaAdet)].adet = Math.max(1, Math.min(5, parseInt(t.value, 10) || 1));
+    _paketDegisti = true; const n = document.getElementById("mgzPaketNot"); if (n) n.hidden = false; // yeniden çizmeden: hemen ardından gelen Kaydet tıklaması kaybolmasın
     return;
   }
   if (t.dataset.mgAyarDeger) {

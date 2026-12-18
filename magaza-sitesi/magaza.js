@@ -11,7 +11,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import * as K from "./cekirdek.mjs?v=2";
+import * as K from "./cekirdek.mjs?v=3";
 import { ill } from "./cizimler.mjs?v=1";
 
 const firebaseConfig = {
@@ -164,7 +164,7 @@ function paketBanner() {
   const p = paket(), lf = K.paketListeFiyat(p, bul);
   const avantaj = lf > p.fiyat ? '<span class="strike">' + TL(lf) + '</span><span class="save">' + TL(lf - p.fiyat) + " avantaj</span>" : "";
   return '<article class="bundle"><div class="pimg">' + ill("bundle") + '</div><div class="bundle-body"><p class="eyebrow">Okula yeni başlayanlar için</p><h2>' + esc(p.ad) + '</h2><ul class="parts">' +
-    p.parcalar.map(pp => "<li>" + (pp.adet > 1 ? pp.adet + " × " : "") + esc(bul(pp.id).ad) + "</li>").join("") +
+    p.parcalar.map(pp => "<li>" + (pp.adet > 1 ? pp.adet + " × " : "") + esc(K.parcaAd(pp, bul)) + "</li>").join("") +
     '</ul><div class="price-row"><span class="price big">' + TL(p.fiyat) + "</span>" + avantaj + '</div><div class="row"><button type="button" class="btn" data-act="paketAc"><i data-lucide="package"></i>Paketi incele</button></div></div></article>';
 }
 function ustNot() {
@@ -304,7 +304,7 @@ function vPaket() {
   const sizeBtns = K.BEDEN.map(b => { const d = K.paketDurum(p, bul, b); return '<button type="button" class="size" data-act="fBeden" data-b="' + b + '" aria-pressed="' + (f.beden === b) + '"' + (d.kapali ? " disabled" : "") + "><b>" + b + "</b><small>" + K.BEDEN_YAS[b] + "</small>" + (d.kapali ? "<em>eksik parça</em>" : d.eksik.length ? "<em>kısmen tedarik</em>" : "") + "</button>"; }).join("");
   const nSay = K.paketNakisSayi(p, bul), birim = (Number(p.fiyat) || 0) + (nakisAcik && f.nakis ? S.ayar.nakisUcret * nSay : 0), lf = K.paketListeFiyat(p, bul);
   const d = f.beden ? K.paketDurum(p, bul, f.beden) : { eksik: [] };
-  const parts = p.parcalar.map(pp => { const u = bul(pp.id); return "<li><span>" + (pp.adet > 1 ? pp.adet + " × " : "") + esc(u.ad) + '</span><span class="num muted">' + TL(u.fiyat * pp.adet) + "</span></li>"; }).join("");
+  const parts = p.parcalar.map(pp => { const u = bul(pp.id); return "<li><span>" + (pp.adet > 1 ? pp.adet + " × " : "") + esc(K.parcaAd(pp, bul)) + '</span><span class="num muted">' + TL(u.fiyat * pp.adet) + "</span></li>"; }).join("");
   const avantaj = lf > p.fiyat ? '<span class="strike">' + TL(lf) + '</span><span class="save">' + TL(lf - p.fiyat) + " avantaj</span>" : "";
   return geri() + '<div class="pd"><div class="pd-img">' + ill("bundle") + '</div><div class="pd-info">' +
     '<div><p class="eyebrow">Okul kıyafeti · Paket</p><h1>' + esc(p.ad) + '</h1><div class="price-row"><span class="price big">' + TL(p.fiyat) + "</span>" + avantaj + '</div><p class="muted">' + esc(p.aciklama || "") + "</p></div>" +
@@ -366,7 +366,7 @@ function vListe() {
 
 // ── Gönderildi ve Taleplerim ──────────────────────────────────────
 function satirOzet(l) {
-  if (l.tur === "kiyafet") return esc(l.cocukAd) + " · " + K.satirBedenYaz(l) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "");
+  if (l.tur === "kiyafet") return esc(l.cocukAd) + " · " + K.satirBedenYaz(l) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "") + (l.tip === "paket" && K.paketIcerikYaz(l) ? " · " + esc(K.paketIcerikYaz(l)) : "");
   return (l.tur === "materyal" ? "Materyal" : "Kitap") + " · " + esc(l.cocukAd);
 }
 function teslimMetni(o) { return o.teslim === "canta" ? "Ödemeyi danışmada yaptıktan sonra paket çocuğunuzun çantasına konur." : "Ödemeyi danışmada yapıp ürünleri teslim alırsınız."; }
