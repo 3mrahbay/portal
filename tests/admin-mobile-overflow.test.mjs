@@ -28,7 +28,7 @@ test('admin mobile: known wide dynamic management grids collapse on narrow scree
 });
 
 test('admin mobile: intentionally wide tables have an internal scroll owner', () => {
-  assert.match(read('portal-yemek.js'), /overflow-x:auto;[\s\S]*min-width:700px/);
+  assert.match(read('stil/yemek.css'), /@container[^}]+[\s\S]*ym-row:not\(.ym-head\) \{display:block/);
   assert.match(read('portal-egitim-pano.js'), /overflow-x:auto;[\s\S]*min-width:620px/);
 });
 

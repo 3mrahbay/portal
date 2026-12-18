@@ -1,0 +1,69 @@
+.ym {
+  --leaf:#21634e;
+  color:#243f36;
+  background:white;
+  border:1px solid #dce8e1;
+  border-radius:18px;
+  padding:clamp(8px,1.6vw,20px);
+  font-size:14px;
+  line-height:1.45;
+  container-type:inline-size;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+}
+.ym * {box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+.ym .ym-bar,.ym .ym-line,.ym .ym-tabs,.ym .ym-tools {
+  display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between;
+}
+.ym .ym-bar {position:sticky;top:0;background:white;padding:8px 0;z-index:3}
+.ym .ym-line strong {font:700 18px var(--font-display,sans-serif);color:var(--leaf)}
+.ym button {
+  background:#fff;color:var(--leaf);border:1px solid #cdded5;border-radius:10px;
+  padding:8px 11px;cursor:pointer;font-size:13px;font-family:inherit;font-weight:650;min-height:36px;
+}
+.ym button:is([data-act=prev],[data-act=next]) {font-size:22px;line-height:1;padding:5px 13px}
+.ym button:is(:hover,.ym-on) {background:#e6f3eb;border-color:#8ab59d}
+.ym button.ym-main {color:white;background:var(--leaf)}
+.ym button:disabled {opacity:.45;cursor:default}
+.ym .ym-tabs {justify-content:flex-start;margin:6px 0 14px}
+.ym .ym-row {
+  display:grid;grid-template-columns:minmax(104px, .62fr) repeat(3,minmax(0,1fr));
+  border-top:1px solid #e6eee9;
+}
+.ym .ym-row>* {padding:12px 9px}
+.ym .ym-row strong {color:var(--leaf);font-size:13px}
+.ym .ym-row section {white-space:pre-line;margin:0;background:transparent;border:0;box-shadow:none}
+.ym .ym-row b {display:none}
+.ym .ym-head {background:#edf5ef;border:0;border-radius:10px;font-weight:700;color:var(--leaf)}
+.ym .ym-mon {border-top:3px solid #c8dfd3}
+.ym .ym-today {background:#fff7e6;border-radius:10px}
+.ym small {display:block;color:#52685d;font-size:12px;margin-top:3px}
+.ym .ym-alert {color:#9c3923;font-weight:600}
+.ym [role=status]:not(:empty) {width:100%;font-weight:600;color:#903954}
+.ym textarea,.ym input:not([type=checkbox]) {
+  width:100%;border:1px solid #cadcd2;background:white;color:#243f36;
+  border-radius:8px;font:inherit;padding:7px;resize:vertical;display:block;margin:3px 0;
+}
+.ym textarea {field-sizing:content;min-height:56px}
+.ym .ym-tools {font-size:12px;color:#536f63}
+.ym .ym-tools button {font-size:12px;padding:4px 7px;min-height:30px}
+.ym summary {cursor:pointer}
+.ym .ym-row .ym-dirty {background:#e7f6ec}
+.ym dialog {margin:auto;width:min(520px,94vw);border:none;border-radius:18px;padding:20px;color:#243f36}
+.ym dialog::backdrop {background:#10291f70}
+.ym dialog button {margin:3px}
+.ym .ym-options {display:grid;grid-template-columns:1fr 1fr;max-height:42vh;overflow:auto;gap:5px;margin:12px 0}
+.ym .ym-options label {padding:9px;border:1px solid #dce8e1;border-radius:10px;cursor:pointer}
+.ym label:has(:checked) {background:#e6f3eb}
+.ym input[type=checkbox] {width:16px;height:16px;accent-color:var(--leaf);vertical-align:middle;margin-right:6px}
+@container (max-width:680px) {
+  .ym .ym-head {display:none}
+  .ym .ym-row:not(.ym-head) {display:block;margin-top:12px;border:1px solid #dce8e1;border-radius:12px}
+  .ym .ym-row strong {display:flex;align-items:center;justify-content:space-between;background:#edf5ef;border-radius:12px 12px 0 0}
+  .ym .ym-row b {display:block;font-size:12px;color:var(--leaf);margin-bottom:4px}
+  .ym .ym-line {width:100%;justify-content:center}
+  .ym .ym-row section {padding:8px 12px}
+  .ym textarea,.ym input:not([type=checkbox]) {font-size:16px}
+  .ym .ym-tabs button {padding:6px 8px}
+}

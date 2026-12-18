@@ -16,29 +16,14 @@ function documentHarness(ids = []) {
   }};
 }
 
-test('loaded meal editor renders all fields in responsive tracks and reopening adds no duplicate style', () => {
-  const h = documentHarness(['yemekModal','yemekModalBaslik','yemekModalTablo']);
-  const B = {
-    escapeHtml:value => String(value).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;'),
-    haftaEtiketi:() => '5–9 Ekim 2026',
-    YEMEK_GUNLER:['Pazartesi','Salı','Çarşamba','Perşembe','Cuma'],
-    YEMEK_OGUNLER:['kahvalti','ogle','ikindi'].map(key=>({key,label:key,renk:'#fff'}))
-  };
-  const context = vm.createContext({window:{BCK:B}, document:h.document, console:{log(){}}});
-  vm.runInContext(read('portal-yemek.js'), context);
-  vm.runInContext(`aktifYemekHaftaBaslangic = new Date('2026-10-05T00:00:00Z');
-    aktifYemekVerisi = {gunler:[{kahvalti:{yemek:'Uzun yemek adı \\"deneme\\"',kalori:'100',alerjen:'Süt ve buğday'}}]};
-    window.yemekMenusuDuzenle(); window.yemekMenusuDuzenle();`, context);
-  const html = h.nodes.get('yemekModalTablo').innerHTML;
-  assert.equal((html.match(/class="yemek-editor-grid"/g)||[]).length,15);
-  assert.equal((html.match(/<input /g)||[]).length,45);
-  assert.ok(html.includes('Uzun yemek adı &quot;deneme&quot;'));
-  assert.equal(h.styles.length,1);
-  const css = h.styles[0].textContent;
-  assert.match(css, /minmax\(0,2fr\) minmax\(0,1fr\) minmax\(0,1\.5fr\)/);
-  assert.match(css, /@media \(max-width:640px\)[\s\S]*grid-template-columns:minmax\(0,1fr\)/);
-  assert.match(css, /\.yemek-editor-grid > input \{[^}]*min-width:0/);
-  assert.match(read('portal-yemek.js'), /overflow-x:auto;[\s\S]*min-width:700px/);
+test('monthly editor escapes text and has three fields', async () => {
+  const {editor} = await import('../portal-yemek.js');
+  const html = editor({title:'5 Ekim',k:'sabah',value:{yemek:'</textarea><img>',kalori:'100',alerjen:'Süt "ve" buğday'}});
+  assert.ok(html.includes('&lt;/textarea&gt;&lt;img&gt;'));
+  assert.ok(html.includes('Süt &quot;ve&quot; buğday'));
+  assert.equal((html.match(/<input /g)||[]).length,2);
+  assert.equal((html.match(/<textarea /g)||[]).length,1);
+  assert.equal(read('index.html').split('stil/yemek.css').length,2);
 });
 
 test('meeting-note score controls move below labels on narrow phones and retain all five choices', () => {
