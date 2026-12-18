@@ -7,7 +7,7 @@
 // olarak AYNI dosya durur; değişiklik iki depoda birlikte yapılır.
 // ══════════════════════════════════════════════════════════════
 
-import { AD, metinDoldur, cokluDegistir, yanitVarMi, eksikZorunlu } from './haftalik-degerlendirme-core.mjs?v=1';
+import { AD, metinDoldur, cokluDegistir, yanitVarMi, eksikZorunlu, haftaSorulari, sureYazi, AYLIK_BOLUM } from './haftalik-degerlendirme-core.mjs?v=1';
 
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ikon = (ad, b = 20) => `<i data-lucide="${ad}" style="width:${b}px;height:${b}px"></i>`;
@@ -73,6 +73,8 @@ function stilEkle() {
 .hd-ilerleme i.hd-tamam::after { width:100%; }
 .hd-ilerleme i.hd-simdi::after { width:50%; background:var(--hd-mimoza); }
 .hd-sayac { margin:12px 0 0; font-size:12.5px; font-weight:700; color:var(--hd-soluk); }
+.hd-bolum { display:inline-flex; align-self:flex-start; width:fit-content; align-items:center; gap:6px; margin:10px 0 -2px; padding:5px 11px; border-radius:999px; background:#FFF1C9; color:#7A5300; font-size:12.5px; font-weight:700; }
+.hd-meta .hd-meta-bolum { background:#FFF1C9; color:#7A5300; }
 .hd-soru-bas { display:flex; align-items:flex-end; gap:10px; margin:8px 0 18px; }
 .hd-zeky-yuz { width:58px; height:58px; flex-shrink:0; border-radius:50%; overflow:hidden; background:#FFF3C4; box-shadow:0 0 0 3px #fff, 0 4px 10px rgba(23,38,29,.12); }
 .hd-zeky-yuz img { width:100%; height:auto; transform:scale(1.55) translateY(14%); }
@@ -142,7 +144,9 @@ export function formuCiz(kap, ayar) {
   stilEkle();
   const S = { adim: -1, yanitlar: {}, mesgul: false, hata: '', geri: false };
   const sablon = ayar.sablon || { sorular: [] };
-  const sorular = (sablon.sorular || []).filter(s => s && s.id && SORU_TIPLERI_DESTEK.has(s.tip));
+  // ayar.hafta: o haftanın sorusu; ayın son haftasında aylık bölüm eklenir (önizlemede hepsi görünür)
+  const sorular = haftaSorulari(sablon, ayar.hafta, { tumu: !!ayar.onizleme }).filter(s => s && s.id && SORU_TIPLERI_DESTEK.has(s.tip));
+  const aylikVar = sorular.some(s => s.siklik === 'aylik');
   const cocukAd = ayar.cocuk ? (ayar.cocuk.ogrenciAdSoyad || ayar.cocuk.adSoyad || '') : '';
   let ileriZamani = 0;
 
@@ -174,7 +178,7 @@ export function formuCiz(kap, ayar) {
         ${ad ? `<span class="hd-cocuk"><b>${esc((ad[0] || '?').toLocaleUpperCase('tr'))}</b>${esc(ad.split(/\s+/)[0])}${ayar.cocuk?.sinif ? ` · ${esc(ayar.cocuk.sinif)}` : ''}</span>` : ''}
         <h1>${esc(sablon.baslik || AD)}</h1>
         <p class="hd-aciklama">${esc(sablon.aciklama || '')}</p>
-        <div class="hd-meta"><span>${ikon('list-checks', 16)}${sorular.length} soru</span><span>${ikon('timer', 16)}Yaklaşık 1 dakika</span></div>
+        <div class="hd-meta"><span>${ikon('list-checks', 16)}${sorular.length} soru</span><span>${ikon('timer', 16)}${sureYazi(sorular.length)}</span>${aylikVar ? `<span class="hd-meta-bolum">${ikon('heart-handshake', 16)}Bu hafta öğretmen bölümü de var</span>` : ''}</div>
         ${sablon.gizlilikNotu ? `<p class="hd-gizlilik">${ikon('lock', 15)}<span>${esc(sablon.gizlilikNotu)}</span></p>` : ''}
       </div></div>
       <div class="hd-alt"><button type="button" class="hd-dugme" data-hd-basla>Başlayalım ${ikon('arrow-right', 19)}</button></div>`;
@@ -233,6 +237,7 @@ export function formuCiz(kap, ayar) {
       ${ayar.onizleme ? `<div class="hd-onizleme-bant">Önizleme · yanıtlar gönderilmez</div>` : ''}
       <div class="hd-govde${S.geri ? ' hd-geri-anim' : ''}">
         <p class="hd-sayac">Soru ${S.adim + 1} / ${sorular.length}${s.zorunlu ? '' : ' · isteğe bağlı'}</p>
+        ${s.siklik === 'aylik' ? `<span class="hd-bolum">${ikon('heart-handshake', 14)}${esc(s.bolum || AYLIK_BOLUM)}</span>` : ''}
         <div class="hd-soru-bas"><span class="hd-zeky-yuz" aria-hidden="true"><img src="${esc(ayar.zeky)}" alt=""></span>
           <div class="hd-balon" id="hdSoru" tabindex="-1">${esc(metinDoldur(s.metin, cocukAd))}${s.ipucu ? `<span class="hd-ipucu">${esc(s.ipucu)}</span>` : ''}</div></div>
         <div class="hd-cevap" aria-labelledby="hdSoru">${cevapHtml(s)}</div>

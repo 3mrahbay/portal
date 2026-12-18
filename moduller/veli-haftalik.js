@@ -62,7 +62,7 @@ export async function kartCiz(kapId = 'caHomeHaftalik') {
   if (!kap.isConnected || d.durum !== 'acik') { kap.hidden = true; return; }
   kap.className = 'hd-kart';
   kap.innerHTML = `<img class="hd-kart-zeky" src="${ZEKY}" alt="">
-    <span class="hd-kart-metin"><b>${esc(AD)}</b><span>1 dakikanızı ayırır mısınız? Dönüşleriniz okulumuzun gelişimi için çok değerli.</span></span>
+    <span class="hd-kart-metin"><b>${esc(AD)}</b><span>Birkaç dakikanızı ayırır mısınız? Dönüşleriniz okulumuzun gelişimi için çok değerli.</span></span>
     <button type="button" class="hd-kart-dugme">Başla<i data-lucide="arrow-right" style="width:17px;height:17px"></i></button>`;
   kap.hidden = false;
   kap.onclick = () => ac();
@@ -119,7 +119,7 @@ export async function ac() {
   const kok = document.createElement('div');
   pencereEl.appendChild(kok);
   formuCiz(kok, {
-    sablon: d.sablon, cocuk: d.cocuk, durum: d.durum, acilisYazi: d.p.acilisYazi, zeky: ZEKY,
+    sablon: d.sablon, hafta: d.p.hafta, cocuk: d.cocuk, durum: d.durum, acilisYazi: d.p.acilisYazi, zeky: ZEKY,
     bittiYazi: 'Kapat', bitti: kapat, kapat,
     kaydet: async (yanitlar) => {
       const { fb, db } = P();
