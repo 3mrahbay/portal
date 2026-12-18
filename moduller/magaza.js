@@ -13,7 +13,7 @@
 // Firestore: magazaUrunleri, magazaAyar/genel, magazaTalepleri — security/magaza.rules.snippet
 // Erişim: kurucu_mudur, mudur, muhasebe (+admin) — SEKME_YETKILERI.magaza ile birebir.
 // ═══════════════════════════════════════════════════════════════════
-import * as K from "../magaza-sitesi/cekirdek.mjs?v=1";
+import * as K from "../magaza-sitesi/cekirdek.mjs?v=2";
 import { ill } from "../magaza-sitesi/cizimler.mjs?v=1";
 
 const P = () => window.PortalAPI;
@@ -88,7 +88,7 @@ function stilEkle() {
 .mgz-thumb{width:56px;height:56px;border-radius:12px;background:#E2ECDE;display:grid;place-items:center;overflow:hidden}
 .mgz-thumb svg.ill{width:44px;height:44px}.mgz-thumb img{width:100%;height:100%;object-fit:cover}
 .mgz-stok{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.mgz-stok label{display:grid;gap:2px;font-size:11px;color:var(--mut);text-align:center}
+.mgz-stok label{display:grid;gap:2px;font-size:11px;color:var(--mut);text-align:center}.mgz-stok .b{font-weight:700;color:#1E2A22;font-size:12px}.mgz-stok .y{font-size:10.5px;white-space:nowrap}
 .mgz-stok input{width:56px;border:1.5px solid var(--line);border-radius:8px;padding:5px;text-align:center;font:inherit;font-size:14px;font-variant-numeric:tabular-nums}
 .mgz-stok input.az{border-color:#F59E0B;background:#FFFBEB}.mgz-stok input.yok{border-color:#F87171;background:#FEF2F2}
 .mgz-sw{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
@@ -167,7 +167,7 @@ function ciz() {
 
 // ── Talepler ─────────────────────────────────────────────────────
 function satirOzet(l) {
-  if (l.tur === "kiyafet") return esc(l.cocukAd) + (l.sinif ? " (" + esc(l.sinif) + ")" : "") + " · " + K.bedenYaz(l.beden) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "");
+  if (l.tur === "kiyafet") return esc(l.cocukAd) + (l.sinif ? " (" + esc(l.sinif) + ")" : "") + " · " + K.satirBedenYaz(l) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "");
   return (l.tur === "materyal" ? "Materyal" : "Kitap") + " · " + esc(l.cocukAd);
 }
 function tedarikGerekli(o) {
@@ -294,7 +294,8 @@ function urunlerHtml() {
 }
 function urunSatir(u) {
   const st = b => { const n = K.stokSay(u, b); return `<input type="number" min="0" max="9999" inputmode="numeric" class="${n === 0 ? "yok" : n <= 2 ? "az" : ""}" data-mg-stok="${esc(u.id)}|${esc(b || "")}" value="${n}" aria-label="${esc(u.ad)} ${esc(b || "")} stok">`; };
-  const stok = K.isK(u) ? K.bedenler(u).map(b => `<label>${esc(b)}${st(b)}</label>`).join("") : `<label>Adet${st()}</label>`;
+  // Her bedenin altında yaş karşılığı: velinin sitede gördüğüyle aynı etiket
+  const stok = K.isK(u) ? K.bedenler(u).map(b => `<label><span class="b">${esc(b)}</span>${st(b)}<span class="y">${esc(b === "Tek" ? "tek beden" : K.bedenEtiket(u, b))}</span></label>`).join("") : `<label>Adet${st()}</label>`;
   return `<div class="mgz-urun" style="border-top:1px solid var(--line);padding-inline:0">
     <div class="mgz-thumb">${gorsel(u)}</div>
     <div style="min-width:0"><div style="font-weight:700;display:flex;gap:6px;flex-wrap:wrap;align-items:center">${esc(u.ad)} ${u.aktif === false ? '<span class="mgz-pill mut">pasif</span>' : ""}${u.onSiparis ? '<span class="mgz-pill info">tedarik edilir</span>' : ""}${u.ornek ? '<span class="mgz-pill warn">örnek</span>' : ""}</div>
@@ -313,6 +314,8 @@ function urunFormu(u) {
   const turSec = yeni ? `<label class="mgz-lbl">Tür<select class="mgz-in" data-uf="tur" data-mg-tur>${TUR_SIRA.map(x => `<option value="${x}" ${tur === x ? "selected" : ""}>${K.TUR[x].ad}</option>`).join("")}</select></label>` : "";
   const ozel = tur === "kiyafet" ? `
       <label class="mgz-lbl" style="grid-column:1/-1">Bedenler (virgülle; boş bırakırsanız 98, 104, 110, 116, 122)<input class="mgz-in" data-uf="bedenler" value="${esc((Array.isArray(u.bedenler) ? u.bedenler : []).join(", "))}" placeholder="Örnek: S, M  ya da  Tek"></label>
+      <label class="mgz-lbl" style="grid-column:1/-1">Bedenlerin yaş karşılığı (velinin gördüğü; yalnız S/M gibi özel bedenlerde gerekir)<input class="mgz-in" data-uf="bedenEtiket" value="${esc(Object.entries(u.bedenEtiket || {}).map(([b, y]) => b + "=" + y).join(", "))}" placeholder="Örnek: S=2–4 yaş, M=4–7 yaş"></label>
+      <span class="mgz-note" style="grid-column:1/-1">Standart bedenler: 98 = 2–3 yaş · 104 = 3–4 yaş · 110 = 4–5 yaş · 116 = 5–6 yaş · 122 = 6–7 yaş. Veli sitede ve talepte bu yaşları görür; okul da talebi aynı bedenle hazırlar.</span>
       ${t("bagimsiz", "Kendi giyebilir notu", "Örnek: Bağcıksız lastikli bel")}${t("bakim", "Bakım", "Örnek: 30°C’de ters çevirerek yıkayın")}`
     : tur === "materyal" ? `${f("yas", "Yaş", "text", 'placeholder="3–6 yaş"')}${f("olcu", "Ölçü")}${f("icindekiler", "İçindekiler")}${f("malzeme", "Malzeme")}
       ${t("neIse", "Ne işe yarar?")}${t("sunum", "Evde nasıl sunulur? (her satır bir adım)")}`
@@ -358,6 +361,10 @@ async function urunKaydet() {
   if (tur === "kiyafet") {
     const bs = String(v.bedenler || "").split(",").map(x => x.trim()).filter(Boolean).slice(0, 12);
     veri.bedenler = bs.length ? bs : null;
+    // "S=2–4 yaş, M=4–7 yaş" → { S: "2–4 yaş", M: "4–7 yaş" } (yalnız listedeki bedenler)
+    const et = {};
+    String(v.bedenEtiket || "").split(",").forEach(p => { const [bb, ...yy] = p.split("="); const k = String(bb || "").trim(), y = yy.join("=").trim(); if (k && y && bs.includes(k)) et[k] = y.slice(0, 30); });
+    veri.bedenEtiket = Object.keys(et).length ? et : null;
     veri.nakis = !!v.nakis; veri.bagimsiz = String(v.bagimsiz || "").trim(); veri.bakim = String(v.bakim || "").trim();
     const eskiStok = eski && typeof eski.stok === "object" ? eski.stok : {};
     veri.stok = {}; K.bedenler(veri).forEach(b => { veri.stok[b] = Number(eskiStok[b]) || 0; });

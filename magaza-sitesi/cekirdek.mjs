@@ -145,7 +145,15 @@ export function talepNo(simdi = new Date(), rastgele = Math.random) {
   return "T-" + String(simdi.getFullYear()).slice(2) + p(simdi.getMonth() + 1) + p(simdi.getDate()) + "-" + ek;
 }
 export function toplamT(o) { return (o && o.satirlar || []).reduce((t, l) => t + (Number(l.birim) || 0) * (Number(l.adet) || 0), 0); }
-export function bedenYaz(b) { return !b ? "" : b === "Tek" ? "Tek beden" : b + " beden"; }
+// "110 beden (4–5 yaş)". Yaş etiketi verilmezse standart tablodan alınır; veli ve okul aynı bilgiyi görür.
+export function bedenYaz(b, yas) {
+  if (!b) return "";
+  if (b === "Tek") return "Tek beden";
+  const y = yas === undefined ? (BEDEN_YAS[b] || "") : (yas || "");
+  return b + " beden" + (y ? " (" + y + ")" : "");
+}
+// Talep satırındaki bedenin yaş karşılığı (satıra kayıtlı etiket, yoksa standart tablo)
+export function satirBedenYaz(l) { return bedenYaz(l && l.beden, l && l.bedenYas !== undefined ? l.bedenYas : undefined); }
 export function ust(s) { return String(s || "").toLocaleUpperCase("tr-TR"); }
 
 // Talep listesindeki satırlardan Firestore belgesi üretir. Fiyatlar her zaman
@@ -171,7 +179,7 @@ export function talepBelgesi({ no, veli, cocuklar, liste, urunBul, ayar, teslim,
       if (!p) return { hata: "Paket artık sunulmuyor; listeden çıkarın." };
       const nSay = paketNakisSayi(p, urunBul);
       satirlar.push({ tur: "kiyafet", tip: "paket", id: "paket", ad: String(p.ad || "Paket"), ogrenciId: k.id, cocukAd: k.ad, sinif: k.sinif || "",
-        beden: String(l.beden || ""), adet: 1, nakisAd, birim: (Number(p.fiyat) || 0) + (nakisAd ? nakisUcret * nSay : 0) });
+        beden: String(l.beden || ""), bedenYas: BEDEN_YAS[l.beden] || "", adet: 1, nakisAd, birim: (Number(p.fiyat) || 0) + (nakisAd ? nakisUcret * nSay : 0) });
       continue;
     }
     const u = urunBul(l.id);
@@ -184,7 +192,7 @@ export function talepBelgesi({ no, veli, cocuklar, liste, urunBul, ayar, teslim,
     } else if (stokSay(u) < 1 && !u.onSiparis) return { hata: u.ad + " okulda kalmadı." };
     const nk = isK(u) && u.nakis ? nakisAd : null;
     satirlar.push({ tur: u.tur, tip: "urun", id: u.id, ad: String(u.ad), ogrenciId: k.id, cocukAd: k.ad, sinif: k.sinif || "",
-      beden, adet, nakisAd: nk, birim: (Number(u.fiyat) || 0) + (nk ? nakisUcret : 0) });
+      beden, bedenYas: beden ? bedenEtiket(u, beden) : null, adet, nakisAd: nk, birim: (Number(u.fiyat) || 0) + (nk ? nakisUcret : 0) });
   }
   const ogrenciIds = [...new Set(satirlar.map(s => s.ogrenciId))];
   if (ogrenciIds.length > SINIR.cocuk) return { hata: "Bir talepte en fazla " + SINIR.cocuk + " çocuk olabilir." };

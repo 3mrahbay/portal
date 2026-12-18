@@ -11,7 +11,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, query, where, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import * as K from "./cekirdek.mjs?v=1";
+import * as K from "./cekirdek.mjs?v=2";
 import { ill } from "./cizimler.mjs?v=1";
 
 const firebaseConfig = {
@@ -330,7 +330,7 @@ function satirGorsel(l) { return l.tip === "paket" ? ill("bundle") : gorsel(bul(
 function satirAd(l) { if (l.tip === "paket") return paket() ? paket().ad : "Paket"; const u = bul(l.id); return u ? u.ad : "Listelenmeyen ürün"; }
 function listeSatiri(l) {
   const gecerli = satirGecerli(l);
-  const detay = !gecerli ? '<span style="color:var(--danger)">Artık listelenmiyor; çıkarın</span>' : l.tur === "kiyafet" ? K.bedenYaz(l.beden) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "") : (l.tur === "materyal" ? "Montessori materyali" : "Kitap");
+  const detay = !gecerli ? '<span style="color:var(--danger)">Artık listelenmiyor; çıkarın</span>' : l.tur === "kiyafet" ? K.bedenYaz(l.beden, l.tip === "paket" ? undefined : K.bedenEtiket(bul(l.id), l.beden)) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "") : (l.tur === "materyal" ? "Montessori materyali" : "Kitap");
   const ted = gecerli && l.tip === "urun" && (() => { const u = bul(l.id); return K.stokSay(u, l.beden) < 1; })();
   return '<div class="line"><div class="mini">' + satirGorsel(l) + '</div><div class="line-info"><strong>' + esc(satirAd(l)) + '</strong><span class="sub">' + detay + (ted ? ' · <span style="color:var(--warn)">tedarik edilecek</span>' : "") + "</span>" +
     (l.tip === "paket" ? "" : '<span class="stepper sm" aria-label="Adet"><button type="button" data-act="lAdet" data-k="' + esc(l.key) + '" data-d="-1" aria-label="Azalt"><i data-lucide="minus"></i></button><span class="num">' + l.adet + '</span><button type="button" data-act="lAdet" data-k="' + esc(l.key) + '" data-d="1" aria-label="Artır"><i data-lucide="plus"></i></button></span>') +
@@ -366,7 +366,7 @@ function vListe() {
 
 // ── Gönderildi ve Taleplerim ──────────────────────────────────────
 function satirOzet(l) {
-  if (l.tur === "kiyafet") return esc(l.cocukAd) + " · " + K.bedenYaz(l.beden) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "");
+  if (l.tur === "kiyafet") return esc(l.cocukAd) + " · " + K.satirBedenYaz(l) + (l.nakisAd ? " · İsim: " + esc(l.nakisAd) : "");
   return (l.tur === "materyal" ? "Materyal" : "Kitap") + " · " + esc(l.cocukAd);
 }
 function teslimMetni(o) { return o.teslim === "canta" ? "Ödemeyi danışmada yaptıktan sonra paket çocuğunuzun çantasına konur." : "Ödemeyi danışmada yapıp ürünleri teslim alırsınız."; }

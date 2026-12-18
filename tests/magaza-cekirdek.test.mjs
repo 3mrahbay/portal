@@ -56,3 +56,11 @@ test('talep numarası belge kimliğine uygun', () => {
   assert.match(K.talepNo(new Date('2026-12-18T10:00:00'), () => 0), /^T-261218-AAAA$/);
   assert.ok(K.talepNo().length <= 20);
 });
+
+test('talep satırı bedenin yaş karşılığını taşır; veli ve okul aynı metni görür', () => {
+  const liste = [{ tip: 'urun', id: 'kk', cocuk: 'c1', beden: '110', adet: 1 }, { tip: 'urun', id: 'sapka', cocuk: 'c2', beden: 'S', adet: 1 }, { tip: 'paket', id: 'paket', cocuk: 'c2', beden: '98' }];
+  const { belge } = K.talepBelgesi({ no: 'x', veli: { email: 'v@x' }, cocuklar, liste, urunBul: bul, ayar, teslim: 'danisma' });
+  assert.deepEqual(belge.satirlar.map(K.satirBedenYaz), ['110 beden (4–5 yaş)', 'S beden (2–4 yaş)', '98 beden (2–3 yaş)']);
+  assert.equal(K.satirBedenYaz({ beden: '104' }), '104 beden (3–4 yaş)'); // eski talepler: standart tablo
+  assert.equal(K.bedenYaz('Tek'), 'Tek beden');
+});
