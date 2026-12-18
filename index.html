@@ -11193,8 +11193,9 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
             </div>
           </div>
           <div class="form-group" id="takvimHedefOgrenciWrap" style="display:none;">
-            <label>Öğrenci</label>
-            <select id="takvimHedefOgrenci"><option value="">— Öğrenci Seçin —</option></select>
+            <label>Öğrenci Seç</label>
+            <select id="takvimHedefOgrenci" multiple size="7" aria-label="Öğrenciler (birden fazla seçilebilir)"></select>
+            <div class="field-hint">Birden fazla öğrenci seçebilirsiniz (Ctrl/⌘ ile). Etkinlik yalnız seçilen öğrencilerin velilerine görünür.</div>
           </div>
 
           <div class="form-group">
@@ -14653,7 +14654,7 @@ import { gunuHesapla as puantajGunuHesapla, okulGunu, tarihOku } from './js/pers
 import { personelSureCubugu } from './js/personel-sure-cubugu.js?v=1';
 import { izinKararKaydet } from './js/personel-izin-karar.js?v=1';
 import { notifyGalleryApproval } from './js/galeri-onay-bildirimi.js?v=186';
-import { contentChildIds } from "./js/egitim-gruplari-core.mjs";
+import { contentChildIds, childAudience } from "./js/egitim-gruplari-core.mjs";
 import { approveGalleryItem, reviewGalleryItem, notifyGalleryPublication, galleryApprovalScopeKey } from './js/galeri-toplu-onay.js?v=227';
 import { canDeleteGalleryMedia, galleryDeleteButton, removeGalleryMedia } from './js/galeri-silme.js?v=227';
 import './js/galeri-onay-lightbox.js?v=1';
@@ -14807,7 +14808,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v328-giris-sayfasi";
+window.PORTAL_SURUM = "v329-giris-sayfasi";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -27328,7 +27329,6 @@ window.takvimEtkinlikModalAc = function(id, varsayilanTarih) {
     document.getElementById("takvimAciklama").value = e.aciklama || "";
     document.getElementById("takvimHedefTur").value = e.hedefTur || "tumOkul";
     if (e.hedefTur === "sinif") document.getElementById("takvimHedefSinif").value = e.hedefDeger || "";
-    if (e.hedefTur === "ogrenci") document.getElementById("takvimHedefOgrenci").value = e.hedefDeger || "";
     document.getElementById("takvimSilBtn").style.display = "inline-block";
   } else {
     document.getElementById("takvimModalBaslik").textContent = "🗓️ Yeni Etkinlik";
@@ -27347,6 +27347,15 @@ window.takvimEtkinlikModalAc = function(id, varsayilanTarih) {
   takvimHedefDegisti();
   takvimTumGunToggle();
   takvimOgrenciSeciciDoldur();
+  // Düzenlemede önceki seçili öğrencileri (tek veya çoklu) işaretle
+  if (id) {
+    const e = takvimEtkinlikler.find(x => x.id === id);
+    if (e?.hedefTur === "ogrenci") {
+      const ids = contentChildIds(e), sel = document.getElementById("takvimHedefOgrenci");
+      ids.forEach(oid => { if (![...sel.options].some(o => o.value === oid)) sel.add(new Option("Önceki seçili öğrenci", oid)); });
+      [...sel.options].forEach(o => o.selected = ids.includes(o.value));
+    }
+  }
   document.getElementById("takvimModal").classList.add("active");
   document.getElementById("takvimBaslik").focus();
 };
@@ -27371,7 +27380,7 @@ function takvimOgrenciSeciciDoldur() {
   if (!sel) return;
   const aktif = ogrenciList.filter(o => { const _a = ayarListesi[o.id]; return _a && getOgrenciDurum(o, _a) === "aktif"; });
   aktif.sort((a, b) => (a.ogrenciAdSoyad || "").localeCompare(b.ogrenciAdSoyad || ""));
-  sel.innerHTML = '<option value="">— Öğrenci Seçin —</option>';
+  sel.innerHTML = "";
   for (const o of aktif) {
     const sinif = (ayarListesi[o.id]?.kayit?.sinif) || o.sinif || "";
     const opt = document.createElement("option");
@@ -27394,15 +27403,17 @@ window.takvimEtkinlikKaydet = async function() {
   const konum = document.getElementById("takvimKonum").value.trim();
   const aciklama = document.getElementById("takvimAciklama").value.trim();
   const hedefTur = document.getElementById("takvimHedefTur").value;
-  let hedefDeger = "", hedefOgrenciAd = "";
+  let hedefDeger = "", hedefOgrenciAd = "", ogrenciIds = [];
   if (hedefTur === "sinif") {
     hedefDeger = document.getElementById("takvimHedefSinif").value;
     if (!hedefDeger) return showToast("Sınıf seçin", "error");
   } else if (hedefTur === "ogrenci") {
-    const sel = document.getElementById("takvimHedefOgrenci");
-    hedefDeger = sel.value;
-    if (!hedefDeger) return showToast("Öğrenci seçin", "error");
-    hedefOgrenciAd = sel.options[sel.selectedIndex]?.dataset?.ad || "";
+    const secili = [...document.getElementById("takvimHedefOgrenci").selectedOptions].filter(o => o.value);
+    if (!secili.length) return showToast("En az bir öğrenci seçin", "error");
+    let hedef;
+    try { hedef = childAudience(secili.map(o => o.value), Object.fromEntries(secili.map(o => [o.value, o.dataset.ad || o.textContent]))); }
+    catch (err) { return showToast(err.message, "error"); }
+    ({ hedefDeger, hedefOgrenciAd, ogrenciIds } = hedef);
   }
 
   if (!baslik) return showToast("Başlık zorunlu", "error");
@@ -27411,6 +27422,9 @@ window.takvimEtkinlikKaydet = async function() {
   const data = {
     baslik, aciklama, tarih, baslangicSaat, bitisSaat, tumGun, konum,
     tip, hedefTur, hedefDeger, hedefOgrenciAd,
+    // Çoklu öğrenci: duyuru ve galeriyle aynı alanlar (veli tarafı contentChildIds ile okur)
+    hedefOgrenciId: hedefTur === "ogrenci" ? hedefDeger : "",
+    ogrenciIds, ogrenciler: ogrenciIds,
     arsiv: false,
     guncellendi: new Date().toISOString()
   };
@@ -28075,7 +28089,8 @@ function takvimVeliyeUygunMu(e) {
     });
   }
   if (e.hedefTur === "ogrenci") {
-    return veliOgrenciler.some(o => o.id === e.hedefDeger);
+    const ids = contentChildIds(e);
+    return veliOgrenciler.some(o => ids.includes(o.id));
   }
   return false;
 }
