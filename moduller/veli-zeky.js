@@ -70,9 +70,9 @@ function anaSayfayiGiydir() {
     if (!var_ || var_.dataset.vzZeky !== ad) {
       var_?.remove();
       kart.appendChild(img(ad, 'vz-kart-zeky'));
-      kart.classList.add('vz-zekyli');
-      kart.closest('.ca-hero-row')?.classList.add('vz-satir');
     }
+    kart.classList.add('vz-zekyli');
+    kart.closest('.ca-hero-row')?.classList.add('vz-satir');
   }
 
   const egp = kok.querySelector('#caHomeEgp .egp-kart');
