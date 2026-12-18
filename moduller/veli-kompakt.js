@@ -105,7 +105,7 @@ const KAROLAR = [
   { id: "veliSabahGirisiKart", ad: "Sabah girişi", ikon: "sunrise", renk: "#0E7490", acik: "#E0F7FA", ozet: sabahOzet },
   { id: "veliOkulZiliKart", ad: "Okul zili", ikon: "bell-ring", renk: "#B45309", acik: "#FEF3C7", ozet: zilOzet },
   { id: "veliIzinKart", ad: "İzin ve bildirim", ikon: "calendar-x-2", renk: "#7C3AED", acik: "#EDE9FE", ozet: izinOzet },
-  { id: "veliPickupYetkiKart", ad: "Teslim alacaklar", ikon: "shield-check", renk: "#2D5E3E", acik: "#E8F3EC", ozet: pickupOzet }
+  { id: "veliPickupYetkiKart", ad: "Teslim alacaklar", ikon: "user-round-check", renk: "#2D5E3E", acik: "#E8F3EC", ozet: pickupOzet }
 ];
 // Okul ve iletişim — ana sayfadaki bölümlerden karoya dönüşenler
 const bolumKarti = (baslik) => {
@@ -122,7 +122,7 @@ const GRUP2 = [
       if (/yok|bulunmuyor|eklenmemiş/i.test(t)) return { durum: "bos", yazi: "Yaklaşan etkinlik yok" };
       return { durum: "tamam", yazi: satirBul(el) || "Yaklaşan etkinlikler" }; },
     eylem: { yazi: "Takvimi aç", ikon: "calendar-days", git: () => window.caGo?.("takvim") } },
-  { anahtar: "mesaj", ad: "Mesajlar", ikon: "message-circle", renk: "#2B3674", acik: "#E9EBF4", kartId: "caHomeMesajlar",
+  { anahtar: "mesaj", ad: "Mesajlar", ikon: "messages-square", renk: "#2B3674", acik: "#E9EBF4", kartId: "caHomeMesajlar",
     ozet: (el) => { const t = metin(el); if (!t || /Yükleniyor/.test(t)) return { durum: "yuk", yazi: "Yükleniyor" };
       const n = sayiBul(el, ".ca-unread"); if (n) return { durum: "aktif", yazi: `${n} okunmamış mesaj` };
       if (/yok|henüz/i.test(t)) return { durum: "bos", yazi: "Yeni mesaj yok" };
@@ -139,7 +139,7 @@ const GRUP2 = [
     ozet: (el) => { const t = metin(el); if (!t || /Yükleniyor/.test(t)) return { durum: "yuk", yazi: "Yükleniyor" };
       return { durum: "tamam", yazi: satirBul(el, ["Gelişim raporlarını", "Montessori · İngilizce", "Aç →"]) || "Gelişimi görmek için dokunun" }; },
     eylem: { yazi: "Gelişim sayfası", ikon: "sprout", git: () => window.caGo?.("egitim") } },
-  { anahtar: "pdr", ad: "Rehberlik", ikon: "brain", renk: "#7C3AED", acik: "#EDE9FE", bul: () => bolumKarti("Rehberlik"),
+  { anahtar: "pdr", ad: "Rehberlik", ikon: "heart-handshake", renk: "#7C3AED", acik: "#EDE9FE", bul: () => bolumKarti("Rehberlik"),
     ozet: () => ({ durum: "bos", yazi: "Tavsiyeler ve sık sorulanlar" }) }
 ];
 
