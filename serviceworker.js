@@ -10,7 +10,7 @@
    - Her dağıtımda CACHE_VERSION'ı artır → eski cache otomatik silinir.
    ============================================================ */
 
-const CACHE_VERSION = "v330-giris-zeky";
+const CACHE_VERSION = "v331-veli-tema";
 const CACHE_NAME = `bircicek-portal-${CACHE_VERSION}`;
 
 const PRECACHE = [
@@ -88,6 +88,8 @@ const PRECACHE = [
   "./stil/ogretmen-menu.css?v=1",
   "./stil/giris-sayfasi.css?v=5",
   "./js/giris-sayfasi.js?v=5",
+  "./stil/veli-tema.css?v=1",
+  "./moduller/veli-zeky.js?v=v331-veli-tema",
   "./stil/randevu-sayfalari.css?v=2",
   "./js/galeri-klasorleri.js?v=227",
   "./js/portal-galeri-klasor-ui.js?v=227",
@@ -152,7 +154,7 @@ const PRECACHE = [
   "./randevu-talepleri-callable.html",
   "./randevu-ayarlar.html",
   "./moduller/randevu-kayit-esitleme.js?v=2",
-  "./moduller/eksik-dersler.js?v=v330-giris-zeky",
+  "./moduller/eksik-dersler.js?v=v331-veli-tema",
   "./js/eksik-dersler.mjs?v=3",
   "./js/zeky-randevu-cutover-config.js",
   "./js/zeky-randevu-cutover-runtime.js",
