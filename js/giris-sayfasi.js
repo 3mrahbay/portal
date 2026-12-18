@@ -7,7 +7,8 @@
 // 2) Telefonda kapı kartı ekrandan çıkınca altta "Portala giriş yap" çubuğu belirir.
 // 3) "Portalda neler var" yolu: durak noktalarından üç parçalı bir yol çizilir
 //    (Okul yolu → Okulda bir gün → Veliler için), yazı yol boyunca akar.
-//    ZEKY'nin arabası kaydırdıkça yolun tamamında ilerler, sonda portalın kapısında durur;
+//    ZEKY'nin arabası kaydırdıkça okul yolunda ilerler; okula varınca "puf" diye kaybolur ve
+//    ZEKY yolun kalanını yürüyerek (kaydırırken adım atarak) gider, portalın kapısında durur;
 //    "hareketi azalt" açıkken "Yolda" durağında park halinde bekler.
 // Firebase'e dokunmaz; giriş butonları index.html'deki showLoginModal()'ı çağırır.
 // ─────────────────────────────────────────────────────────────────────
@@ -106,7 +107,10 @@ function yolKur() {
   const sahne = document.getElementById('gsYolSahne');
   const svg = document.getElementById('gsYolSvg');
   const araba = document.getElementById('gsAraba');
+  const yuruyen = document.getElementById('gsYuruyen');
+  const puf = document.getElementById('gsPuf');
   if (!sahne || !svg) return;
+  let okuldaMi = null, adimSayaci = 0;
   const duraklar = [...sahne.querySelectorAll('.gs-durak')];
   const dar = () => window.matchMedia('(max-width: 900px)').matches;
   const azHareket = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,7 +118,9 @@ function yolKur() {
 
   const merkez = (el) => {
     const s = sahne.getBoundingClientRect(), r = el.getBoundingClientRect();
-    return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 };
+    // Okul çiziminde yol binanın ortasına değil, bahçe kapısına (rampanın önü) varır.
+    const oran = el.classList.contains('gs-nokta--okul') ? 0.86 : 0.5;
+    return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height * oran };
   };
 
   function ciz() {
@@ -153,7 +159,7 @@ function yolKur() {
       const adim = Math.max(60, Math.round(uzunluk / 12));
       for (let i = 0; i <= adim; i++) {
         const pt = zemin.getPointAtLength(uzunluk * i / adim);
-        ornekler.push({ x: pt.x, y: pt.y });
+        ornekler.push({ x: pt.x, y: pt.y, yol: ad });
       }
     }
     arabaYerlestir();
@@ -181,6 +187,24 @@ function yolKur() {
     araba.style.top = hedef.y + 'px';
     araba.style.setProperty('--egim', egim.toFixed(1) + 'deg');
     araba.classList.add('hazir');
+
+    // Okula varınca araba "puf" diye kaybolur, ZEKY yürüyerek devam eder (geri çıkınca tersine).
+    const okulda = !azHareket() && !!hedef.yol && hedef.yol !== 'okul';
+    if (yuruyen) {
+      yuruyen.style.left = Math.max(hedef.x, yuruyen.offsetWidth / 2 + 2) + 'px';
+      yuruyen.style.top = hedef.y + 'px';
+      yuruyen.classList.toggle('gorunur', okulda);
+    }
+    araba.classList.toggle('gizli', okulda);
+    if (okuldaMi !== null && okuldaMi !== okulda && puf) {
+      const kapi = [...ornekler].reverse().find(o => o.yol === 'okul') || hedef;
+      puf.style.left = kapi.x + 'px';
+      puf.style.top = kapi.y + 'px';
+      puf.classList.remove('pat');
+      void puf.offsetWidth;   // animasyonu baştan oynatmak için
+      puf.classList.add('pat');
+    }
+    okuldaMi = okulda;
   }
 
   const yenidenCiz = () => { cancelAnimationFrame(cizim); cizim = requestAnimationFrame(ciz); };
@@ -193,6 +217,11 @@ function yolKur() {
   window.addEventListener('scroll', () => {
     if (bekleyen) return; bekleyen = true;
     requestAnimationFrame(() => { bekleyen = false; arabaYerlestir(); });
+    if (yuruyen && okuldaMi) {
+      yuruyen.classList.add('yuruyor');
+      clearTimeout(adimSayaci);
+      adimSayaci = setTimeout(() => yuruyen.classList.remove('yuruyor'), 260);
+    }
   }, { passive: true });
 }
 

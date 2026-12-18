@@ -33,12 +33,12 @@ test('giriş sayfası: kapı kartı ve tüm giriş düğmeleri giriş penceresin
   const sayfa = html.slice(bas, son);
   assert.ok(sayfa.includes('id="gsKapi"'));
   assert.ok((sayfa.match(/onclick="showLoginModal\(\)"/g) || []).length >= 4);
-  for (const resim of ['zeky-ogretmen', 'zeky-orman', 'zeky-asci', 'zeky-kitap', 'zeky-araba', 'zeky-semsiye', 'zeky-kamera', 'zeky-hesap', 'zeky-podcast', 'zeky-zil', 'zeky-karsilama', 'zeky-materyal', 'zeky-ahsap', 'zeky-yonetici']) {
+  for (const resim of ['zeky-ogretmen', 'zeky-orman', 'zeky-asci', 'zeky-kitap', 'zeky-araba', 'zeky-semsiye', 'zeky-kamera', 'zeky-hesap', 'zeky-podcast', 'zeky-zil', 'zeky-karsilama', 'zeky-materyal', 'zeky-ahsap', 'zeky-yonetici', 'zeky-yuruyen']) {
     assert.ok(sayfa.includes(`img/giris/${resim}.webp`), resim);
     assert.ok(readFileSync(new URL(`../img/giris/${resim}.webp`, import.meta.url)).length > 1000, resim);
   }
-  assert.ok(html.includes('<link rel="stylesheet" href="stil/giris-sayfasi.css?v=3">'));
-  assert.ok(html.includes('<script type="module" src="js/giris-sayfasi.js?v=3"></script>'));
+  assert.ok(html.includes('<link rel="stylesheet" href="stil/giris-sayfasi.css?v=4">'));
+  assert.ok(html.includes('<script type="module" src="js/giris-sayfasi.js?v=4"></script>'));
 });
 
 test('yol eğrisi verilen noktalardan geçer, ara kıvrımlar sağa-sola döner', async () => {
