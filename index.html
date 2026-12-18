@@ -9435,7 +9435,7 @@ body.muhasebe-hesabi [data-modul="randevular"], body.muhasebe-hesabi [data-modul
 <!-- Açılış (giriş) sayfası: stil/giris-sayfasi.css + js/giris-sayfasi.js -->
 <link rel="stylesheet" href="stil/giris-sayfasi.css?v=5">
 <!-- Veli teması: giriş penceresi + veli ana sayfası, giriş sayfasıyla aynı dil — stil/veli-tema.css + moduller/veli-zeky.js -->
-<link rel="stylesheet" href="stil/veli-tema.css?v=4">
+<link rel="stylesheet" href="stil/veli-tema.css?v=5">
 <link rel="stylesheet" href="stil/yonetim-gundemi.css?v=5">
 <link rel="stylesheet" href="stil/personel-sure.css?v=1">
 <link rel="stylesheet" href="stil/personel-nobet.css?v=1">
@@ -10034,6 +10034,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
         <button class="side-item" data-modul="gunlukRapor" onclick="modulSec('gunlukRapor')"><span class="side-ikon"><i data-lucide="notebook-pen"></i></span><span class="side-ad">Günlük Rapor</span></button>
         <button class="side-item yonetim-only" data-modul="geriBildirim" onclick="modulSec('geriBildirim')"><span class="side-ikon"><i data-lucide="message-square-heart"></i></span><span class="side-ad">Geri Bildirim</span></button>
         <button class="side-item yonetim-only" data-modul="veliKatilim" onclick="modulSec('veliKatilim')"><span class="side-ikon"><i data-lucide="activity"></i></span><span class="side-ad">Veli Katılımı</span></button>
+        <button class="side-item yonetim-only" data-modul="haftalikDegerlendirme" onclick="modulSec('haftalikDegerlendirme')"><span class="side-ikon"><i data-lucide="smile-plus"></i></span><span class="side-ad">Haftalık Değerlendirme</span></button>
         <button class="side-item" data-modul="gorusmeNotlari" onclick="modulSec('gorusmeNotlari')"><span class="side-ikon"><i data-lucide="notebook-text"></i></span><span class="side-ad">Görüşme Notları</span></button>
         <button class="side-item yonetim-only" data-modul="programBelgeleme" onclick="modulSec('programBelgeleme')"><span class="side-ikon"><i data-lucide="folder-check"></i></span><span class="side-ad">Evrak Takibi</span></button>
         <button class="side-item" data-modul="haftalikPlan" onclick="modulSec('haftalikPlan')"><span class="side-ikon"><i data-lucide="calendar-range"></i></span><span class="side-ad">Haftalık Plan</span></button>
@@ -10078,6 +10079,7 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
       <button class="tab" data-tab="programBelgeleme" id="tab-programBelgeleme-btn" style="display:none;"><i data-lucide="folder-check"></i> Evrak Takibi</button>
       <button class="tab" data-tab="geriBildirim" id="tab-geriBildirim-btn" style="display:none;"><i data-lucide="message-square-heart"></i> Geri Bildirim</button>
       <button class="tab" data-tab="veliKatilim" id="tab-veliKatilim-btn" style="display:none;"><i data-lucide="activity"></i> Veli Katılımı</button>
+      <button class="tab" data-tab="haftalikDegerlendirme" id="tab-haftalikDegerlendirme-btn" style="display:none;"><i data-lucide="smile-plus"></i> Haftalık Değerlendirme</button>
       <button class="tab" data-tab="gorusmeNotlari" id="tab-gorusmeNotlari-btn" style="display:none;"><i data-lucide="notebook-text"></i> Görüşme Notları</button>
       <button class="tab" data-tab="danismaRandevu" id="tab-danismaRandevu-btn" style="display:none;"><i data-lucide="calendar-clock"></i> Aday Randevuları</button>
       <button class="tab" data-tab="webSitesi" id="tab-webSitesi-btn" style="display:none;"><i data-lucide="globe"></i> Web Sitesi</button>
@@ -10865,6 +10867,12 @@ html.egitim-calisma-acik,html.egitim-calisma-acik body{overflow:hidden!important
       </div>
       <div id="veliDestekIcerik"></div>
       <div id="veliKatilimIcerik"><div class="loading"><div class="spinner"></div><p>Yükleniyor...</p></div></div>
+    </div>
+
+    <!-- ============ HAFTALIK DEĞERLENDİRME — "ZEKY ile haftayı değerlendirelim" yanıtları (yalnız kurucu müdür ve müdür)
+         moduller/haftalik-degerlendirme-yonetim.js; hesap js/haftalik-degerlendirme-core.mjs (ZEKY ile ortak) ============ -->
+    <div class="tab-panel" id="tab-haftalikDegerlendirme">
+      <div id="haftalikDegerlendirmeKok"></div>
     </div>
 
     <!-- ============ GÖRÜŞME NOTLARI — moduller/gorusme-notlari.js (velilere kapalı) ============ -->
@@ -14811,7 +14819,7 @@ const db = getFirestore(app);
 // index.html şişmesin diye yeni özellikler ayrı dosyalarda yazılır.
 // Kullanım (modül içinde):  const { fb, db, state } = window.PortalAPI;
 // ═══════════════════════════════════════════════════════════════════
-window.PORTAL_SURUM = "v334-ana-takvim";
+window.PORTAL_SURUM = "v335-haftalik";
 window.PortalAPI = {
   app, auth, db,
   // Firestore fonksiyonları
@@ -15469,6 +15477,9 @@ const SEKME_YETKILERI = {
   magaza:      ["kurucu_mudur", "mudur", "muhasebe"],
   // Veli Katılımı: velilerin giriş ve gezinme kayıtları — yalnız kurucu müdür (Rules ile birebir)
   veliKatilim: ["kurucu_mudur"],
+  // Haftalık Değerlendirme ("ZEKY ile haftayı değerlendirelim" analizi): kurucu müdür ve müdür (19 Ara 2026).
+  // Rules: memnuniyet okuması yönetime açık (isYonetim).
+  haftalikDegerlendirme: ["kurucu_mudur", "mudur"],
   // Görüşme notları: velilere kapalı; öğretmen yalnız kendi sınıfını görür (Rules ile birebir)
   gorusmeNotlari: ["kurucu_mudur", "mudur", "egitim_koordinator", "ogretmen", "pdr"],
   galeri:      ["kurucu_mudur", "mudur", "egitim_koordinator", "ogretmen", "ingilizce_ogretmeni"],
@@ -16725,6 +16736,12 @@ async function portalBildirimGit(b) {
       window.caGo("egitim");
     }
     else if (/^(pickup|sabah)/.test(tip)) window.caGo("home");
+    else if (tip === "memnuniyet-anket") {
+      // "ZEKY ile haftayı değerlendirelim" (sunucu bildirimi; ZEKY'de veli-memnuniyet.html)
+      window.caGo("home");
+      const m = await modulYukle("veli-haftalik");
+      m?.ac();
+    }
     else window.veliSwitchTab("bildirimler");
   }
 }
@@ -19094,6 +19111,7 @@ function veliRenderYeniApp() {
   if (caEkran === "profil") { setTimeout(() => { try { caProfilDoldur(); } catch(e) { console.warn(e); } }, 60); }
   if (caEkran === "home" || !caEkran) caEgpKartDoldur();
   if (caEkran === "home" || !caEkran) modulYukle("veli-ana-takvim").then(m => m && m.ciz("caHomeAyTakvim")).catch(e => console.warn(e));
+  if (caEkran === "home" || !caEkran) modulYukle("veli-haftalik").then(m => m && m.kartCiz("caHomeHaftalik")).catch(e => console.warn(e));
   if (caEkran === "home" || !caEkran) { try { setTimeout(() => { caHomeTakvimOnizlemeRender(); caHomeEgitimOzetRender(); caHomeMesajlariDoldur(); caHomeGunlukDoldur(); caHomeRandevulariDoldur(); caHomeOryantasyonDoldur(); caHomeHavaDoldur(); caHomeYolDoldur(); veliOkulZiliDoldur(); modulYukle("sabah-girisi").then(m => m && m.veliKart("veliSabahGirisiKart")); modulYukle("veli-izinleri").then(m => m && m.veliKart("veliIzinKart")); modulYukle("pickup-yetkilileri").then(m => m && m.veliKart("veliPickupYetkiKart")); modulYukle("geri-bildirim").then(m => { if (!m) return; m.memnuniyetPopupKontrol(); m.veliBelgeUyari?.("caHomeBelgeUyari"); }); modulYukle("veli-ani-video").then(m => m && m.anaSayfaUyari("caHomeAniVideo")); modulYukle("ogrenci-etkinlik-onayi").then(m => m && m.veliKart("caHomeOgrenciEtkinlik")); }, 100); } catch(e) { console.warn(e); } }
   // Lucide ikonları her render sonrası yeniden çizilmeli; aksi halde
   // <i data-lucide> etiketleri boş kutu olarak kalıyordu.
@@ -20902,6 +20920,9 @@ function caHomeHTML() {
 
       <!-- Onay bekleyen belge uyarısı (varsa) — moduller/geri-bildirim.js → veliBelgeUyari -->
       <div id="caHomeBelgeUyari" hidden></div>
+
+      <!-- "ZEKY ile haftayı değerlendirelim": form açık (Cuma 19:00 – Pazar) ve yanıtlanmamışsa — moduller/veli-haftalik.js -->
+      <div id="caHomeHaftalik" hidden></div>
 
       <!-- Hızlı işlemler -->
       <div>
@@ -45520,6 +45541,7 @@ const MODUL_HARITASI = {
   programBelgeleme: { tablar: ["programBelgeleme"], varsayilan: "programBelgeleme", ad: "Evrak Takibi" },
   geriBildirim: { tablar: ["geriBildirim"], varsayilan: "geriBildirim", ad: "Geri Bildirim" },
   veliKatilim: { tablar: ["veliKatilim"], varsayilan: "veliKatilim", ad: "Veli Katılımı" },
+  haftalikDegerlendirme: { tablar: ["haftalikDegerlendirme"], varsayilan: "haftalikDegerlendirme", ad: "Haftalık Değerlendirme" },
   magaza:      { tablar: ["magaza"],      varsayilan: "magaza",      ad: "Mağaza" },
   gorusmeNotlari: { tablar: ["gorusmeNotlari"], varsayilan: "gorusmeNotlari", ad: "Görüşme Notları" },
   galeri:      { tablar: ["galeri"],     varsayilan: "galeri", ad: "Galeri" },
@@ -45741,6 +45763,9 @@ document.querySelectorAll(".tab").forEach(tab => {
     }
 
     // Veli Katılımı sekmesi açıldı (canlı dinleme) — moduller/veli-katilim.js
+    if (tab.dataset.tab === "haftalikDegerlendirme") {
+      setTimeout(() => { modulYukle("haftalik-degerlendirme-yonetim").then(m => m && m.panelKur("haftalikDegerlendirmeKok")); }, 50);
+    }
     if (tab.dataset.tab === "veliKatilim") {
       setTimeout(() => { modulYukle("veli-katilim").then(m => m && m.panelRender("veliKatilimIcerik")); }, 50);
       // Destek gerekebilir (sözleşme/ödemeleri sık açan, uzun süredir girmeyen aile) — moduller/veli-destek.js
