@@ -1,3 +1,4 @@
+import { MUHASEBE_ZEKY_GORSELI } from './reminder-popup.mjs';
 import {odemePlani,tahsilatUygula,bildirimKalemi,kurus,bugun,para,esc} from './core.js?v=291';
 
 export const bekleyen = b => ['bekliyor','beklemede'].includes(b?.durum);
@@ -85,13 +86,17 @@ export async function okulMailGonder(opts){
  if(!response.ok)throw Error('Gönderim sonucu doğrulanamadı. Yeniden göndermeden önce gönderim kayıtlarını kontrol edin.');
  return response.json();
 }
+export const ODEME_TEST_VELI = 'eposta@bircicekkoleji.com';
 export async function odemeHatirlatmaTesti(ctx, { ogrenciId, donem, email }, onay) {
  if (onay !== true) throw Error('Tek test alıcısını onaylayın.');
  if (!ctx.email || !(ctx.isAdmin || ['kurucu_mudur','kurucu','mudur','muhasebe'].includes(ctx.rol))) throw Error('Muhasebe yetkisi gerekli.');
+ const testEmail = String(email || '').trim().toLowerCase();
+ if (testEmail !== ODEME_TEST_VELI) throw Error('Pilot gönderimi yalnız demo veli hesabına açıktır.');
  const hesap = await hesapOku(ctx, ogrenciId, donem);
- const alici = veliAlicilari(hesap.veri).find(a => a.email === String(email || '').trim().toLowerCase());
+ const alici = veliAlicilari(hesap.veri).find(a => a.email === ODEME_TEST_VELI);
  if (!alici) throw Error('Test adresi güncel veli kaydında bulunamadı.');
- const satir = hesap.plan.satirlar.find(r => r.kalan > 0) || hesap.plan.satirlar[0];
+ const aylar = hesap.plan.satirlar.filter(r => /^\d{4}-(0[1-9]|1[0-2])$/.test(r.id));
+ const satir = aylar.find(r => r.kalan > 0) || aylar[0];
  if (!satir) throw Error('Ödeme ekranı geçişini sınamak için dönem kaydında en az bir ödeme kalemi gerekli.');
  return odemeHatirlatmaKanallari(ctx, { ogrenciId, donem, alici, satirlar:[satir], test:true });
 }
@@ -100,11 +105,12 @@ async function odemeHatirlatmaKanallari(ctx, { ogrenciId, donem, alici, satirlar
  const subject = test ? '[TEST] Muhasebe · Ödeme hatırlatması' : 'Muhasebe · Ödeme hatırlatması';
  const intro = test ? 'Bu bir deneme bildirimidir. Ödeme yapmanız gerekmez.'
     : 'Aşağıdaki ödemeler sistemimizde açık görünüyor. Ödeme durumunuzu kontrol etmenizi rica ederiz.';
- const kalemler = test ? ['Örnek ödeme ayı (test)'] : satirlar.map(r => r.ad);
+ const kalemler = satirlar.map(r => test ? r.ad + ' · test ayı' : r.ad);
  const instruction = 'Ödemenizi yaptıysanız Ödeme Bildir seçeneğiyle muhasebeye iletebilirsiniz.';
  const query = new URLSearchParams({ogrenci:ogrenciId, donem, kalem:satirlar[0].id, ...(test ? {test:'1'} : {})});
  const hedefSayfa = 'veli-odeme.html?' + query;
- const htmlContent = '<p>Değerli velimiz,</p><p>'+esc(intro)+'</p><ul>'+kalemler.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul><p>'+esc(instruction)+'</p><p><a href="https://portal.bircicekkoleji.com/">Veli Portalını aç</a></p><p>Bir Çiçek Koleji Anaokulu<br>Muhasebe</p>';
+ const gorsel = '<p style="text-align:center"><img src="' + esc(MUHASEBE_ZEKY_GORSELI) + '" width="64" alt="Hesap makinesi tutan ZEKY" style="display:inline-block;width:64px;height:auto;border:0"></p>';
+ const htmlContent = gorsel + '<p>Değerli velimiz,</p><p>'+esc(intro)+'</p><ul>'+kalemler.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul><p>'+esc(instruction)+'</p><p><a href="https://portal.bircicekkoleji.com/">Veli Portalını aç</a></p><p>Bir Çiçek Koleji Anaokulu<br>Muhasebe</p>';
  const notify = ctx.odemeHatirlatmaBildirim || (async (...args) => (await import('../zeky-bildirim-koprusu.js')).bildirimKaydetVePush(...args));
  const [notice, email] = await Promise.allSettled([
   Promise.resolve().then(() => notify([alici.email], {
