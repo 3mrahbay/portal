@@ -1,7 +1,7 @@
 import {esc,para,bugun,bildirimKalemi,odemePlani,sirala,gecerliTarih,kurus} from './core.js?v=291';
 import {dekontIndir} from './receipts.js';
 import {odemePlaniAc} from './payment-plan.js';
-import {bekleyen,hesapOku,bildirimImzasi,planSatiriImzasi,bildirimiIsle,hatirlatmaTaslagi,hatirlatmaGonder} from './payment-actions.js';
+import {bekleyen,hesapOku,bildirimImzasi,planSatiriImzasi,bildirimiIsle,hatirlatmaTaslagi,hatirlatmaGonder,veliAlicilari,odemeHatirlatmaTesti} from './payment-actions.js';
 
 const labels={bekliyor:'Kontrol bekliyor',beklemede:'Kontrol bekliyor',onayli:'Onaylandı',onaylandi:'Onaylandı',reddedildi:'Reddedildi',ret:'Reddedildi',iade_edildi:'İade edildi',kismi_iade:'Kısmen iade',geri_alindi:'Onay geri alındı'};
 const ogrAd=h=>h.ogrenci.ogrenciAdSoyad||h.ogrenci.adSoyad||h.ogrenci.ad||'Öğrenci';
@@ -81,7 +81,7 @@ export async function hesapAc(root,ctx,{ogrenciId,donem,onDirtyClose=()=>{}}){
  }
  function draw(){
   const p=h.plan,pending=h.bildirimler.filter(bekleyen),rows=p.satirlar;
-  body.innerHTML=`<div class="finance-person"><h3>${esc(ogrAd(h))}</h3><p>${esc(veliAd(h))}</p><small>${esc(h.veri?.kayit?.sinif||h.ogrenci.sinif||'')} · Öğrenciye ait muhasebe hesabı</small></div><div class="toolbar"><label>Eğitim dönemi<select data-period>${[...new Set([period,...h.periods.map(x=>x.id)])].sort().reverse().map(x=>`<option ${x===period?'selected':''}>${esc(x)}</option>`).join('')}</select></label><button type="button" data-refresh>Yenile</button><button type="button" data-plan ${h.veri?'':'disabled'}>Ödeme planı / PDF</button><button type="button" data-remind-all ${h.veri?'':'disabled'}>Vadesi gelenleri hatırlat</button></div>
+  body.innerHTML=`<div class="finance-person"><h3>${esc(ogrAd(h))}</h3><p>${esc(veliAd(h))}</p><small>${esc(h.veri?.kayit?.sinif||h.ogrenci.sinif||'')} · Öğrenciye ait muhasebe hesabı</small></div><div class="toolbar"><label>Eğitim dönemi<select data-period>${[...new Set([period,...h.periods.map(x=>x.id)])].sort().reverse().map(x=>`<option ${x===period?'selected':''}>${esc(x)}</option>`).join('')}</select></label><button type="button" data-refresh>Yenile</button><button type="button" data-plan ${h.veri?'':'disabled'}>Ödeme planı / PDF</button><button type="button" data-remind-test ${h.veri?'':'disabled'}>Tek veliye test gönder</button><button type="button" data-remind-all ${h.veri?'':'disabled'}>Vadesi gelenleri hatırlat</button></div>
   ${!h.veri?'<p class="error">Bu döneme ait kayıt bulunmuyor. Başka bir kayıtlı dönem seçin.</p>':`<div class="cards">${[['Toplam plan',p.toplam],['Ödenen',p.odenen],['Kalan',p.kalan],['Vadesi geçen',p.geciken]].map(([label,value])=>`<div class="card"><small>${label}</small><strong>${para(value)}</strong></div>`).join('')}</div>`}
   <p class="muted">Onay bekleyen bildirimler ödenen toplama dahil değildir. Geçmiş dönem hesapları dönem seçiciden açılır.</p>
   <section class="section"><h3>Kontrol bekleyen bildirimler (${pending.length})</h3><div data-notes>${bildirimKartlari(pending,h.bildirimler)}</div></section>
@@ -91,10 +91,34 @@ export async function hesapAc(root,ctx,{ogrenciId,donem,onDirtyClose=()=>{}}){
   body.querySelector('[data-plan]').onclick=()=>odemePlaniAc(d,{plan:p,student:ogrAd(h),period});
   body.querySelectorAll('[data-review]').forEach(btn=>btn.onclick=()=>odemeKontrolAc(d,ctx,{bildirim:h.bildirimler.find(b=>b.id===btn.dataset.review),donem:period,onDone:async()=>{dirty=true;await load();}}));
   body.querySelectorAll('[data-receipt]').forEach(btn=>btn.onclick=async()=>{btn.disabled=true;try{await dekontIndir(ctx,btn.dataset.receipt);}catch(e){hata(body.querySelector('[data-error]'),e.message);}finally{btn.disabled=false;}});
+  body.querySelector('[data-remind-test]').onclick=()=>hatirlatmaTestAc(d,ctx,h);
   body.querySelector('[data-remind-all]').onclick=()=>remind('');body.querySelectorAll('[data-remind]').forEach(btn=>btn.onclick=()=>remind(btn.dataset.remind));
  }
  async function remind(kalem){try{await hatirlatmaAc(d,ctx,{ogrenciId,donem:period,kalem});}catch(e){if(!d._closed)hata(body.querySelector('[data-error]'),e.message);}}
  await load();return d;
+}
+
+function hatirlatmaTestAc(root,ctx,h){
+ const d=pencere(root,'Muhasebe · Tek veliye test','finance-reminder'),body=d.querySelector('.detail-body');
+ const alicilar=veliAlicilari(h.veri);
+ body.innerHTML=`<p>Örnek ay gösterilir. Gerçek bir borç veya ödeme kaydı oluşturulmaz.</p>
+ <label>Tek test alıcısı<select data-test-email><option value="">Veli hesabı seçin</option>${alicilar.map(a=>`<option value="${esc(a.email)}">${esc(a.ad)} · ${esc(a.email)}</option>`).join('')}</select></label>
+ <p><b>[TEST] Muhasebe · Ödeme hatırlatması</b></p><p>Bu bir deneme bildirimidir. Ödeme yapmanız gerekmez.</p>
+ <p data-status role="status"></p><button type="button" data-send disabled>Yalnız seçilen veliye test gönder</button>`;
+ const select=body.querySelector('[data-test-email]'),send=body.querySelector('[data-send]'),status=body.querySelector('[data-status]');
+ select.onchange=()=>send.disabled=!select.value;
+ send.onclick=async()=>{
+  if(!select.value||d._busy)return;
+  const email=select.value;kilit(d,true);
+  try{
+   const r=await odemeHatirlatmaTesti(ctx,{ogrenciId:h.id,donem:h.donem,email},true);
+   status.textContent='Portal/ZEKY kaydı: '+(r.portal?'oluşturuldu':'doğrulanamadı')+
+    ' · Push isteği: '+(r.push?'kabul edildi':'doğrulanamadı')+
+    ' · E-posta: '+(r.eposta?'posta servisi kabul etti':'doğrulanamadı')+
+    '. Alıcı tarafındaki teslimat ayrıca kontrol edilmelidir.';
+  }catch(e){status.textContent=e.message;}
+  finally{d._busy=false;d.querySelector('[data-close]').disabled=false;}
+ };
 }
 
 export async function hatirlatmaAc(root,ctx,{ogrenciId,donem,kalem=''}){
