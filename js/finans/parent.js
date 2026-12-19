@@ -23,7 +23,11 @@ function bildirimDurumMetni(n){
  return n?.durum||'Kayıtlı';
 }
 export async function veliEkrani(root,ctx){
- root.classList.add('finans-app','parent-finance');let selected=ctx.ogrenciler[0]?.id,period=ctx.donem,request=0,currentNotes=[];
+ root.classList.add('finans-app','parent-finance');
+ let hedef=globalThis.window?.portalOdemeHatirlatmaHedefi;
+ if(globalThis.window) delete window.portalOdemeHatirlatmaHedefi;
+ if(!ctx.ogrenciler.some(o=>o.id===hedef?.ogrenciId))hedef=null;
+ let selected=hedef?.ogrenciId||ctx.ogrenciler[0]?.id,period=hedef?.donem||ctx.donem,request=0,currentNotes=[];
  const {fb,db}=ctx;
  async function load(){root._financeUnsubscribe?.();root._financeUnsubscribe=null;const token=++request;root.innerHTML='<p>Ödeme kayıtları yükleniyor…</p>';try{
  if(!selected){root.textContent='Hesabınıza bağlı öğrenci bulunamadı.';return;}
@@ -55,6 +59,17 @@ export async function veliEkrani(root,ctx){
  root.querySelector('#paymentSort').onchange=e=>{const [key,dir]=e.target.value.split('-'),rows=[...root.querySelectorAll('#rows [data-order]')].map(el=>({el,order:Number(el.dataset.order),balance:Number(el.dataset.balance),name:el.dataset.name}));for(const r of sirala(rows,key,dir))root.querySelector('#rows').append(r.el);};
  root.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>pay(p.satirlar.find(r=>r.id===b.dataset.pay)));
  root.querySelectorAll('[data-existing]').forEach(b=>b.onclick=()=>oncekiBildirimAc(currentNotes.find(n=>n.id===b.dataset.existing),p.satirlar.find(r=>r.id===b.dataset.existingRow)));
+
+ if(hedef){
+  const {kalem,test}=hedef;hedef=null;
+  const target=[...root.querySelectorAll('[data-pay], [data-existing-row]')].find(b=>(b.dataset.pay||b.dataset.existingRow)===kalem);
+  if(test){
+   const status=root.ownerDocument.createElement('p');status.setAttribute('role','status');
+   status.textContent='Muhasebe bildirimi testi. Herhangi bir ödeme bildirimi kaydedilmedi.';
+   root.prepend(status);target?.scrollIntoView?.({block:'center'});
+  }else if(target)target.click();
+  else root.querySelector('#rows')?.scrollIntoView?.({block:'start'});
+ }
  const first=root.querySelector('#first');if(first)first.onclick=()=>{const row=root.querySelector(`[data-pay="${oz.secilen.id}"]`),existing=root.querySelector(`[data-existing-row="${oz.secilen.id}"]`);if(row)row.click();else if(existing)existing.click();else root.querySelector('#rows').scrollIntoView();};
  }catch(e){if(token!==request)return;root.innerHTML=`<div class="error">Ödeme bilgileri okunamadı. Borç durumu gösterilemiyor.<p>${esc(e.message)}</p><button id="retry">Yeniden dene</button></div>`;root.querySelector('#retry').onclick=load;}}
  function oncekiBildirimAc(n,r){

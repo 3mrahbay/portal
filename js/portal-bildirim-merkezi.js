@@ -1,3 +1,4 @@
+import {odemeHatirlatmaPenceresi, odemeHatirlatmaHedefi} from './finans/reminder-popup.mjs';
 import { createTitleResolver, isUrgentNotification } from './portal-bildirim-basliklari.js?v=165';
 // Yalnız oturum sahibinin kök bildirimleri. Kapalı tarayıcı/FCM alıcısı değildir.
 import { createNotificationHeaderMounts, positionNotificationPanel } from './portal-bildirim-yerlesim.js?v=165';
@@ -138,6 +139,15 @@ export function startNotificationCenter({ fb, db, email, mounts, navigate,
   const isActive = () => {
     try { return !!account && !!fb && !!db && !stopped && (!getCurrentEmail || clean(getCurrentEmail()) === account); }
     catch (_) { return false; }
+  };
+  const odemePenceresi = odemeHatirlatmaPenceresi({ account, doc, isActive, onOpen(hedef) {
+    window.portalOdemeHatirlatmaHedefi = hedef;
+    window.veliSwitchTab('odemeler');
+  } });
+  const odemePenceresiniGuncelle = () => {
+    if (typeof window !== 'undefined' && window.PortalAPI?.state?.veliOgrenciler?.length) {
+      odemePenceresi([...roots.values()]);
+    }
   };
   const requestedTitles = new Set();
   const titleResolver = createTitleResolver({ fb, db, email: account, isActive,
@@ -303,7 +313,7 @@ export function startNotificationCenter({ fb, db, email, mounts, navigate,
   }
   function alert(records, root = false) {
     if (!isActive() || doc?.visibilityState === 'hidden') return;
-    const incoming = records.filter(record => !isMessageNotification(record) && record.sessizUyari !== true
+    const incoming = records.filter(record => !isMessageNotification(record) && !(kind(record.tip) === 'odeme_hatirlatma' && odemeHatirlatmaHedefi(record.hedefSayfa)) && record.sessizUyari !== true
       && !(root && (safeCallback(suppressAlert, record) || safeCallback(excludeFromCount, record))));
     if (!incoming.length) return;
     const labels = [...new Set(incoming.map(notificationLabel))];
@@ -464,6 +474,7 @@ export function startNotificationCenter({ fb, db, email, mounts, navigate,
   }
   function stop() {
     if (stopped) return;
+    doc?.removeEventListener('visibilitychange', odemePenceresiniGuncelle);
     stopped = true; status = 'stopped'; opened = false; bulkRead = null; readNotice = '';
     clearTimeout(bulkRenderTimer); bulkRenderTimer = null;
     unsubscribe?.(); unsubscribe = null;
@@ -477,6 +488,7 @@ export function startNotificationCenter({ fb, db, email, mounts, navigate,
     get status() { return status; }, get ready() { return tracker.ready && !rootFailed && isActive(); } };
   if (!account || !fb || !db) { status = 'inactive'; return api; }
   mount(); setupMessageSound(); render();
+  doc?.addEventListener('visibilitychange', odemePenceresiniGuncelle);
   try {
     const query = fb.query(fb.collection(db, 'bildirimler'), fb.where('aliciEmail', '==', account));
     unsubscribe = fb.onSnapshot(query, { includeMetadataChanges: true }, snapshot => {
@@ -501,6 +513,7 @@ export function startNotificationCenter({ fb, db, email, mounts, navigate,
       }
       const incoming = tracker.update(records, { fromCache: snapshot.metadata?.fromCache === true });
       status = tracker.ready ? 'ready' : 'loading'; render(); alert(incoming, true);
+      if (!snapshot.metadata?.fromCache) odemePenceresiniGuncelle();
       void reconcileReadMirrors();
     }, () => {
       if (!isActive()) return;
