@@ -1,3 +1,5 @@
+export const MUHASEBE_ZEKY_GORSELI = "https://portal.bircicekkoleji.com/img/giris/zeky-hesap.webp?v=2";
+
 export function odemeHatirlatmaHedefi(deger, taban = 'https://portal.bircicekkoleji.com/') {
   try {
     if (!/^veli-odeme\.html\?[^#]+$/.test(deger || '')) return null;
@@ -26,6 +28,11 @@ export function odemeHatirlatmaPenceresi({ account, isActive = () => true, onOpe
     const dialog = doc.createElement('dialog');
     dialog.setAttribute('aria-label','Muhasebe · Ödeme hatırlatması');
     dialog.style.cssText = 'max-width:min(90vw,440px);border:1px solid #d1ddd5;border-radius:16px;padding:24px;color:#20382a';
+    const mascot = doc.createElement('img');
+    mascot.src = MUHASEBE_ZEKY_GORSELI;
+    mascot.alt = 'Hesap makinesi tutan ZEKY';
+    mascot.style.cssText = 'display:block;width:64px;height:auto;max-height:104px;object-fit:contain;margin:0 auto 12px';
+    mascot.addEventListener('error', () => mascot.remove(), { once:true });
     const title = doc.createElement('h2'), body = doc.createElement('p'), close = doc.createElement('button'), open = doc.createElement('button');
     title.textContent = hedef.test ? 'Muhasebe · Ödeme hatırlatması testi' : 'Muhasebe · Ödeme hatırlatması';
     body.textContent = String(item.metin || '');
@@ -37,7 +44,7 @@ export function odemeHatirlatmaPenceresi({ account, isActive = () => true, onOpe
     close.onclick = () => dialog.close();
     open.onclick = () => { if (!isActive()) return; dialog.close(); onOpen(hedef); };
     dialog.addEventListener('close', () => { dialog.remove(); current = null; }, { once:true });
-    dialog.append(title, body, close, open);
+    dialog.append(mascot, title, body, close, open);
     doc.body.append(dialog);
     current = dialog;
     dialog.showModal();
