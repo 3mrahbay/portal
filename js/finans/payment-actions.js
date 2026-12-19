@@ -80,11 +80,50 @@ export async function okulMailGonder(opts){
  const idToken=await mailOturumJetonu();
  const response=await fetch('https://script.google.com/macros/s/AKfycbwUNvVhTCvxUKOMtbFJ4_UASBo8-sgT13qT_9tWeYKZR3IYaYKUhGdSaGgGaaqMaZLf/exec',{
   method:'POST',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},
-  body:JSON.stringify({origin:globalThis.location?.hostname||'',...opts,idToken,replyTo:'eposta@bircicekkoleji.com',senderName:'Bir Çiçek Koleji Anaokulu',senderEmail:'eposta@bircicekkoleji.com'})
+  body:JSON.stringify({origin:globalThis.location?.hostname||'',...opts,idToken,replyTo:'eposta@bircicekkoleji.com',senderName:opts.senderName||'Bir Çiçek Koleji Anaokulu',senderEmail:'eposta@bircicekkoleji.com'})
  });
  if(!response.ok)throw Error('Gönderim sonucu doğrulanamadı. Yeniden göndermeden önce gönderim kayıtlarını kontrol edin.');
  return response.json();
 }
+export async function odemeHatirlatmaTesti(ctx, { ogrenciId, donem, email }, onay) {
+ if (onay !== true) throw Error('Tek test alıcısını onaylayın.');
+ if (!ctx.email || !(ctx.isAdmin || ['kurucu_mudur','kurucu','mudur','muhasebe'].includes(ctx.rol))) throw Error('Muhasebe yetkisi gerekli.');
+ const hesap = await hesapOku(ctx, ogrenciId, donem);
+ const alici = veliAlicilari(hesap.veri).find(a => a.email === String(email || '').trim().toLowerCase());
+ if (!alici) throw Error('Test adresi güncel veli kaydında bulunamadı.');
+ const satir = hesap.plan.satirlar.find(r => r.kalan > 0) || hesap.plan.satirlar[0];
+ if (!satir) throw Error('Ödeme ekranı geçişini sınamak için dönem kaydında en az bir ödeme kalemi gerekli.');
+ return odemeHatirlatmaKanallari(ctx, { ogrenciId, donem, alici, satirlar:[satir], test:true });
+}
+
+async function odemeHatirlatmaKanallari(ctx, { ogrenciId, donem, alici, satirlar, test }) {
+ const subject = test ? '[TEST] Muhasebe · Ödeme hatırlatması' : 'Muhasebe · Ödeme hatırlatması';
+ const intro = test ? 'Bu bir deneme bildirimidir. Ödeme yapmanız gerekmez.'
+    : 'Aşağıdaki ödemeler sistemimizde açık görünüyor. Ödeme durumunuzu kontrol etmenizi rica ederiz.';
+ const kalemler = test ? ['Örnek ödeme ayı (test)'] : satirlar.map(r => r.ad);
+ const instruction = 'Ödemenizi yaptıysanız Ödeme Bildir seçeneğiyle muhasebeye iletebilirsiniz.';
+ const query = new URLSearchParams({ogrenci:ogrenciId, donem, kalem:satirlar[0].id, ...(test ? {test:'1'} : {})});
+ const hedefSayfa = 'veli-odeme.html?' + query;
+ const htmlContent = '<p>Değerli velimiz,</p><p>'+esc(intro)+'</p><ul>'+kalemler.map(k=>'<li>'+esc(k)+'</li>').join('')+'</ul><p>'+esc(instruction)+'</p><p><a href="https://portal.bircicekkoleji.com/">Veli Portalını aç</a></p><p>Bir Çiçek Koleji Anaokulu<br>Muhasebe</p>';
+ const notify = ctx.odemeHatirlatmaBildirim || (async (...args) => (await import('../zeky-bildirim-koprusu.js')).bildirimKaydetVePush(...args));
+ const [notice, email] = await Promise.allSettled([
+  Promise.resolve().then(() => notify([alici.email], {
+    tip:'odeme_hatirlatma', baslik:subject, ogrenciId, hedefSayfa, sessizUyari:true,
+    metin:[intro,...kalemler,instruction].join('\n'),
+    pushMetin:test ? 'Muhasebe tarafından bir test bildirimi gönderildi.' : 'Ödeme durumunuzu ZEKY üzerinden kontrol edebilirsiniz.'
+  })),
+  Promise.resolve().then(() => (ctx.brevoMail || okulMailGonder)({
+    to:alici.email, toName:alici.ad, subject, htmlContent,
+    senderName:'Bir Çiçek Koleji Anaokulu · Muhasebe'
+  }))
+ ]);
+ return {
+  portal:notice.status==='fulfilled' && notice.value?.ok===true,
+  push:notice.status==='fulfilled' && notice.value?.push?.ok===true,
+  eposta:email.status==='fulfilled' && email.value?.success===true
+ };
+}
+
 export async function hatirlatmaGonder(ctx,taslak,onay){
  if(onay!==true)throw Error('Alıcıları ve içeriği kontrol ederek gönderimi onaylayın.');
  if(!ctx.email)throw Error('Oturum bilgisi gerekli.');
