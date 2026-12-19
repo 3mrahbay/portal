@@ -1,7 +1,7 @@
 import {esc,para,bugun,bildirimKalemi,odemePlani,sirala,gecerliTarih,kurus} from './core.js?v=291';
 import {dekontIndir} from './receipts.js';
 import {odemePlaniAc} from './payment-plan.js';
-import {bekleyen,hesapOku,bildirimImzasi,planSatiriImzasi,bildirimiIsle,hatirlatmaTaslagi,hatirlatmaGonder,veliAlicilari,odemeHatirlatmaTesti} from './payment-actions.js';
+import {bekleyen,hesapOku,bildirimImzasi,planSatiriImzasi,bildirimiIsle,hatirlatmaTaslagi,hatirlatmaGonder,veliAlicilari,odemeHatirlatmaTesti,ODEME_TEST_VELI} from './payment-actions.js';
 
 const labels={bekliyor:'Kontrol bekliyor',beklemede:'Kontrol bekliyor',onayli:'Onaylandı',onaylandi:'Onaylandı',reddedildi:'Reddedildi',ret:'Reddedildi',iade_edildi:'İade edildi',kismi_iade:'Kısmen iade',geri_alindi:'Onay geri alındı'};
 const ogrAd=h=>h.ogrenci.ogrenciAdSoyad||h.ogrenci.adSoyad||h.ogrenci.ad||'Öğrenci';
@@ -100,8 +100,8 @@ export async function hesapAc(root,ctx,{ogrenciId,donem,onDirtyClose=()=>{}}){
 
 function hatirlatmaTestAc(root,ctx,h){
  const d=pencere(root,'Muhasebe · Tek veliye test','finance-reminder'),body=d.querySelector('.detail-body');
- const alicilar=veliAlicilari(h.veri);
- body.innerHTML=`<p>Örnek ay gösterilir. Gerçek bir borç veya ödeme kaydı oluşturulmaz.</p>
+ const alicilar=veliAlicilari(h.veri).filter(a=>a.email===ODEME_TEST_VELI);
+ body.innerHTML=`<p>Demo veli hesabında ilgili ay gösterilir. Gerçek bir borç veya ödeme kaydı oluşturulmaz.</p>
  <label>Tek test alıcısı<select data-test-email><option value="">Veli hesabı seçin</option>${alicilar.map(a=>`<option value="${esc(a.email)}">${esc(a.ad)} · ${esc(a.email)}</option>`).join('')}</select></label>
  <p><b>[TEST] Muhasebe · Ödeme hatırlatması</b></p><p>Bu bir deneme bildirimidir. Ödeme yapmanız gerekmez.</p>
  <p data-status role="status"></p><button type="button" data-send disabled>Yalnız seçilen veliye test gönder</button>`;
